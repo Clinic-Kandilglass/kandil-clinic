@@ -1,4 +1,4 @@
-const CACHE='kandil-clinic-v68';
+const CACHE='kandil-clinic-v69';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./cloud.js?v=20261214f','./xlsx.full.min.js',
   './icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/icon-180.png','./icons/icon-32.png'];
 self.addEventListener('install',e=>{

@@ -314,6 +314,15 @@ window.Cloud=(function(){
     }
     return out;
   }
+  /* one case's rows straight from the cloud — used by the matching check in الإعدادات.
+     It reads the row even when deleted_at is set, so the check can say the case exists
+     in the cloud but is marked deleted. */
+  async function caseByCode(code){
+    var c=encodeURIComponent(String(code==null?'':code).trim());
+    if(!c) return [];
+    var out=await api('/rest/v1/clinic_case?select=id,person_name,person_code,occurred_at,excluded_from_report,deleted_at&person_code=eq.'+c+'&order=occurred_at.asc',{cache:'no-store'});
+    return out||[];
+  }
   async function insertCases(rows){
     var done=0, groups=splitByKeys(rows||[]);
     for(var g=0;g<groups.length;g++){
@@ -481,7 +490,13 @@ window.Cloud=(function(){
         var hit=(byKey[recKey(r)]||[]).filter(function(o){
           return JSON.stringify(toRecord(o).slice(0,13))===mine;
         })[0];
-        if(hit){ sameIds[hit.id]=1; return; }
+        if(hit){
+          sameIds[hit.id]=1;
+          /* the exclusion is part of the case, not decoration: a copy whose flag differs
+             from the cloud's is a difference the pull has to settle, not a match */
+          if((r[15]?'1':'') !== (hit.excluded_from_report?'1':'')) changed.push(r);
+          return;
+        }
         missing.push(r); return;
       }
       var rec=toRecord(byId[id]), exp=toRecord(toRow(r));
@@ -564,7 +579,7 @@ window.Cloud=(function(){
   loadSession();
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
-          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
+          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly};
