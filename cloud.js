@@ -159,6 +159,7 @@ window.Cloud=(function(){
   }
 
   /* ---------- rows <-> the app's 13-field record ---------- */
+  function noProcCol(){ try{ return localStorage.getItem('kandil_no_proc_col')==='1'; }catch(e){ return false; } }
   function num(v){ var n=parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,'')); return isNaN(n)?0:n; }
   function wall(s){                       // "YYYY-MM-DD HH:MM" -> "YYYY-MM-DDTHH:MM:SS", no zone, no shifting
     var m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s||''));
@@ -183,6 +184,7 @@ window.Cloud=(function(){
       manager_name: r[12]?String(r[12]):null,
       import_batch: batch||null
     };
+    if(!noProcCol()) o.proc_note = (r[14]==null||String(r[14]).trim()==='')?null:String(r[14]);
     if(r[13]) o.id=r[13];
     return o;
   }
@@ -192,9 +194,21 @@ window.Cloud=(function(){
             o.hospital||'', o.leave_days_raw==null?'':o.leave_days_raw, o.injury_details||'',
             o.tf_code||'', o.manager_name||''];
     rec[13]=o.id||'';
+    rec[14]=o.proc_note||'';
     return rec;
   }
 
+  async function postCases(part){
+    try{
+      await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(part),headers:{'Prefer':'return=minimal'}});
+    }catch(e){
+      var msg=String((e&&e.message)||e||'');
+      if(!/proc_note/i.test(msg)) throw e;
+      try{ localStorage.setItem('kandil_no_proc_col','1'); }catch(_){}
+      var slim=part.map(function(o){ var c={}; for(var k in o){ if(k!=='proc_note') c[k]=o[k]; } return c; });
+      await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(slim),headers:{'Prefer':'return=minimal'}});
+    }
+  }
   async function listCases(){
     var out=[], from=0;
     for(;;){
@@ -212,7 +226,7 @@ window.Cloud=(function(){
     var done=0;
     for(var i=0;i<rows.length;i+=200){
       var part=rows.slice(i,i+200);
-      await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(part),headers:{'Prefer':'return=minimal'}});
+      await postCases(part);
       done+=part.length;
     }
     return done;
@@ -276,7 +290,7 @@ window.Cloud=(function(){
     var sent=0;
     setLastBatch({batch:batch, sent:0});
     for(var i=0;i<rows.length;i+=200){
-      await api('/rest/v1/clinic_case',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(rows.slice(i,i+200))});
+      await postCases(rows.slice(i,i+200));
       sent+=Math.min(200,rows.length-i);
       setLastBatch({batch:batch, sent:sent});
       if(onProgress) onProgress(sent, rows.length);
@@ -367,7 +381,7 @@ window.Cloud=(function(){
     var sent=0;
     setLastBatch({batch:batch, sent:0});
     for(var i=0;i<payload.length;i+=200){
-      await api('/rest/v1/clinic_case',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(payload.slice(i,i+200))});
+      await postCases(payload.slice(i,i+200));
       sent+=Math.min(200,payload.length-i);
       setLastBatch({batch:batch, sent:sent});
       if(onProgress) onProgress(sent, payload.length);
