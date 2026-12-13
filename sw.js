@@ -1,5 +1,5 @@
-const CACHE='kandil-clinic-v91';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./cloud.js?v=20261214ac','./xlsx.full.min.js',
+const CACHE='kandil-clinic-v92';
+const ASSETS=['./','./index.html','./manifest.webmanifest','./cloud.js?v=20261214ad','./xlsx.full.min.js',
   './icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/icon-180.png','./icons/icon-32.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(a,{cache:'reload'})))).then(()=>self.skipWaiting()));
@@ -7,10 +7,8 @@ self.addEventListener('install',e=>{
 self.addEventListener('activate',e=>{
   e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x))))
     .then(()=>self.clients.claim())
-    /* a new copy has taken over: tell every open page to reload itself, so a phone that was
-       only closed and reopened never keeps showing the previous build */
-    .then(()=>self.clients.matchAll({type:'window'}))
-    .then(cs=>{ (cs||[]).forEach(c=>{ try{ c.postMessage({type:'reload'}); }catch(e){} }); }));
+    /* no forced reload of open pages: a page reloaded under his hands lands him back on الرئيسية.
+       The new build is picked up on the next open, because navigation is network-first. */);
 });
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
