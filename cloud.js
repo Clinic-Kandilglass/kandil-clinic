@@ -1,0 +1,386 @@
+/* cloud.js — the app's link to the shared database.
+   Plain fetch, no SDK, so the app stays a single offline-capable page.
+   Only the publishable key ever lives here. Nothing elevated ships. */
+window.Cloud=(function(){
+  var CFG={url:'', key:''};
+  var SKEY='kandil_session_v1';
+  var S=null;
+  var PAGE=1000;
+
+  function cfg(url,key){ CFG.url=String(url||'').replace(/\/+$/,''); CFG.key=String(key||''); return configured(); }
+  function configured(){ return !!(CFG.url && CFG.key); }
+  function session(){ return S; }
+  function headers(at){
+    var h={'apikey':CFG.key,'Content-Type':'application/json'};
+    if(at) h['Authorization']='Bearer '+at;
+    return h;
+  }
+  function loadSession(){
+    try{ S=JSON.parse(localStorage.getItem(SKEY)||'null'); }catch(e){ S=null; }
+    return S;
+  }
+  function saveSession(x){
+    S=x;
+    try{ if(x) localStorage.setItem(SKEY,JSON.stringify(x)); else localStorage.removeItem(SKEY); }catch(e){}
+  }
+  function errText(j,status){
+    if(j && (j.error_description || j.msg)) return j.error_description || j.msg;
+    if(j && j.message) return j.message;
+    return 'HTTP '+status;
+  }
+  function friendly(msg){
+    var m=String(msg||'');
+    if(/invalid login credentials/i.test(m)) return 'الإيميل أو كلمة السر غلط';
+    if(/email not confirmed/i.test(m)) return 'الإيميل لسه ما اتأكدش';
+    if(/jwt expired|token is expired|invalid claim/i.test(m)) return 'انتهت الجلسة، سجّل الدخول تاني';
+    if(/row-level security|permission denied/i.test(m)) return 'الحساب ده مش مسموح له بالعملية دي';
+    if(/failed to fetch|networkerror|load failed/i.test(m)) return 'مفيش اتصال بالإنترنت';
+    return m || 'حصل خطأ';
+  }
+
+  async function signIn(email, pass){
+    if(!configured()) throw new Error('الإعداد ناقص');
+    var r=await fetch(CFG.url+'/auth/v1/token?grant_type=password',{
+      method:'POST', headers:headers(null), cache:'no-store',
+      body:JSON.stringify({email:String(email||'').trim(), password:String(pass||'')})
+    });
+    var j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok) throw new Error(friendly(errText(j,r.status)));
+    saveSession({
+      at:j.access_token, rt:j.refresh_token,
+      exp:Date.now()+((j.expires_in||3600)*1000)-30000,
+      uid:(j.user&&j.user.id)||'', email:(j.user&&j.user.email)||''
+    });
+    return S;
+  }
+  // Re-authentication for exports: proves the password again without touching the session.
+  async function recheck(pass){
+    if(!configured()) throw new Error('الإعداد ناقص');
+    var em=(S&&S.email)||'';
+    if(!em) throw new Error('التصدير محتاج تسجيل دخول');
+    var r=await fetch(CFG.url+'/auth/v1/token?grant_type=password',{
+      method:'POST', headers:headers(null), cache:'no-store',
+      body:JSON.stringify({email:em, password:String(pass||'')})
+    });
+    var j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok) throw new Error(friendly(errText(j,r.status)));
+    return true;
+  }
+  async function refresh(){
+    if(!S || !S.rt) throw new Error('انتهت الجلسة، سجّل الدخول تاني');
+    var r=await fetch(CFG.url+'/auth/v1/token?grant_type=refresh_token',{
+      method:'POST', headers:headers(null), cache:'no-store',
+      body:JSON.stringify({refresh_token:S.rt})
+    });
+    if(!r.ok){ saveSession(null); throw new Error('انتهت الجلسة، سجّل الدخول تاني'); }
+    var j=await r.json();
+    saveSession({
+      at:j.access_token, rt:j.refresh_token,
+      exp:Date.now()+((j.expires_in||3600)*1000)-30000,
+      uid:(j.user&&j.user.id)||S.uid, email:(j.user&&j.user.email)||S.email
+    });
+    return S;
+  }
+  async function signOut(){
+    var at=S&&S.at;
+    saveSession(null);
+    if(at){
+      try{ await fetch(CFG.url+'/auth/v1/logout',{method:'POST',headers:headers(at),cache:'no-store'}); }catch(e){}
+    }
+  }
+  async function api(path, opts, retried){
+    opts=opts||{};
+    if(!S) throw new Error('سجّل الدخول الأول');
+    if(S.exp && Date.now()>S.exp) await refresh();
+    var h=headers(S.at);
+    if(opts.headers){ for(var k in opts.headers) h[k]=opts.headers[k]; }
+    var r;
+    try{
+      r=await fetch(CFG.url+path,{method:opts.method||'GET',headers:h,body:opts.body,cache:'no-store'});
+    }catch(e){ throw new Error('مفيش اتصال بالإنترنت'); }
+    if(r.status===401 && !retried){ await refresh(); return api(path,opts,true); }
+    if(!r.ok){
+      var j={}; try{ j=await r.json(); }catch(e){}
+      throw new Error(friendly(errText(j,r.status)));
+    }
+    if(r.status===204) return null;
+    var txt=await r.text();
+    return txt?JSON.parse(txt):null;
+  }
+
+  async function self(){
+    if(!S) return null;
+    var r=await api('/rest/v1/app_user?select=role,display_name&user_id=eq.'+encodeURIComponent(S.uid)+'&limit=1');
+    return (r&&r[0])||null;
+  }
+
+  /* ---------- case type variants ---------- */
+  // The register column is generated from case_type, so an unrecognised spelling
+  // would quietly file an injury as a patient. Normalise only what is provably the
+  // same word, and refuse anything else.
+  function normAr(s){
+    return String(s==null?'':s)
+      .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
+      .replace(/[\u0623\u0625\u0622\u0671]/g,'\u0627')
+      .replace(/\u0649/g,'\u064A').replace(/\u0629/g,'\u0647')
+      .replace(/[^\u0621-\u064A\s]/g,' ')
+      .replace(/\s+/g,' ').trim();
+  }
+  var TYPE_CANON={'\u0645\u0631\u0636\u064A':'\u0645\u0631\u0636\u0649',
+                  '\u0627\u062F\u0639\u0627\u0621 \u0627\u0635\u0627\u0628\u0647 \u0639\u0645\u0644':'\u0627\u062F\u0639\u0627\u0621 \u0627\u0635\u0627\u0628\u0629 \u0639\u0645\u0644',
+                  '\u0645\u062D\u0627\u0648\u0644\u0647 \u062A\u0645\u0627\u0631\u0636':'\u0645\u062D\u0627\u0648\u0644\u0629 \u062A\u0645\u0627\u0631\u0636'};
+  function mapCaseType(raw){
+    var n=normAr(raw);
+    if(!n) return {ok:true, value:'\u0645\u0631\u0636\u0649', empty:true, same:false};
+    var v=TYPE_CANON[n];
+    if(v) return {ok:true, value:v, empty:false, same:(String(raw).trim()===v)};
+    return {ok:false, value:null, raw:String(raw)};
+  }
+  function typeReport(db){
+    var all=(db.i||[]).concat(db.p||[]), m={}, order=[];
+    all.forEach(function(r){
+      var raw=(r&&r[5]==null)?'':String(r[5]);
+      var k=raw;
+      if(!m[k]){ m[k]={raw:k, count:0}; order.push(k); }
+      m[k].count++;
+    });
+    return order.map(function(k){
+      var e=m[k], mp=mapCaseType(e.raw);
+      return {raw:e.raw, count:e.count, target:mp.value, ok:mp.ok, empty:!!mp.empty, same:!!mp.same};
+    });
+  }
+
+  /* ---------- rows <-> the app's 13-field record ---------- */
+  function num(v){ var n=parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,'')); return isNaN(n)?0:n; }
+  function wall(s){                       // "YYYY-MM-DD HH:MM" -> "YYYY-MM-DDTHH:MM:SS", no zone, no shifting
+    var m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s||''));
+    return m ? (m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':00') : null;
+  }
+  function back(s){ return String(s||'').replace('T',' ').slice(0,16); }
+  function toRow(r, batch){
+    var o={
+      person_name: String(r[0]==null?'':r[0]),
+      person_code: r[1]?String(r[1]):null,
+      dept: r[2]?String(r[2]):null,
+      factory: r[3]?String(r[3]):null,
+      occurred_at: wall(r[4]),
+      case_type: (mapCaseType(r[5]).value || String(r[5]||'')),
+      diagnosis: r[6]?String(r[6]):null,
+      treatment: r[7]?String(r[7]):null,
+      hospital: r[8]?String(r[8]):null,
+      leave_days_raw: r[9]==null?'':String(r[9]),
+      leave_days: num(r[9]),
+      injury_details: r[10]?String(r[10]):null,
+      tf_code: String(r[11]||''),
+      manager_name: r[12]?String(r[12]):null,
+      import_batch: batch||null
+    };
+    if(r[13]) o.id=r[13];
+    return o;
+  }
+  function toRecord(o){
+    var rec=[o.person_name||'', o.person_code||'', o.dept||'', o.factory||'',
+            back(o.occurred_at), o.case_type||'', o.diagnosis||'', o.treatment||'',
+            o.hospital||'', o.leave_days_raw==null?'':o.leave_days_raw, o.injury_details||'',
+            o.tf_code||'', o.manager_name||''];
+    rec[13]=o.id||'';
+    return rec;
+  }
+
+  async function listCases(){
+    var out=[], from=0;
+    for(;;){
+      var chunk=await api('/rest/v1/clinic_case?select=*&deleted_at=is.null&order=occurred_at.asc',{
+        headers:{'Range-Unit':'items','Range':from+'-'+(from+PAGE-1)}
+      });
+      if(!chunk||!chunk.length) break;
+      out=out.concat(chunk);
+      if(chunk.length<PAGE) break;
+      from+=PAGE;
+    }
+    return out;
+  }
+  async function insertCases(rows){
+    var done=0;
+    for(var i=0;i<rows.length;i+=200){
+      var part=rows.slice(i,i+200);
+      await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(part),headers:{'Prefer':'return=minimal'}});
+      done+=part.length;
+    }
+    return done;
+  }
+  async function countCases(){
+    if(!S) throw new Error('سجّل الدخول الأول');
+    if(S.exp && Date.now()>S.exp) await refresh();
+    var h=headers(S.at);
+    h['Prefer']='count=exact'; h['Range']='0-0'; h['Range-Unit']='items';
+    var r=await fetch(CFG.url+'/rest/v1/clinic_case?select=id&deleted_at=is.null',{headers:h,cache:'no-store'});
+    if(!r.ok){
+      var j={}; try{ j=await r.json(); }catch(e){}
+      throw new Error(friendly(errText(j,r.status)));
+    }
+    var cr=r.headers.get('content-range')||'';
+    var m=cr.match(/([0-9]+)$/);
+    if(m) return parseInt(m[1],10);
+    var all=await listCases();
+    return all.length;
+  }
+  async function putTranslations(names, terms, uid){
+    function rows(obj){ return Object.keys(obj||{}).map(function(k){ return {ar:k, en:obj[k]}; }); }
+    var n=rows(names).map(function(x){ return {name_ar:x.ar, name_en:x.en, updated_by:uid||null}; });
+    var t=rows(terms).map(function(x){ return {term_ar:x.ar, term_en:x.en, updated_by:uid||null}; });
+    if(n.length) await api('/rest/v1/name_translation?on_conflict=name_ar',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(n)});
+    if(t.length) await api('/rest/v1/term_translation?on_conflict=term_ar',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(t)});
+    return {names:n.length, terms:t.length};
+  }
+
+  /* ---------- the one-time move from the phone ---------- */
+  async function preview(db){
+    return {
+      inj:(db.i||[]).length, pat:(db.p||[]).length,
+      emps:(db.emps||[]).length,
+      names:Object.keys((db.en&&db.en.n)||{}).length,
+      terms:Object.keys((db.en&&db.en.t)||{}).length,
+      types:typeReport(db)
+    };
+  }
+  function lastBatch(){ try{ return JSON.parse(localStorage.getItem('kandil_last_batch')||'null'); }catch(e){ return null; } }
+  function setLastBatch(x){ try{ if(x) localStorage.setItem('kandil_last_batch',JSON.stringify(x)); else localStorage.removeItem('kandil_last_batch'); }catch(e){} }
+
+  async function migrate(db, onProgress){
+    var bad=typeReport(db).filter(function(t){ return !t.ok; });
+    if(bad.length){
+      var e=new Error('\u0623\u0646\u0648\u0627\u0639 \u062D\u0627\u0644\u0627\u062A \u0645\u0634 \u0645\u0639\u0631\u0648\u0641\u0629');
+      e.unmapped=bad; throw e;
+    }
+    // a previous run that stopped halfway must not be left behind as duplicates
+    var prev=lastBatch();
+    if(prev && prev.batch && prev.sent>0){
+      try{ await clearBatch(prev.batch); if(onProgress) onProgress(0, 0, '\u0628\u0646\u0634\u064A\u0644 \u0645\u062D\u0627\u0648\u0644\u0629 \u0642\u062F\u064A\u0645\u0629 \u0646\u0635\u0641 \u0645\u0643\u062A\u0645\u0644\u0629'); }catch(e){}
+      setLastBatch(null);
+    }
+    var batch='xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){
+      var r=Math.random()*16|0, v=c==='x'?r:(r&0x3|0x8); return v.toString(16);
+    });
+    var all=(db.i||[]).concat(db.p||[]);
+    var rows=all.map(function(r){ return toRow(r,batch); }).filter(function(r){ return r.occurred_at; });
+    var bad=all.length-rows.length;
+    var sent=0;
+    setLastBatch({batch:batch, sent:0});
+    for(var i=0;i<rows.length;i+=200){
+      await api('/rest/v1/clinic_case',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(rows.slice(i,i+200))});
+      sent+=Math.min(200,rows.length-i);
+      setLastBatch({batch:batch, sent:sent});
+      if(onProgress) onProgress(sent, rows.length);
+    }
+    var tr=await putTranslations((db.en&&db.en.n)||{}, (db.en&&db.en.t)||{}, S&&S.uid);
+    var server=await countCases();
+    if(server>=sent) setLastBatch(null);
+    return {batch:batch, sent:sent, skipped:bad, server:server, names:tr.names, terms:tr.terms, ok:server>=sent};
+  }
+  function uuid(){
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){
+      var r=Math.random()*16|0, v=c==='x'?r:(r&0x3|0x8); return v.toString(16);
+    });
+  }
+  function rowKey(o){ return [o.person_code||'', o.person_name||'', String(o.occurred_at||'').replace('T',' ').slice(0,16)].join('|'); }
+  function recKey(r){ return [r[1]||'', r[0]||'', String(r[4]||'').slice(0,16)].join('|'); }
+  async function diff(db){
+    var cloud=await listCases();
+    var byId={}, byKey={};
+    cloud.forEach(function(o){
+      byId[o.id]=o;
+      var k=rowKey(o);
+      (byKey[k]=byKey[k]||[]).push(o);
+    });
+    var local=(db.i||[]).concat(db.p||[]);
+    var missing=[], changed=[], localIds={}, sameIds={};
+    local.forEach(function(r){
+      var id=r[13];
+      if(id) localIds[id]=1;
+      if(!id || !byId[id]){
+        // no id match: the row may still BE a cloud row (a copy carrying a different
+        // local id). Only content can settle that, and it must never be offered as new.
+        var mine=JSON.stringify(toRecord(toRow(r)).slice(0,13));
+        var hit=(byKey[recKey(r)]||[]).filter(function(o){
+          return JSON.stringify(toRecord(o).slice(0,13))===mine;
+        })[0];
+        if(hit){ sameIds[hit.id]=1; return; }
+        missing.push(r); return;
+      }
+      var rec=toRecord(byId[id]), exp=toRecord(toRow(r));
+      if(JSON.stringify(rec)!==JSON.stringify(exp)) changed.push(r);
+    });
+    var cloudOnly=cloud.filter(function(o){ return !localIds[o.id] && !sameIds[o.id]; });
+    // A duplicate means the SAME case stored twice: every field identical.
+    // Two visits by the same person on the same day with different complaints are
+    // two real cases, so they are only reported, never offered for deletion.
+    var byContent={}, dups=[];
+    cloud.forEach(function(o){
+      var k=JSON.stringify(toRecord(o).slice(0,13));
+      (byContent[k]=byContent[k]||[]).push(o);
+    });
+    Object.keys(byContent).forEach(function(k){ if(byContent[k].length>1) dups.push(byContent[k]); });
+    var sameDay=[];
+    Object.keys(byKey).forEach(function(k){
+      var g=byKey[k];
+      if(g.length<2) return;
+      var sig={}, n=0;
+      g.forEach(function(o){ var s=JSON.stringify(toRecord(o).slice(0,13)); if(!sig[s]){ sig[s]=1; n++; } });
+      if(n>1) sameDay.push(g);
+    });
+    return {cloud:cloud.length, local:local.length, missing:missing, changed:changed,
+            same:local.length-missing.length-changed.length,
+            cloudOnly:cloudOnly, dupGroups:dups, sameDay:sameDay,
+            dup:dups.reduce(function(n,g){ return n+g.length-1; },0)};
+  }
+  async function pushUpdates(rows, onProgress){
+    var done=0;
+    for(var i=0;i<rows.length;i++){
+      var r=rows[i], id=r[13];
+      if(!id) continue;
+      var o=toRow(r,null); delete o.id; delete o.import_batch;
+      await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify(o)});
+      done++;
+      if(onProgress) onProgress(done, rows.length);
+    }
+    return {updated:done};
+  }
+  async function deleteRow(id){
+    await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'DELETE'});
+  }
+  async function pushNew(rows, onProgress){
+    var bad=rows.map(function(r){ return mapCaseType(r[5]); }).filter(function(m){ return !m.ok; });
+    if(bad.length) throw new Error('أنواع حالات مش معروفة');
+    var batch='xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){
+      var r=Math.random()*16|0, v=c==='x'?r:(r&0x3|0x8); return v.toString(16);
+    });
+    var payload=rows.map(function(r){ return toRow(r,batch); }).filter(function(r){ return r.occurred_at; });
+    var sent=0;
+    setLastBatch({batch:batch, sent:0});
+    for(var i=0;i<payload.length;i+=200){
+      await api('/rest/v1/clinic_case',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(payload.slice(i,i+200))});
+      sent+=Math.min(200,payload.length-i);
+      setLastBatch({batch:batch, sent:sent});
+      if(onProgress) onProgress(sent, payload.length);
+    }
+    if(sent) setLastBatch(null);
+    return {sent:sent, batch:batch};
+  }
+  async function wipeImported(){
+    // only rows that an import created; anything entered by hand is left alone
+    await api('/rest/v1/clinic_case?import_batch=not.is.null',{method:'DELETE'});
+  }
+  async function clearBatch(batch){
+    if(!batch) throw new Error('مفيش دفعة');
+    await api('/rest/v1/clinic_case?import_batch=eq.'+encodeURIComponent(batch),{method:'DELETE'});
+  }
+
+  loadSession();
+  return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
+          signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck,
+          self:self, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
+          putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
+          mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
+          toRow:toRow, toRecord:toRecord, friendly:friendly};
+})();

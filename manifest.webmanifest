@@ -1,0 +1,18 @@
+{
+  "name": "عيادة قنديل للزجاج",
+  "short_name": "عيادة قنديل",
+  "description": "سجل المترددين وإصابات العمل - عيادة قنديل للزجاج",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef2f8",
+  "theme_color": "#1f3864",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {"src":"icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"icons/icon-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
