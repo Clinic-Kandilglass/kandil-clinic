@@ -162,6 +162,15 @@ window.Cloud=(function(){
   }
 
   /* ---------- rows <-> the app's 13-field record ---------- */
+  /* the "excluded from the report" column may not exist yet on an older project:
+     checked once per session, and left out of every write until it does */
+  var _noExcl=false;
+  async function checkExcl(){
+    try{ await api('/rest/v1/clinic_case?select=excluded_from_report&limit=0'); _noExcl=false; }
+    catch(e){ _noExcl=true; }
+    return !_noExcl;
+  }
+  function exclCol(){ return !_noExcl; }
   function noProcCol(){ try{ return localStorage.getItem('kandil_no_proc_col')==='1'; }catch(e){ return false; } }
   function num(v){ var n=parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,'')); return isNaN(n)?0:n; }
   function wall(s){                       // "YYYY-MM-DD HH:MM" -> "YYYY-MM-DDTHH:MM:SS", no zone, no shifting
@@ -188,6 +197,7 @@ window.Cloud=(function(){
       import_batch: batch||null
     };
     if(!noProcCol()) o.proc_note = (r[14]==null||String(r[14]).trim()==='')?null:String(r[14]);
+    if(exclCol()) o.excluded_from_report = !!r[15];
     if(r[13]) o.id=r[13];
     return o;
   }
@@ -198,6 +208,7 @@ window.Cloud=(function(){
             o.tf_code||'', o.manager_name||''];
     rec[13]=o.id||'';
     rec[14]=o.proc_note||'';
+    rec[15]=o.excluded_from_report?'1':'';
     return rec;
   }
 
@@ -228,6 +239,12 @@ window.Cloud=(function(){
       await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(part),headers:{'Prefer':'return=minimal'}});
     }catch(e){
       var msg=String((e&&e.message)||e||'');
+      if(/excluded_from_report/i.test(msg)){
+        _noExcl=true;
+        var slimE=part.map(function(o){ var c={}; for(var k in o){ if(k!=='excluded_from_report') c[k]=o[k]; } return c; });
+        await postCases(slimE);
+        return;
+      }
       if(/proc_note/i.test(msg)){
         try{ localStorage.setItem('kandil_no_proc_col','1'); }catch(_){}
         var slim=part.map(function(o){ var c={}; for(var k in o){ if(k!=='proc_note') c[k]=o[k]; } return c; });
@@ -499,7 +516,7 @@ window.Cloud=(function(){
   loadSession();
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
-          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, listEmployees:listEmployees, putEmployees:putEmployees, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
+          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly};
