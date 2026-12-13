@@ -347,19 +347,26 @@ window.Cloud=(function(){
     }
     return {rows:out, total:(total===null?out.length:total), complete:complete};
   }
+  /* One bad batch must not swallow the other nine: each batch is tried on its own and the
+     caller gets what landed, what did not, and the first reason. */
   async function putEmployees(rows, onProgress){
-    var sent=0;
+    var sent=0, failed=0, firstErr='';
     for(var i=0;i<rows.length;i+=200){
       var part=rows.slice(i,i+200).map(function(e){
         return {code:String(e.code||''), name_ar:String(e.name||''), manager_ar:String(e.manager||''), note:String(e.note||'')};
       }).filter(function(e){ return e.code; });
       if(!part.length) continue;
-      await api('/rest/v1/employee?on_conflict=code',{method:'POST',
-        headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(part)});
-      sent+=part.length;
-      if(onProgress) onProgress(sent, rows.length);
+      try{
+        await api('/rest/v1/employee?on_conflict=code',{method:'POST',
+          headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(part)});
+        sent+=part.length;
+      }catch(e){
+        failed+=part.length;
+        if(!firstErr) firstErr=(e&&(e.raw||e.message))||'خطأ';
+      }
+      if(onProgress) onProgress(sent+failed, rows.length);
     }
-    return sent;
+    return {sent:sent, failed:failed, error:firstErr};
   }
   /* ids the cloud has marked deleted: a delete on another device has to win here too */
   async function deletedIds(){
