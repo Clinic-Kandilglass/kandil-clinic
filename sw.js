@@ -1,11 +1,16 @@
-const CACHE='kandil-clinic-v61';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./cloud.js?v=20261213z','./xlsx.full.min.js',
+const CACHE='kandil-clinic-v62';
+const ASSETS=['./','./index.html','./manifest.webmanifest','./cloud.js?v=20261214a','./xlsx.full.min.js',
   './icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/icon-180.png','./icons/icon-32.png'];
 self.addEventListener('install',e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(a,{cache:'reload'})))).then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate',e=>{
-  e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()));
+  e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x))))
+    .then(()=>self.clients.claim())
+    /* a new copy has taken over: tell every open page to reload itself, so a phone that was
+       only closed and reopened never keeps showing the previous build */
+    .then(()=>self.clients.matchAll({type:'window'}))
+    .then(cs=>{ (cs||[]).forEach(c=>{ try{ c.postMessage({type:'reload'}); }catch(e){} }); }));
 });
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
