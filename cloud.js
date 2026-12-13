@@ -294,6 +294,11 @@ window.Cloud=(function(){
     }
     return done;
   }
+  /* ids the cloud has marked deleted: a delete on another device has to win here too */
+  async function deletedIds(){
+    var rows=await api('/rest/v1/clinic_case?select=id&deleted_at=not.is.null');
+    return (rows||[]).map(function(o){ return o.id; });
+  }
   async function countCases(){
     if(!S) throw new Error('سجّل الدخول الأول');
     if(S.exp && Date.now()>S.exp) await refresh();
@@ -473,7 +478,7 @@ window.Cloud=(function(){
   loadSession();
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
-          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
+          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly};
