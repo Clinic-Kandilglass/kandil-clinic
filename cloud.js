@@ -389,6 +389,36 @@ window.Cloud=(function(){
     }
     return {sent:sent, failed:failed, error:firstErr};
   }
+  /* the employee import writes names and managers and never blanks a manager it does not know:
+     a row without one is sent without that column, so the value already stored stays put.
+     Upsert on the code, in batches, and the caller gets what landed and what did not. */
+  async function putEmployeeNames(rows, onProgress){
+    var withM=[], without=[];
+    (rows||[]).forEach(function(e){
+      var code=String(e&&e.code||'').trim(); if(!code) return;
+      var rec={code:code, name_ar:String(e.name||'')};
+      var mg=String(e.manager||'').trim();
+      if(mg) rec.manager_ar=mg;
+      (mg?withM:without).push(rec);
+    });
+    var total=withM.length+without.length, sent=0, failed=0, firstErr='';
+    async function run(list){
+      for(var i=0;i<list.length;i+=200){
+        var part=list.slice(i,i+200);
+        try{
+          await api('/rest/v1/employee?on_conflict=code',{method:'POST',
+            headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(part)});
+          sent+=part.length;
+        }catch(e){
+          failed+=part.length;
+          if(!firstErr) firstErr=(e&&(e.raw||e.message))||'خطأ';
+        }
+        if(onProgress) onProgress(sent+failed,total);
+      }
+    }
+    await run(withM); await run(without);
+    return {sent:sent, failed:failed, total:total, error:firstErr};
+  }
   /* ids the cloud has marked deleted: a delete on another device has to win here too */
   async function deletedIds(){
     var rows=await api('/rest/v1/clinic_case?select=id&deleted_at=not.is.null');
@@ -579,7 +609,7 @@ window.Cloud=(function(){
   loadSession();
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
-          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases,
+          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly};
