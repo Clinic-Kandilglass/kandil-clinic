@@ -30,6 +30,9 @@ window.Cloud=(function(){
   }
   function friendly(msg){
     var m=String(msg||'');
+    if(/already registered|already been registered/i.test(m)) return 'الاسم ده مستخدم بالفعل';
+    if(/password.*(short|6 characters)/i.test(m)) return 'كلمة السر قصيرة — 6 حروف على الأقل';
+    if(/signups? not allowed|signup is disabled/i.test(m)) return 'فتح الحسابات مقفول في إعدادات المشروع';
     if(/invalid login credentials/i.test(m)) return 'الإيميل أو كلمة السر غلط';
     if(/email not confirmed/i.test(m)) return 'الإيميل لسه ما اتأكدش';
     if(/jwt expired|token is expired|invalid claim/i.test(m)) return 'انتهت الجلسة، سجّل الدخول تاني';
@@ -208,6 +211,30 @@ window.Cloud=(function(){
       var slim=part.map(function(o){ var c={}; for(var k in o){ if(k!=='proc_note') c[k]=o[k]; } return c; });
       await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(slim),headers:{'Prefer':'return=minimal'}});
     }
+  }
+  async function createUser(email, password){
+    var r=await fetch(CFG.url+'/auth/v1/signup',{
+      method:'POST',
+      headers:{'apikey':CFG.key,'Content-Type':'application/json'},
+      cache:'no-store',
+      body:JSON.stringify({email:email,password:password})
+    });
+    var j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok) throw new Error(friendly(errText(j,r.status)));
+    var id=(j.user&&j.user.id)||j.id||((j.data&&j.data.user&&j.data.user.id));
+    if(!id) throw new Error('مش عارف أعمل الحساب');
+    return id;
+  }
+  async function listUsers(){
+    return await api('/rest/v1/app_user?select=user_id,role,display_name,active&order=display_name.asc');
+  }
+  async function addUserRow(id, role, name){
+    await api('/rest/v1/app_user',{method:'POST',headers:{'Prefer':'return=minimal'},
+      body:JSON.stringify({user_id:id,role:role,display_name:name,active:true})});
+  }
+  async function updateUser(id, patch){
+    await api('/rest/v1/app_user?user_id=eq.'+encodeURIComponent(id),{method:'PATCH',
+      headers:{'Prefer':'return=minimal'},body:JSON.stringify(patch)});
   }
   async function listCases(){
     var out=[], from=0;
@@ -401,7 +428,7 @@ window.Cloud=(function(){
   loadSession();
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
-          self:self, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
+          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly};
