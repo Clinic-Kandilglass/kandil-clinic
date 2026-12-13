@@ -108,11 +108,13 @@ window.Cloud=(function(){
     var r;
     try{
       r=await fetch(CFG.url+path,{method:opts.method||'GET',headers:h,body:opts.body,cache:'no-store'});
-    }catch(e){ throw new Error('مفيش اتصال بالإنترنت'); }
+    }catch(e){ var ne=new Error('مفيش اتصال بالإنترنت'); ne.raw='network'; ne.status=0; throw ne; }
     if(r.status===401 && !retried){ await refresh(); return api(path,opts,true); }
     if(!r.ok){
       var j={}; try{ j=await r.json(); }catch(e){}
-      throw new Error(friendly(errText(j,r.status)));
+      var raw=errText(j,r.status);
+      var er=new Error(friendly(raw)); er.raw=raw; er.status=r.status;   /* the raw text says what is really wrong */
+      throw er;
     }
     if(r.status===204) return null;
     var txt=await r.text();
