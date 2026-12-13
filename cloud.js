@@ -294,6 +294,27 @@ window.Cloud=(function(){
     }
     return done;
   }
+  /* ---------- the employee directory ---------- */
+  async function listEmployees(){
+    var rows=await api('/rest/v1/employee?select=code,name_ar,manager_ar,note&order=code.asc');
+    return (rows||[]).map(function(o){
+      return {code:String(o.code||''), name:String(o.name_ar||''), manager:String(o.manager_ar||''), note:String(o.note||'')};
+    });
+  }
+  async function putEmployees(rows, onProgress){
+    var sent=0;
+    for(var i=0;i<rows.length;i+=200){
+      var part=rows.slice(i,i+200).map(function(e){
+        return {code:String(e.code||''), name_ar:String(e.name||''), manager_ar:String(e.manager||''), note:String(e.note||'')};
+      }).filter(function(e){ return e.code; });
+      if(!part.length) continue;
+      await api('/rest/v1/employee?on_conflict=code',{method:'POST',
+        headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(part)});
+      sent+=part.length;
+      if(onProgress) onProgress(sent, rows.length);
+    }
+    return sent;
+  }
   /* ids the cloud has marked deleted: a delete on another device has to win here too */
   async function deletedIds(){
     var rows=await api('/rest/v1/clinic_case?select=id&deleted_at=not.is.null');
@@ -478,7 +499,7 @@ window.Cloud=(function(){
   loadSession();
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
-          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
+          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, listEmployees:listEmployees, putEmployees:putEmployees, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly};
