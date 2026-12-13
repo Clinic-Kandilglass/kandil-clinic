@@ -431,8 +431,11 @@ window.Cloud=(function(){
     }
     return {updated:done};
   }
+  /* soft delete: the row stays in the cloud with deleted_at set, so a wrong tap can be undone.
+     Every read already asks for deleted_at=is.null, so it disappears from the app at once. */
   async function deleteRow(id){
-    await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'DELETE'});
+    await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
+      headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
   }
   async function pushNew(rows, onProgress){
     var bad=rows.map(function(r){ return mapCaseType(r[5]); }).filter(function(m){ return !m.ok; });
