@@ -66,6 +66,14 @@ window.Cloud=(function(){
     if(!r.ok) throw new Error(friendly(errText(j,r.status)));
     return true;
   }
+  async function changePassword(newPass){
+    if(!S||!S.at) throw new Error('سجّل الدخول الأول');
+    var r=await fetch(CFG.url+'/auth/v1/user',{method:'PUT',headers:headers(S.at),cache:'no-store',
+      body:JSON.stringify({password:String(newPass||'')})});
+    var j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok) throw new Error(friendly(errText(j,r.status)));
+    return true;
+  }
   async function refresh(){
     if(!S || !S.rt) throw new Error('انتهت الجلسة، سجّل الدخول تاني');
     var r=await fetch(CFG.url+'/auth/v1/token?grant_type=refresh_token',{
@@ -378,7 +386,7 @@ window.Cloud=(function(){
 
   loadSession();
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
-          signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck,
+          signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           self:self, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, uuid:uuid, wipeImported:wipeImported, listCases:listCases, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
