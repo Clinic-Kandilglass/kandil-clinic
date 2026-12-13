@@ -116,9 +116,10 @@ window.Cloud=(function(){
       var er=new Error(friendly(raw)); er.raw=raw; er.status=r.status;   /* the raw text says what is really wrong */
       throw er;
     }
-    if(r.status===204) return null;
+    if(r.status===204) return opts.wantHeaders?{body:null,headers:r.headers,status:204}:null;
     var txt=await r.text();
-    return txt?JSON.parse(txt):null;
+    var body=txt?JSON.parse(txt):null;
+    return opts.wantHeaders?{body:body,headers:r.headers,status:r.status}:body;
   }
 
   async function self(){
@@ -314,11 +315,37 @@ window.Cloud=(function(){
     return done;
   }
   /* ---------- the employee directory ---------- */
+  /* Supabase caps one response (1000 rows here), so a directory of 1850 arrives in two pages.
+     Page through with an explicit range, ordered by code, and stop when a page comes back short.
+     Returns the rows, the total the server reports, and whether every page arrived — a partial
+     read must never look like a complete one. */
   async function listEmployees(){
-    var rows=await api('/rest/v1/employee?select=code,name_ar,manager_ar,note&order=code.asc');
-    return (rows||[]).map(function(o){
-      return {code:String(o.code||''), name:String(o.name_ar||''), manager:String(o.manager_ar||''), note:String(o.note||'')};
-    });
+    var PAGE=1000, out=[], total=null, complete=true, start=0, guard=0;
+    while(true){
+      var h={'Range':start+'-'+(start+PAGE-1),'Range-Unit':'items'};
+      if(start===0) h['Prefer']='count=exact';
+      var res;
+      try{
+        res=await api('/rest/v1/employee?select=code,name_ar,manager_ar,note&order=code.asc',{wantHeaders:true,headers:h});
+      }catch(e){
+        if(start===0) throw e;
+        complete=false; break;
+      }
+      var page=(res&&res.body)||[];
+      page.forEach(function(o){
+        out.push({code:String(o.code||''), name:String(o.name_ar||''), manager:String(o.manager_ar||''), note:String(o.note||'')});
+      });
+      if(start===0){
+        var cr=(res&&res.headers&&res.headers.get('content-range'))||'';
+        var m=cr.match(/\/([0-9]+)$/);
+        if(m) total=parseInt(m[1],10);
+      }
+      if(page.length<PAGE) break;
+      if(total!==null && out.length>=total) break;
+      start+=PAGE;
+      if(++guard>50) break;
+    }
+    return {rows:out, total:(total===null?out.length:total), complete:complete};
   }
   async function putEmployees(rows, onProgress){
     var sent=0;
