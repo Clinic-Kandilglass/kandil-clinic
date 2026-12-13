@@ -201,15 +201,48 @@ window.Cloud=(function(){
     return rec;
   }
 
+  /* PostgREST builds one INSERT from the whole array, so every object in a batch must
+     carry exactly the same keys. If they do not it answers "All object keys must match"
+     and nothing goes up at all, which is what a hand-entered case hit. Batches are split
+     by their key signature here, and the same split is applied again if one slips through. */
+  function keySig(o){ return Object.keys(o).sort().join(','); }
+  function splitByKeys(rows){
+    var groups={}, order=[];
+    rows.forEach(function(o){ var k=keySig(o); if(!groups[k]){ groups[k]=[]; order.push(k); } groups[k].push(o); });
+    return order.map(function(k){ return groups[k]; });
+  }
+  function sameKeySet(a){
+    var k=null;
+    for(var i=0;i<a.length;i++){ var s=keySig(a[i]); if(k===null) k=s; else if(s!==k) return false; }
+    return true;
+  }
+  function isDupErr(m){ return /duplicate key|23505/i.test(String(m||'')); }
   async function postCases(part){
+    if(!part || !part.length) return;
+    if(!sameKeySet(part)){
+      var groups=splitByKeys(part);
+      for(var g=0;g<groups.length;g++) await postCases(groups[g]);
+      return;
+    }
     try{
       await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(part),headers:{'Prefer':'return=minimal'}});
     }catch(e){
       var msg=String((e&&e.message)||e||'');
-      if(!/proc_note/i.test(msg)) throw e;
-      try{ localStorage.setItem('kandil_no_proc_col','1'); }catch(_){}
-      var slim=part.map(function(o){ var c={}; for(var k in o){ if(k!=='proc_note') c[k]=o[k]; } return c; });
-      await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(slim),headers:{'Prefer':'return=minimal'}});
+      if(/proc_note/i.test(msg)){
+        try{ localStorage.setItem('kandil_no_proc_col','1'); }catch(_){}
+        var slim=part.map(function(o){ var c={}; for(var k in o){ if(k!=='proc_note') c[k]=o[k]; } return c; });
+        await postCases(slim);
+        return;
+      }
+      if(isDupErr(msg)){
+        /* a retry met rows that are already in the cloud: send them one by one and skip those */
+        for(var i=0;i<part.length;i++){
+          try{ await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify([part[i]]),headers:{'Prefer':'return=minimal'}}); }
+          catch(e2){ if(!isDupErr(String((e2&&e2.message)||e2||''))) throw e2; }
+        }
+        return;
+      }
+      throw e;
     }
   }
   async function createUser(email, password){
@@ -250,11 +283,14 @@ window.Cloud=(function(){
     return out;
   }
   async function insertCases(rows){
-    var done=0;
-    for(var i=0;i<rows.length;i+=200){
-      var part=rows.slice(i,i+200);
-      await postCases(part);
-      done+=part.length;
+    var done=0, groups=splitByKeys(rows||[]);
+    for(var g=0;g<groups.length;g++){
+      var list=groups[g];
+      for(var i=0;i<list.length;i+=200){
+        var part=list.slice(i,i+200);
+        await postCases(part);
+        done+=part.length;
+      }
     }
     return done;
   }
@@ -404,14 +440,20 @@ window.Cloud=(function(){
     var batch='xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){
       var r=Math.random()*16|0, v=c==='x'?r:(r&0x3|0x8); return v.toString(16);
     });
+    /* every row carries an id, so the id key is on every object in the batch */
+    rows.forEach(function(r){ if(!r[13]) r[13]=uuid(); });
     var payload=rows.map(function(r){ return toRow(r,batch); }).filter(function(r){ return r.occurred_at; });
     var sent=0;
     setLastBatch({batch:batch, sent:0});
-    for(var i=0;i<payload.length;i+=200){
-      await postCases(payload.slice(i,i+200));
-      sent+=Math.min(200,payload.length-i);
-      setLastBatch({batch:batch, sent:sent});
-      if(onProgress) onProgress(sent, payload.length);
+    var groups=splitByKeys(payload);
+    for(var g=0;g<groups.length;g++){
+      var list=groups[g];
+      for(var i=0;i<list.length;i+=200){
+        await postCases(list.slice(i,i+200));
+        sent+=Math.min(200,list.length-i);
+        setLastBatch({batch:batch, sent:sent});
+        if(onProgress) onProgress(sent, payload.length);
+      }
     }
     if(sent) setLastBatch(null);
     return {sent:sent, batch:batch};
