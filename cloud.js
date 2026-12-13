@@ -167,10 +167,22 @@ window.Cloud=(function(){
   /* ---------- rows <-> the app's 13-field record ---------- */
   /* the "excluded from the report" column may not exist yet on an older project:
      checked once per session, and left out of every write until it does */
-  var _noExcl=false;
+  /* only a real «no such column» answer switches the column off. A dropped connection, an
+     expired token or a server hiccup must never make the app quietly stop writing the flag,
+     because that is what leaves a mark stuck on one device. */
+  var _noExcl=(function(){ try{ return localStorage.getItem('kandil_no_excl')==='1'; }catch(e){ return false; } })();
+  function missingColumn(e){
+    var m=String((e&&(e.raw||e.message))||'')+' '+String((e&&e.status)||'');
+    return /42703|PGRST204|column .* does not exist|Could not find the .* column/i.test(m);
+  }
   async function checkExcl(){
-    try{ await api('/rest/v1/clinic_case?select=excluded_from_report&limit=0'); _noExcl=false; }
-    catch(e){ _noExcl=true; }
+    try{
+      await api('/rest/v1/clinic_case?select=excluded_from_report&limit=0');
+      _noExcl=false; try{ localStorage.setItem('kandil_no_excl','0'); }catch(e){}
+    }catch(e){
+      if(missingColumn(e)){ _noExcl=true; try{ localStorage.setItem('kandil_no_excl','1'); }catch(_){} }
+      /* anything else: keep what we knew and try again next time */
+    }
     return !_noExcl;
   }
   function exclCol(){ return !_noExcl; }
@@ -242,8 +254,8 @@ window.Cloud=(function(){
       await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(part),headers:{'Prefer':'return=minimal'}});
     }catch(e){
       var msg=String((e&&e.message)||e||'');
-      if(/excluded_from_report/i.test(msg)){
-        _noExcl=true;
+      if(/excluded_from_report/i.test(msg) && missingColumn(e)){
+        _noExcl=true; try{ localStorage.setItem('kandil_no_excl','1'); }catch(_){}
         var slimE=part.map(function(o){ var c={}; for(var k in o){ if(k!=='excluded_from_report') c[k]=o[k]; } return c; });
         await postCases(slimE);
         return;
