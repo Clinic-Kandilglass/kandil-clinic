@@ -187,6 +187,18 @@ window.Cloud=(function(){
   }
   function exclCol(){ return !_noExcl; }
   function noProcCol(){ try{ return localStorage.getItem('kandil_no_proc_col')==='1'; }catch(e){ return false; } }
+  /* the three hospital columns are optional: the app asks the table once, and hides the fields
+     when they are not there yet, so nothing is typed into a field that cannot be saved */
+  var _hospCols=null;
+  function hospCols(){ return _hospCols===true; }
+  async function probeHospCols(){
+    if(_hospCols!==null) return _hospCols;
+    try{
+      await api('/rest/v1/clinic_case?select=hospital_diagnosis,hospital_procedure,absence_start&limit=0',{cache:'no-store'});
+      _hospCols=true;
+    }catch(e){ _hospCols=false; }
+    return _hospCols;
+  }
   function num(v){ var n=parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,'')); return isNaN(n)?0:n; }
   function wall(s){                       // "YYYY-MM-DD HH:MM" -> "YYYY-MM-DDTHH:MM:SS", no zone, no shifting
     var m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s||''));
@@ -212,6 +224,11 @@ window.Cloud=(function(){
       import_batch: batch||null
     };
     if(!noProcCol()) o.proc_note = (r[14]==null||String(r[14]).trim()==='')?null:String(r[14]);
+    if(hospCols()){
+      o.hospital_diagnosis = (r[16]==null||String(r[16]).trim()==='')?null:String(r[16]);
+      o.hospital_procedure = (r[17]==null||String(r[17]).trim()==='')?null:String(r[17]);
+      o.absence_start = (r[18]==null||String(r[18]).trim()==='')?null:String(r[18]);
+    }
     if(exclCol()) o.excluded_from_report = !!r[15];
     if(r[13]) o.id=r[13];
     return o;
@@ -224,6 +241,9 @@ window.Cloud=(function(){
     rec[13]=o.id||'';
     rec[14]=o.proc_note||'';
     rec[15]=o.excluded_from_report?'1':'';
+    rec[16]=o.hospital_diagnosis||'';
+    rec[17]=o.hospital_procedure||'';
+    rec[18]=o.absence_start||'';
     return rec;
   }
 
@@ -258,6 +278,12 @@ window.Cloud=(function(){
         _noExcl=true; try{ localStorage.setItem('kandil_no_excl','1'); }catch(_){}
         var slimE=part.map(function(o){ var c={}; for(var k in o){ if(k!=='excluded_from_report') c[k]=o[k]; } return c; });
         await postCases(slimE);
+        return;
+      }
+      if(/hospital_diagnosis|hospital_procedure|absence_start/i.test(msg) && missingColumn(e)){
+        _hospCols=false;
+        var slimH=part.map(function(o){ var c={}; for(var k in o){ if(k!=='hospital_diagnosis'&&k!=='hospital_procedure'&&k!=='absence_start') c[k]=o[k]; } return c; });
+        await postCases(slimH);
         return;
       }
       if(/proc_note/i.test(msg)){
@@ -612,5 +638,6 @@ window.Cloud=(function(){
           self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
-          toRow:toRow, toRecord:toRecord, friendly:friendly};
+          toRow:toRow, toRecord:toRecord, friendly:friendly,
+          probeHospCols:probeHospCols, hospCols:hospCols};
 })();
