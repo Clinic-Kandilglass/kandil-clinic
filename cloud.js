@@ -208,8 +208,8 @@ window.Cloud=(function(){
      period's day in absence_start, so every existing screen and print still reads one number. */
   var _lpCols=null;
   function lpCols(){ return _lpCols===true; }
-  async function probeLeavePeriods(){
-    if(_lpCols!==null) return _lpCols;
+  async function probeLeavePeriods(force){
+    if(_lpCols!==null && !force) return _lpCols;
     try{
       await api('/rest/v1/clinic_leave_period?select=id&limit=0',{cache:'no-store'});
       _lpCols=true;
