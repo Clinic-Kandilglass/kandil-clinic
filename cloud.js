@@ -424,21 +424,37 @@ window.Cloud=(function(){
      Page through with an explicit range, ordered by code, and stop when a page comes back short.
      Returns the rows, the total the server reports, and whether every page arrived — a partial
      read must never look like a complete one. */
+  /* the phone column is added by one SQL line he runs himself. Until it exists the directory has
+     to keep working exactly as before, so every read and write tries with it and falls back
+     without it — and PHONE_COL tells the app which of the two worlds it is in. */
+  var PHONE_COL=null;   /* null: not known yet · true: the column is there · false: it is not */
+  function phoneMissing(e){
+    var t=String((e&&(e.raw||e.message))||'');
+    return /phone/i.test(t) && /(does not exist|schema cache|column|PGRST204|42703)/i.test(t);
+  }
+  function stripPhone(rec){
+    var c={};
+    Object.keys(rec).forEach(function(k){ if(k!=='phone') c[k]=rec[k]; });
+    return c;
+  }
   async function listEmployees(){
     var PAGE=1000, out=[], total=null, complete=true, start=0, guard=0;
+    var wantPhone=(PHONE_COL!==false);
     while(true){
       var h={'Range':start+'-'+(start+PAGE-1),'Range-Unit':'items'};
       if(start===0) h['Prefer']='count=exact';
       var res;
       try{
-        res=await api('/rest/v1/employee?select=code,name_ar,manager_ar,note&order=code.asc',{wantHeaders:true,headers:h});
+        res=await api('/rest/v1/employee?select=code,name_ar,manager_ar,note'+(wantPhone?',phone':'')+'&order=code.asc',{wantHeaders:true,headers:h});
       }catch(e){
+        if(start===0 && wantPhone && phoneMissing(e)){ wantPhone=false; PHONE_COL=false; continue; }
         if(start===0) throw e;
         complete=false; break;
       }
+      if(start===0 && wantPhone) PHONE_COL=true;
       var page=(res&&res.body)||[];
       page.forEach(function(o){
-        out.push({code:String(o.code||''), name:String(o.name_ar||''), manager:String(o.manager_ar||''), note:String(o.note||'')});
+        out.push({code:String(o.code||''), name:String(o.name_ar||''), manager:String(o.manager_ar||''), note:String(o.note||''), phone:String(o.phone||'')});
       });
       if(start===0){
         var cr=(res&&res.headers&&res.headers.get('content-range'))||'';
@@ -452,18 +468,37 @@ window.Cloud=(function(){
     }
     return {rows:out, total:(total===null?out.length:total), complete:complete};
   }
+  async function postEmp(part){
+    var body=part;
+    if(PHONE_COL===false) body=part.map(stripPhone);
+    try{
+      await api('/rest/v1/employee?on_conflict=code',{method:'POST',
+        headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(body)});
+      if(PHONE_COL===null) PHONE_COL=true;
+    }catch(e){
+      if(PHONE_COL!==false && phoneMissing(e)){
+        PHONE_COL=false;
+        await api('/rest/v1/employee?on_conflict=code',{method:'POST',
+          headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(part.map(stripPhone))});
+        return;
+      }
+      throw e;
+    }
+  }
   /* One bad batch must not swallow the other nine: each batch is tried on its own and the
      caller gets what landed, what did not, and the first reason. */
   async function putEmployees(rows, onProgress){
     var sent=0, failed=0, firstErr='';
     for(var i=0;i<rows.length;i+=200){
       var part=rows.slice(i,i+200).map(function(e){
-        return {code:String(e.code||''), name_ar:String(e.name||''), manager_ar:String(e.manager||''), note:String(e.note||'')};
+        var rec={code:String(e.code||''), name_ar:String(e.name||''), manager_ar:String(e.manager||''), note:String(e.note||'')};
+        var ph=String(e.phone||'').trim();
+        if(ph && PHONE_COL!==false) rec.phone=ph;
+        return rec;
       }).filter(function(e){ return e.code; });
       if(!part.length) continue;
       try{
-        await api('/rest/v1/employee?on_conflict=code',{method:'POST',
-          headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(part)});
+        await postEmp(part);
         sent+=part.length;
       }catch(e){
         failed+=part.length;
@@ -483,6 +518,8 @@ window.Cloud=(function(){
       var rec={code:code, name_ar:String(e.name||'')};
       var mg=String(e.manager||'').trim();
       if(mg) rec.manager_ar=mg;
+      var ph=String(e.phone||'').trim();
+      if(ph && PHONE_COL!==false) rec.phone=ph;
       (mg?withM:without).push(rec);
     });
     var total=withM.length+without.length, sent=0, failed=0, firstErr='';
@@ -490,8 +527,7 @@ window.Cloud=(function(){
       for(var i=0;i<list.length;i+=200){
         var part=list.slice(i,i+200);
         try{
-          await api('/rest/v1/employee?on_conflict=code',{method:'POST',
-            headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(part)});
+          await postEmp(part);
           sent+=part.length;
         }catch(e){
           failed+=part.length;
@@ -698,7 +734,8 @@ window.Cloud=(function(){
   loadSession();
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
-          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases,
+          phoneSync:function(){ return PHONE_COL; },
+  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
