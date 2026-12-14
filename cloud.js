@@ -657,6 +657,11 @@ window.Cloud=(function(){
     await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
       headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
   }
+  /* brings a soft-deleted case back, so a merge can be undone on every device too */
+  async function restoreRow(id){
+    await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
+      headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:null})});
+  }
   async function pushNew(rows, onProgress){
     var bad=rows.map(function(r){ return mapCaseType(r[5]); }).filter(function(m){ return !m.ok; });
     if(bad.length) throw new Error('أنواع حالات مش معروفة');
@@ -693,7 +698,7 @@ window.Cloud=(function(){
   loadSession();
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
-          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases,
+          self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
