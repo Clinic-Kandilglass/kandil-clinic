@@ -200,6 +200,64 @@ window.Cloud=(function(){
     return _hospCols;
   }
   function num(v){ var n=parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,'')); return isNaN(n)?0:n; }
+  /* ---------- leave periods ----------
+     Leave can be extended more than once on the same injury, so each case keeps a list of
+     periods: its own first day and number of days. The table is optional - the app asks once
+     and hides the extension control until the table is there, so nothing is typed into a
+     field that cannot be saved. The case row keeps the total in leave_days and the first
+     period's day in absence_start, so every existing screen and print still reads one number. */
+  var _lpCols=null;
+  function lpCols(){ return _lpCols===true; }
+  async function probeLeavePeriods(){
+    if(_lpCols!==null) return _lpCols;
+    try{
+      await api('/rest/v1/clinic_leave_period?select=id&limit=0',{cache:'no-store'});
+      _lpCols=true;
+    }catch(e){ _lpCols=false; }
+    return _lpCols;
+  }
+  async function listLeavePeriods(){
+    if(!await probeLeavePeriods()) return [];
+    var out=[], from=0, PAGE=1000;
+    for(;;){
+      var chunk=await api('/rest/v1/clinic_leave_period?select=id,case_id,seq,start_date,days&deleted_at=is.null&order=case_id.asc,seq.asc',{
+        headers:{'Range-Unit':'items','Range':from+'-'+(from+PAGE-1)}
+      });
+      if(!chunk||!chunk.length) break;
+      out=out.concat(chunk);
+      if(chunk.length<PAGE) break;
+      from+=PAGE;
+    }
+    return out;
+  }
+  /* writes one case's whole period list: updates the ones that kept their id, inserts the new
+     ones, and soft-deletes the ones he removed, so nothing is ever hard-deleted from his data */
+  async function saveLeavePeriods(caseId, list){
+    if(!caseId) throw new Error('الحالة لسه ما اترفعتش للسحابة');
+    if(!await probeLeavePeriods()) return {unsupported:true};
+    var cur=await api('/rest/v1/clinic_leave_period?select=id&case_id=eq.'+encodeURIComponent(caseId)+'&deleted_at=is.null',{cache:'no-store'});
+    var byId={}; (cur||[]).forEach(function(o){ byId[o.id]=1; });
+    var keep={};
+    for(var i=0;i<list.length;i++){
+      var p=list[i];
+      var body={seq:i+1, start_date:p.start||null, days:Number(p.days||0)};
+      if(p.id && byId[p.id]){
+        await api('/rest/v1/clinic_leave_period?id=eq.'+encodeURIComponent(p.id),{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify(body)});
+        keep[p.id]=1; p.seq=i+1;
+      }else{
+        body.id=uuid(); body.case_id=caseId;
+        await api('/rest/v1/clinic_leave_period',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(body)});
+        p.id=body.id; p.seq=i+1; keep[body.id]=1;
+      }
+    }
+    var gone=Object.keys(byId).filter(function(id){ return !keep[id]; });
+    for(var j=0;j<gone.length;j++){
+      await api('/rest/v1/clinic_leave_period?id=eq.'+encodeURIComponent(gone[j]),{method:'PATCH',
+        headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
+    }
+    return {saved:list.length, removed:gone.length};
+  }
+
   function wall(s){                       // "YYYY-MM-DD HH:MM" -> "YYYY-MM-DDTHH:MM:SS", no zone, no shifting
     var m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s||''));
     return m ? (m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':00') : null;
@@ -639,5 +697,6 @@ window.Cloud=(function(){
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
-          probeHospCols:probeHospCols, hospCols:hospCols};
+          probeHospCols:probeHospCols, hospCols:hospCols,
+          probeLeavePeriods:probeLeavePeriods, lpCols:lpCols, listLeavePeriods:listLeavePeriods, saveLeavePeriods:saveLeavePeriods};
 })();
