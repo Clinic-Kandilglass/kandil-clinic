@@ -720,13 +720,20 @@ window.Cloud=(function(){
   /* soft delete: the row stays in the cloud with deleted_at set, so a wrong tap can be undone.
      Every read already asks for deleted_at=is.null, so it disappears from the app at once. */
   async function deleteRow(id){
-    await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
-      headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
+    /* ask the cloud to hand the row back, so a PATCH that matched nothing (RLS said no)
+       cannot pass for a delete. Without this a refused delete looked like a success. */
+    var rows=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id)+'&select=id,deleted_at',{method:'PATCH',
+      headers:{'Prefer':'return=representation'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
+    if(!rows||!rows.length) throw new Error('السحابة ما أكدتش الحذف');
+    if(!rows[0].deleted_at) throw new Error('الحذف ما ثبتش في السحابة');
+    return true;
   }
   /* brings a soft-deleted case back, so a merge can be undone on every device too */
   async function restoreRow(id){
-    await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
-      headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:null})});
+    var rows=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id)+'&select=id,deleted_at',{method:'PATCH',
+      headers:{'Prefer':'return=representation'},body:JSON.stringify({deleted_at:null})});
+    if(!rows||!rows.length) throw new Error('السحابة ما أكدتش الرجوع');
+    return true;
   }
   async function pushNew(rows, onProgress){
     var bad=rows.map(function(r){ return mapCaseType(r[5]); }).filter(function(m){ return !m.ok; });
