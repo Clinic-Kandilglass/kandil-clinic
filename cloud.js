@@ -825,16 +825,23 @@ window.Cloud=(function(){
     var sid=String(id), r=null, bad=null;
     try{ r=await rpcSoft('clinic_soft_restore', sid); }catch(e){ bad=e; }
     if(r && r.ok && r.n!==null && r.n>0){ _liveCache={at:0,ids:null}; return true; }
-    if(r && !r.ok){
-      try{
-        await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(sid),{method:'PATCH',
-          headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:null})});
-        _liveCache={at:0,ids:null};
-      }catch(e2){}
-    }
+    /* The function did not bring it back — a wrong argument shape, a permission refusal, or a
+       count of zero. The plain update is tried whatever it answered, because the function may be
+       missing under that exact name while the column update is allowed. */
+    var patchErr=null;
+    try{
+      await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(sid),{method:'PATCH',
+        headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:null})});
+      _liveCache={at:0,ids:null};
+    }catch(e2){ patchErr=e2; }
     var live=await liveIds(true);
     if(live.indexOf(sid)>=0) return true;
-    throw (bad || new Error('السحابة ما أكدتش الرجوع'));
+    /* nothing worked: the message names the step that refused, so the screen can say it */
+    var why=(bad && (bad.raw||bad.message)) || (patchErr && (patchErr.raw||patchErr.message)) ||
+            (r && r.missing ? 'PGRST202: الدالة مش موجودة بالاسم ده' : 'الدالة ردّت بصفر صفوف والفهرسة ما اتغيّرتش');
+    var err=new Error('السحابة ما أكدتش الرجوع');
+    err.raw=why; err.step=(bad?'rpc':((r&&r.missing)?'missing':(patchErr?'patch':'rpc0')));
+    throw err;
   }
   async function pushNew(rows, onProgress){
     var bad=rows.map(function(r){ return mapCaseType(r[5]); }).filter(function(m){ return !m.ok; });
