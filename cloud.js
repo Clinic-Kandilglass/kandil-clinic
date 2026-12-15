@@ -651,6 +651,9 @@ window.Cloud=(function(){
     });
   }
   function rowKey(o){ return [o.person_code||'', o.person_name||'', String(o.occurred_at||'').replace('T',' ').slice(0,16)].join('|'); }
+  /* which register a case belongs to: work injuries and patient visits are kept apart everywhere
+     else in the app, so they are never compared with each other */
+  function regOf(o){ var t=String((o&&o.case_type)||''); return (t.indexOf('\u0627\u0635\u0627\u0628')>-1 && t.indexOf('\u062a\u0645\u0627\u0631\u0636')<0)?'inj':'pat'; }
   function recKey(r){ return [r[1]||'', r[0]||'', String(r[4]||'').slice(0,16)].join('|'); }
   async function diff(db){
     var cloud=await listCases();
@@ -708,13 +711,22 @@ window.Cloud=(function(){
       (byContent[k]=byContent[k]||[]).push(o);
     });
     Object.keys(byContent).forEach(function(k){ if(byContent[k].length>1) dups.push(byContent[k]); });
+    /* Two visits by the same person on the same day are only ever compared inside one register:
+       a patient visit and a work injury are two different records by design, and pairing them
+       would tell him his own register looks duplicated when it does not. */
     var sameDay=[];
     Object.keys(byKey).forEach(function(k){
       var g=byKey[k];
       if(g.length<2) return;
-      var sig={}, n=0;
-      g.forEach(function(o){ var s=JSON.stringify(toRecord(o).slice(0,13)); if(!sig[s]){ sig[s]=1; n++; } });
-      if(n>1) sameDay.push(g);
+      var byReg={};
+      g.forEach(function(o){ (byReg[regOf(o)]=byReg[regOf(o)]||[]).push(o); });
+      Object.keys(byReg).forEach(function(rk){
+        var grp=byReg[rk];
+        if(grp.length<2) return;
+        var sig={}, n=0;
+        grp.forEach(function(o){ var s=JSON.stringify(toRecord(o).slice(0,13)); if(!sig[s]){ sig[s]=1; n++; } });
+        if(n>1) sameDay.push(grp);
+      });
     });
     return {deletedLocal:delLocal, cloud:cloud.length, local:local.length, missing:missing, changed:changed,
             same:local.length-missing.length-changed.length,
