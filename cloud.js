@@ -730,9 +730,14 @@ window.Cloud=(function(){
       return {ok:true, n:(n==null?null:Number(n))};
     }catch(e){
       var raw=String((e&&e.raw)||(e&&e.message)||'');
-      if((e&&e.status)===404 || /could not find the function|does not exist|schema cache/i.test(raw)) return {ok:false, missing:true};
+      if(/could not choose|ambiguous/i.test(raw)) throw new Error('دالة الحذف متكررة بأكثر من تعريف في السحابة — لازم تتشال النسخة القديمة');
+      if((e&&e.status)===404 || /could not find the function|does not exist|schema cache|PGRST202/i.test(raw)) return {ok:false, missing:true};
       throw e;
     }
+  }
+  async function probeSoft(){
+    try{ var n=await api('/rest/v1/rpc/clinic_soft_delete',{method:'POST',body:JSON.stringify({p_ids:[]})}); return {ok:true,n:n}; }
+    catch(e){ return {ok:false, raw:String((e&&e.raw)||(e&&e.message)||''), status:(e&&e.status)||0}; }
   }
   async function deleteRow(id){
     var r=await rpcSoft('clinic_soft_delete', id);
@@ -803,7 +808,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
