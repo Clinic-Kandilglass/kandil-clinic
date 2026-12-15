@@ -499,31 +499,45 @@ window.Cloud=(function(){
   /* One bad batch must not swallow the other nine: each batch is tried on its own and the
      caller gets what landed, what did not, and the first reason. */
   async function putEmployees(rows, onProgress){
-    var sent=0, failed=0, firstErr='';
-    for(var i=0;i<rows.length;i+=200){
-      var part=rows.slice(i,i+200).map(function(e){
-        var rec={code:String(e.code||''), name_ar:String(e.name||''), manager_ar:String(e.manager||''), note:String(e.note||'')};
-        var ph=String(e.phone||'').trim();
-        if(ph && PHONE_COL!==false) rec.phone=ph;
-        return rec;
-      }).filter(function(e){ return e.code; });
-      if(!part.length) continue;
-      try{
-        await postEmp(part);
-        sent+=part.length;
-      }catch(e){
-        failed+=part.length;
-        if(!firstErr) firstErr=(e&&(e.raw||e.message))||'خطأ';
+    var recs=(rows||[]).map(function(e){
+      var rec={code:String(e.code||''), name_ar:String(e.name||''), manager_ar:String(e.manager||''), note:String(e.note||'')};
+      var ph=String(e.phone||'').trim();
+      if(ph && PHONE_COL!==false) rec.phone=ph;
+      return rec;
+    }).filter(function(e){ return e.code; });
+    return await putGroups(recs, onProgress);
+  }
+  /* PostgREST builds one INSERT from the whole array and answers «All object keys must match»
+     (PGRST102) when the objects differ, so a directory that mixes rows with a phone and rows
+     without one cannot go up in one request. The rows are grouped by their exact key signature:
+     each request is internally consistent, and a column a row does not carry is never sent, so a
+     value already stored in the cloud stays put. Every chunk is its own request, so a failure
+     names the codes that did not land instead of one blunt count. */
+  async function putGroups(recs, onProgress){
+    var total=(recs||[]).length, sent=0, failed=0, firstErr='', chunks=0, badCodes=[];
+    var groups=splitByKeys(recs||[]);
+    for(var g=0;g<groups.length;g++){
+      var list=groups[g];
+      for(var i=0;i<list.length;i+=200){
+        var part=list.slice(i,i+200);
+        try{
+          await postEmp(part);
+          sent+=part.length;
+        }catch(e){
+          failed+=part.length; chunks++;
+          part.forEach(function(r){ badCodes.push(String(r.code||'')); });
+          if(!firstErr) firstErr=String((e&&(e.raw||e.message))||'خطأ');
+        }
+        if(onProgress) onProgress(sent+failed, total);
       }
-      if(onProgress) onProgress(sent+failed, rows.length);
     }
-    return {sent:sent, failed:failed, error:firstErr};
+    return {sent:sent, failed:failed, total:total, error:firstErr, failedChunks:chunks, badCodes:badCodes};
   }
   /* the employee import writes names and managers and never blanks a manager it does not know:
      a row without one is sent without that column, so the value already stored stays put.
      Upsert on the code, in batches, and the caller gets what landed and what did not. */
   async function putEmployeeNames(rows, onProgress){
-    var withM=[], without=[];
+    var recs=[];
     (rows||[]).forEach(function(e){
       var code=String(e&&e.code||'').trim(); if(!code) return;
       var rec={code:code, name_ar:String(e.name||'')};
@@ -531,24 +545,9 @@ window.Cloud=(function(){
       if(mg) rec.manager_ar=mg;
       var ph=String(e.phone||'').trim();
       if(ph && PHONE_COL!==false) rec.phone=ph;
-      (mg?withM:without).push(rec);
+      recs.push(rec);
     });
-    var total=withM.length+without.length, sent=0, failed=0, firstErr='';
-    async function run(list){
-      for(var i=0;i<list.length;i+=200){
-        var part=list.slice(i,i+200);
-        try{
-          await postEmp(part);
-          sent+=part.length;
-        }catch(e){
-          failed+=part.length;
-          if(!firstErr) firstErr=(e&&(e.raw||e.message))||'خطأ';
-        }
-        if(onProgress) onProgress(sent+failed,total);
-      }
-    }
-    await run(withM); await run(without);
-    return {sent:sent, failed:failed, total:total, error:firstErr};
+    return await putGroups(recs, onProgress);
   }
   /* the rows themselves, not just their ids: the settings screen shows what was removed in the
      last 30 days so a case deleted by mistake can be put back. Read-only. */
