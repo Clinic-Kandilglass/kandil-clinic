@@ -845,11 +845,12 @@ window.Cloud=(function(){
     /* every row carries an id, so the id key is on every object in the batch */
     rows.forEach(function(r){ if(!r[13]) r[13]=uuid(); });
     var mapped=rows.map(function(r){ return {row:r, o:toRow(r,batch)}; });
+    /* A row with no date cannot be stored in the cloud at all, so it is left out of the batch and
+       named back to the caller: one bad row must never hold up every other row waiting to upload. */
     var undated=mapped.filter(function(x){ return !x.o.occurred_at; });
-    if(undated.length){
-      throw new Error(undated.length+' حالة من غير تاريخ صحيح — مش هتترفع ('+String(undated[0].row[0]||'')+')');
-    }
-    var payload=mapped.map(function(x){ return x.o; });
+    var payload=mapped.filter(function(x){ return !!x.o.occurred_at; }).map(function(x){ return x.o; });
+    var skipped=undated.map(function(x){ return {id:String(x.row[13]||''), name:String(x.row[0]||''), code:String(x.row[1]||''), row:x.row}; });
+    if(!payload.length) return {sent:0, batch:batch, undated:skipped};
     var sent=0;
     setLastBatch({batch:batch, sent:0});
     var groups=splitByKeys(payload);
@@ -863,7 +864,7 @@ window.Cloud=(function(){
       }
     }
     if(sent) setLastBatch(null);
-    return {sent:sent, batch:batch};
+    return {sent:sent, batch:batch, undated:skipped};
   }
   async function wipeImported(){
     // only rows that an import created; anything entered by hand is left alone
