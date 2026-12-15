@@ -302,6 +302,9 @@ window.Cloud=(function(){
     rec[16]=o.hospital_diagnosis||'';
     rec[17]=o.hospital_procedure||'';
     rec[18]=o.absence_start||'';
+    /* slot 19 is when the case was recorded, not when it happened: the report numbers cases by
+       this, so the number of a case never depends on its injury date */
+    rec[19]=o.created_at||'';
     return rec;
   }
 
