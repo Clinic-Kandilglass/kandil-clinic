@@ -114,6 +114,7 @@ window.Cloud=(function(){
       var j={}; try{ j=await r.json(); }catch(e){}
       var raw=errText(j,r.status);
       var er=new Error(friendly(raw)); er.raw=raw; er.status=r.status;   /* the raw text says what is really wrong */
+      er.method=opts.method||'GET'; er.path=path;                        /* kept so the diagnostic can show what was refused */
       throw er;
     }
     if(r.status===204) return opts.wantHeaders?{body:null,headers:r.headers,status:204}:null;
