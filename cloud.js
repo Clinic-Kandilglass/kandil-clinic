@@ -124,7 +124,7 @@ window.Cloud=(function(){
 
   async function self(){
     if(!S) return null;
-    var r=await api('/rest/v1/app_user?select=role,display_name&user_id=eq.'+encodeURIComponent(S.uid)+'&limit=1');
+    var r=await api('/rest/v1/app_user?select=role,display_name,active&user_id=eq.'+encodeURIComponent(S.uid)+'&limit=1');
     return (r&&r[0])||null;
   }
 
@@ -720,24 +720,20 @@ window.Cloud=(function(){
   /* soft delete: the row stays in the cloud with deleted_at set, so a wrong tap can be undone.
      Every read already asks for deleted_at=is.null, so it disappears from the app at once. */
   async function deleteRow(id){
-    /* ask the cloud to hand the row back, so a PATCH that matched nothing (RLS said no)
-       cannot pass for a delete. Without this a refused delete looked like a success. */
-    var rows=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id)+'&select=id,deleted_at',{method:'PATCH',
-      headers:{'Prefer':'return=representation'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
-    if(!rows||!rows.length){
-      /* the row can come back empty when the read policy hides deleted rows, so ask the
-         deleted list before calling this a failure */
-      try{ var d=await deletedIds(); if(d && d.indexOf(String(id))>=0) return true; }catch(e){}
-      throw new Error('السحابة ما أكدتش الحذف');
-    }
-    if(!rows[0].deleted_at) throw new Error('الحذف ما ثبتش في السحابة');
+    /* no RETURNING here: once deleted_at is set the row may be invisible to the read policy,
+       and the response body is not what proves the write. Ask the deleted list instead. */
+    await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
+      headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
+    var d=await deletedIds();
+    if(!d || d.indexOf(String(id))<0) throw new Error('السحابة ما أكدتش الحذف');
     return true;
   }
   /* brings a soft-deleted case back, so a merge can be undone on every device too */
   async function restoreRow(id){
-    var rows=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id)+'&select=id,deleted_at',{method:'PATCH',
-      headers:{'Prefer':'return=representation'},body:JSON.stringify({deleted_at:null})});
-    if(!rows||!rows.length) throw new Error('السحابة ما أكدتش الرجوع');
+    await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
+      headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:null})});
+    var d=await deletedIds();
+    if(d && d.indexOf(String(id))>=0) throw new Error('السحابة ما أكدتش الرجوع');
     return true;
   }
   async function pushNew(rows, onProgress){
