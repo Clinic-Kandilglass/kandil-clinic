@@ -688,7 +688,10 @@ window.Cloud=(function(){
         missing.push(r); return;
       }
       var rec=toRecord(byId[id]), exp=toRecord(toRow(r));
-      if(JSON.stringify(rec)!==JSON.stringify(exp)) changed.push(r);
+      /* slot 19 is when the cloud recorded the case. The server writes it and the device never
+         sends it, so comparing the whole record made every single row look edited: the device's
+         copy came back with an empty slot 19 against the cloud's timestamp. Content is 0..18. */
+      if(JSON.stringify(rec.slice(0,19))!==JSON.stringify(exp.slice(0,19))) changed.push(r);
     });
     var cloudOnly=cloud.filter(function(o){ return !localIds[o.id] && !sameIds[o.id]; });
     // A duplicate means the SAME case stored twice: every field identical.
@@ -802,7 +805,12 @@ window.Cloud=(function(){
     });
     /* every row carries an id, so the id key is on every object in the batch */
     rows.forEach(function(r){ if(!r[13]) r[13]=uuid(); });
-    var payload=rows.map(function(r){ return toRow(r,batch); }).filter(function(r){ return r.occurred_at; });
+    var mapped=rows.map(function(r){ return {row:r, o:toRow(r,batch)}; });
+    var undated=mapped.filter(function(x){ return !x.o.occurred_at; });
+    if(undated.length){
+      throw new Error(undated.length+' حالة من غير تاريخ صحيح — مش هتترفع ('+String(undated[0].row[0]||'')+')');
+    }
+    var payload=mapped.map(function(x){ return x.o; });
     var sent=0;
     setLastBatch({batch:batch, sent:0});
     var groups=splitByKeys(payload);
