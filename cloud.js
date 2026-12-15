@@ -720,21 +720,50 @@ window.Cloud=(function(){
   }
   /* soft delete: the row stays in the cloud with deleted_at set, so a wrong tap can be undone.
      Every read already asks for deleted_at=is.null, so it disappears from the app at once. */
+  /* Soft delete and restore go through definer functions when the clinic has them.
+     A plain PATCH fails here: PostgREST always returns the row, and the read policy
+     hides a deleted row, so Postgres refuses the update itself (42501). The functions
+     do the update with the definer's rights and check clinic_is_writer() themselves. */
+  async function rpcSoft(fn, id){
+    try{
+      var n=await api('/rest/v1/rpc/'+fn,{method:'POST',body:JSON.stringify({p_ids:[String(id)]})});
+      return {ok:true, n:(n==null?null:Number(n))};
+    }catch(e){
+      var raw=String((e&&e.raw)||(e&&e.message)||'');
+      if((e&&e.status)===404 || /could not find the function|does not exist|schema cache/i.test(raw)) return {ok:false, missing:true};
+      throw e;
+    }
+  }
   async function deleteRow(id){
-    /* no RETURNING here: once deleted_at is set the row may be invisible to the read policy,
-       and the response body is not what proves the write. Ask the deleted list instead. */
-    await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
-      headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
-    var d=await deletedIds();
-    if(!d || d.indexOf(String(id))<0) throw new Error('السحابة ما أكدتش الحذف');
+    var r=await rpcSoft('clinic_soft_delete', id);
+    if(!r.ok){
+      /* no function yet: try the plain patch and ask the deleted list to confirm */
+      await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
+        headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
+      var d=await deletedIds();
+      if(!d || d.indexOf(String(id))<0) throw new Error('السحابة ما أكدتش الحذف');
+      return true;
+    }
+    if(r.n!==null && r.n<1){
+      var d2=await deletedIds();
+      if(!d2 || d2.indexOf(String(id))<0) throw new Error('السحابة ما أكدتش الحذف');
+    }
     return true;
   }
   /* brings a soft-deleted case back, so a merge can be undone on every device too */
   async function restoreRow(id){
-    await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
-      headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:null})});
-    var d=await deletedIds();
-    if(d && d.indexOf(String(id))>=0) throw new Error('السحابة ما أكدتش الرجوع');
+    var r=await rpcSoft('clinic_soft_restore', id);
+    if(!r.ok){
+      await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
+        headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:null})});
+      var d=await deletedIds();
+      if(d && d.indexOf(String(id))>=0) throw new Error('السحابة ما أكدتش الرجوع');
+      return true;
+    }
+    if(r.n!==null && r.n<1){
+      var d2=await deletedIds();
+      if(d2 && d2.indexOf(String(id))>=0) throw new Error('السحابة ما أكدتش الرجوع');
+    }
     return true;
   }
   async function pushNew(rows, onProgress){
