@@ -739,37 +739,53 @@ window.Cloud=(function(){
     try{ var n=await api('/rest/v1/rpc/clinic_soft_delete',{method:'POST',body:JSON.stringify({p_ids:[]})}); return {ok:true,n:n}; }
     catch(e){ return {ok:false, raw:String((e&&e.raw)||(e&&e.message)||''), status:(e&&e.status)||0}; }
   }
+  /* The rows the cloud still shows as live. The read policy hides deleted rows, so this is the
+     only honest way to tell whether a delete landed: the id simply stops appearing here. */
+  var _liveCache={at:0, ids:null};
+  async function liveIds(fresh){
+    if(!fresh && _liveCache.ids && (Date.now()-_liveCache.at)<15000) return _liveCache.ids;
+    var out=[], from=0, size=1000;
+    for(;;){
+      var chunk=await api('/rest/v1/clinic_case?select=id&deleted_at=is.null&order=id.asc',
+        {headers:{'Range-Unit':'items','Range':from+'-'+(from+size-1)}});
+      if(!chunk || !chunk.length) break;
+      for(var i=0;i<chunk.length;i++) out.push(chunk[i].id);
+      if(chunk.length<size) break;
+      from+=size;
+    }
+    _liveCache={at:Date.now(), ids:out};
+    return out;
+  }
   async function deleteRow(id){
-    var r=await rpcSoft('clinic_soft_delete', id);
-    if(!r.ok){
-      /* no function yet: try the plain patch and ask the deleted list to confirm */
-      await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
-        headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
-      var d=await deletedIds();
-      if(!d || d.indexOf(String(id))<0) throw new Error('السحابة ما أكدتش الحذف');
-      return true;
+    var sid=String(id), r=null, bad=null;
+    try{ r=await rpcSoft('clinic_soft_delete', sid); }catch(e){ bad=e; }
+    if(r && r.ok && r.n!==null && r.n>0){ _liveCache={at:0,ids:null}; return true; }
+    if(r && !r.ok){
+      try{
+        await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(sid),{method:'PATCH',
+          headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
+        _liveCache={at:0,ids:null};
+      }catch(e2){ /* refused as well: the live list decides */ }
     }
-    if(r.n!==null && r.n<1){
-      var d2=await deletedIds();
-      if(!d2 || d2.indexOf(String(id))<0) throw new Error('السحابة ما أكدتش الحذف');
-    }
-    return true;
+    var live=await liveIds(true);
+    if(live.indexOf(sid)<0) return true;      /* gone from the live rows: the delete is done */
+    throw (bad || new Error('السحابة ما أكدتش الحذف'));
   }
   /* brings a soft-deleted case back, so a merge can be undone on every device too */
   async function restoreRow(id){
-    var r=await rpcSoft('clinic_soft_restore', id);
-    if(!r.ok){
-      await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',
-        headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:null})});
-      var d=await deletedIds();
-      if(d && d.indexOf(String(id))>=0) throw new Error('السحابة ما أكدتش الرجوع');
-      return true;
+    var sid=String(id), r=null, bad=null;
+    try{ r=await rpcSoft('clinic_soft_restore', sid); }catch(e){ bad=e; }
+    if(r && r.ok && r.n!==null && r.n>0){ _liveCache={at:0,ids:null}; return true; }
+    if(r && !r.ok){
+      try{
+        await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(sid),{method:'PATCH',
+          headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:null})});
+        _liveCache={at:0,ids:null};
+      }catch(e2){}
     }
-    if(r.n!==null && r.n<1){
-      var d2=await deletedIds();
-      if(d2 && d2.indexOf(String(id))>=0) throw new Error('السحابة ما أكدتش الرجوع');
-    }
-    return true;
+    var live=await liveIds(true);
+    if(live.indexOf(sid)>=0) return true;
+    throw (bad || new Error('السحابة ما أكدتش الرجوع'));
   }
   async function pushNew(rows, onProgress){
     var bad=rows.map(function(r){ return mapCaseType(r[5]); }).filter(function(m){ return !m.ok; });
@@ -808,7 +824,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
