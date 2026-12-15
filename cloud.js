@@ -768,6 +768,9 @@ window.Cloud=(function(){
      a case typed on one device and deleted on another comes straight back. */
   async function publishDeletion(r){
     if(!r || !r[13]) return false;
+    /* a case with no date cannot exist in the cloud at all — the insert is refused there, so there
+       is no tombstone to publish and nothing to retry for ever. It is deleted here, and that is it. */
+    if(!String(r[4]||'').trim()) return false;
     var o=toRow(r, null);
     o.deleted_at=new Date().toISOString();
     try{
