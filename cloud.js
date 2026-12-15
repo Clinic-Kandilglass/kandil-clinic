@@ -668,11 +668,13 @@ window.Cloud=(function(){
     var delByKey={};
     deletedRows.forEach(function(o){ delByKey[rowKey(o)]=1; });
     var delLocal=[];
-    var byId={}, byKey={};
+    var byId={}, byKey={}, byNorm={};
     cloud.forEach(function(o){
       byId[o.id]=o;
       var k=rowKey(o);
       (byKey[k]=byKey[k]||[]).push(o);
+      var nk=cloudKeyOf(o);
+      (byNorm[nk]=byNorm[nk]||[]).push(o);
     });
     var local=(db.i||[]).concat(db.p||[]);
     var missing=[], changed=[], localIds={}, sameIds={};
@@ -697,7 +699,9 @@ window.Cloud=(function(){
         /* the same case under another id — one cloud row carries this code, name and minute. It is
            an update to that row, not a new case: pushing it as new is refused as a duplicate and the
            local edit is thrown away. The cloud id is adopted here so the update can land. */
-        var sameCase=(byKey[recKey(r)]||[]);
+        /* the same case under another id, matched on the folded name so «عطاالله» and «عطا الله»
+           are one man. It is an update to that row, not a new case. */
+        var sameCase=(byNorm[localKey(r)]||[]);
         if(sameCase.length===1){ r[13]=sameCase[0].id; changed.push(r); return; }
         missing.push(r); return;
       }
@@ -742,17 +746,39 @@ window.Cloud=(function(){
   /* The cloud row for this case, found by its own content. Used when the id the device holds does
      not match a cloud row: an update addressed to the wrong id changes nothing and PostgREST still
      answers 204, which used to look like a successful upload. */
+  /* Matching a local row to its cloud row cannot depend on the exact spelling of a name: «عطاالله»
+     and «عطا الله» are the same man, and so are «أحمد» and «احمد». Letters are folded, spaces and
+     punctuation are dropped, and the key is built from the folded name, the code and the minute. */
+  function normTxt(v){
+    return String(v==null?'':v)
+      .replace(/[\u064B-\u0652\u0640]/g,'')
+      .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+      .replace(/[^0-9A-Za-z\u0600-\u06FF]+/g,'')
+      .toLowerCase();
+  }
+  function localKey(r){ return normTxt(r[0])+'|'+normTxt(r[1])+'|'+String(r[4]||'').slice(0,16); }
+  function cloudKeyOf(o){ return normTxt(o.person_name)+'|'+normTxt(o.person_code)+'|'+String(o.occurred_at||'').replace('T',' ').slice(0,16); }
   async function findByCase(r){
     var cloud=await listCases();
-    var k=recKey(r);
-    var hits=(cloud||[]).filter(function(o){ return rowKey(o)===k; });
-    if(hits.length===1) return hits[0];
-    var nm=String(r[0]||''), cd=String(r[1]||'');
-    var two=(cloud||[]).filter(function(o){ return String(o.person_name||'')===nm && String(o.person_code||'')===cd; });
-    return two.length===1?two[0]:null;
+    var k=localKey(r), nm=normTxt(r[0]), cd=normTxt(r[1]), mn=String(r[4]||'').slice(0,16);
+    var all=cloud||[];
+    function one(list){ return list.length===1?list[0]:null; }
+    /* 1. folded name + code + minute */
+    var hit=one(all.filter(function(o){ return cloudKeyOf(o)===k; }));
+    if(hit) return hit;
+    /* 2. code + minute, whatever the name says */
+    if(cd){ hit=one(all.filter(function(o){ return normTxt(o.person_code)===cd && String(o.occurred_at||'').replace('T',' ').slice(0,16)===mn; })); if(hit) return hit; }
+    /* 3. minute + register, when there is no code to go by */
+    if(!cd){ var reg=(String(r[5]||'').indexOf('اصاب')>-1)?'inj':'pat';
+      hit=one(all.filter(function(o){ var t=String(o.case_type||''); var or=(t.indexOf('اصاب')>-1)?'inj':'pat';
+        return or===reg && String(o.occurred_at||'').replace('T',' ').slice(0,16)===mn; }));
+      if(hit) return hit; }
+    /* 4. folded name + code, any time */
+    hit=one(all.filter(function(o){ return normTxt(o.person_name)===nm && normTxt(o.person_code)===cd; }));
+    return hit||null;
   }
   async function pushUpdates(rows, onProgress){
-    var done=0, failed=[];
+    var done=0, failed=[], lastErr='';
     for(var i=0;i<rows.length;i++){
       var r=rows[i], id=r[13];
       if(!id){ failed.push(r); continue; }
@@ -764,7 +790,7 @@ window.Cloud=(function(){
         var back=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),
           {method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify(o)});
         ok=Array.isArray(back)&&back.length>0;
-      }catch(e){ ok=false; }
+      }catch(e){ ok=false; if(e) lastErr=String(e.raw||e.message||e); }
       if(!ok){
         try{
           var hit=await findByCase(r);
@@ -779,7 +805,7 @@ window.Cloud=(function(){
       if(ok) done++; else failed.push(r);
       if(onProgress) onProgress(done+failed.length, rows.length);
     }
-    return {updated:done, failed:failed};
+    return {updated:done, failed:failed, error:lastErr};
   }
   /* soft delete: the row stays in the cloud with deleted_at set, so a wrong tap can be undone.
      Every read already asks for deleted_at=is.null, so it disappears from the app at once. */
