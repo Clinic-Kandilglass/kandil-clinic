@@ -325,6 +325,10 @@ window.Cloud=(function(){
     return true;
   }
   function isDupErr(m){ return /duplicate key|23505/i.test(String(m||'')); }
+  /* ids the cloud refused to insert because the row is already there: a soft-deleted case whose
+     device copy is being offered back up. The caller drops that copy instead of keeping it. */
+  var _dups=[];
+  function takeDups(){ var a=_dups.slice(); _dups=[]; return a; }
   async function postCases(part){
     if(!part || !part.length) return;
     if(!sameKeySet(part)){
@@ -358,7 +362,10 @@ window.Cloud=(function(){
         /* a retry met rows that are already in the cloud: send them one by one and skip those */
         for(var i=0;i<part.length;i++){
           try{ await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify([part[i]]),headers:{'Prefer':'return=minimal'}}); }
-          catch(e2){ if(!isDupErr(String((e2&&e2.message)||e2||''))) throw e2; }
+          catch(e2){
+            if(!isDupErr(String((e2&&e2.message)||e2||''))) throw e2;
+            if(part[i] && part[i].id) _dups.push(String(part[i].id));
+          }
         }
         return;
       }
@@ -824,7 +831,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
