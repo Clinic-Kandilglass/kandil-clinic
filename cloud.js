@@ -745,6 +745,25 @@ window.Cloud=(function(){
       throw e;
     }
   }
+  /* A case deleted here that the cloud never held leaves nothing to mark, so the deletion itself
+     is written up there: the row goes in already deleted. Another device then finds its own copy
+     of the same case in the deleted list and drops it instead of uploading it back. Without this,
+     a case typed on one device and deleted on another comes straight back. */
+  async function publishDeletion(r){
+    if(!r || !r[13]) return false;
+    var o=toRow(r, null);
+    o.deleted_at=new Date().toISOString();
+    try{
+      await api('/rest/v1/clinic_case',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify([o])});
+      return true;
+    }catch(e){
+      var msg=String((e&&e.message)||e||'');
+      if(isDupErr(msg)){                     /* the row is already up there: mark it deleted instead */
+        try{ await deleteRow(r[13]); return true; }catch(e2){ throw e2; }
+      }
+      throw e;
+    }
+  }
   async function probeSoft(){
     try{ var n=await api('/rest/v1/rpc/clinic_soft_delete',{method:'POST',body:JSON.stringify({p_ids:[]})}); return {ok:true,n:n}; }
     catch(e){ return {ok:false, raw:String((e&&e.raw)||(e&&e.message)||''), status:(e&&e.status)||0}; }
@@ -839,7 +858,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
