@@ -197,6 +197,19 @@ window.Cloud=(function(){
      the app says so instead of pretending it is shared. */
   var _noPending=(function(){ try{ return localStorage.getItem('kandil_no_pending')==='1'; }catch(e){ return false; } })();
   function pendingCol(){ return !_noPending; }
+  /* The device-only flag must never outlive the column. Once the migration has run, the app asks
+     the table itself and clears the flag, so a device that went through the missing-column moment
+     does not stay device-only for ever. */
+  async function probePendingCol(){
+    try{
+      await api('/rest/v1/clinic_case?select=pending&limit=0',{cache:'no-store'});
+      if(_noPending){ _noPending=false; try{ localStorage.setItem('kandil_no_pending','0'); }catch(e){} }
+      return true;
+    }catch(e){
+      if(missingColumn(e)){ markNoPending(); return false; }
+      return !_noPending;                 /* a network error proves nothing: leave the flag as it was */
+    }
+  }
   function markNoPending(){ _noPending=true; try{ localStorage.setItem('kandil_no_pending','1'); }catch(e){} }
   function noProcCol(){ try{ return localStorage.getItem('kandil_no_proc_col')==='1'; }catch(e){ return false; } }
   /* the three hospital columns are optional: the app asks the table once, and hides the fields
@@ -963,7 +976,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  pendingCol:pendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+  pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
