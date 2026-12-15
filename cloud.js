@@ -641,6 +641,16 @@ window.Cloud=(function(){
   function recKey(r){ return [r[1]||'', r[0]||'', String(r[4]||'').slice(0,16)].join('|'); }
   async function diff(db){
     var cloud=await listCases();
+    /* The cloud keeps deleted cases as rows with deleted_at set, and they are left out of
+       listCases. A device whose own copy of that case carries a different id would see it as
+       «missing» and push it straight back — the deleted case would come back on every device.
+       The deleted rows are therefore read too, and a local copy that matches one of them is
+       reported as deleted instead of missing. */
+    var deletedRows=[];
+    try{ deletedRows=await listDeleted(500); }catch(e){ deletedRows=[]; }
+    var delByKey={};
+    deletedRows.forEach(function(o){ delByKey[rowKey(o)]=1; });
+    var delLocal=[];
     var byId={}, byKey={};
     cloud.forEach(function(o){
       byId[o.id]=o;
@@ -666,6 +676,7 @@ window.Cloud=(function(){
           if((r[15]?'1':'') !== (hit.excluded_from_report?'1':'')) changed.push(r);
           return;
         }
+        if(delByKey[rowKey(toRow(r))]){ delLocal.push(r); return; }   /* deleted elsewhere: never push it back */
         missing.push(r); return;
       }
       var rec=toRecord(byId[id]), exp=toRecord(toRow(r));
@@ -689,7 +700,7 @@ window.Cloud=(function(){
       g.forEach(function(o){ var s=JSON.stringify(toRecord(o).slice(0,13)); if(!sig[s]){ sig[s]=1; n++; } });
       if(n>1) sameDay.push(g);
     });
-    return {cloud:cloud.length, local:local.length, missing:missing, changed:changed,
+    return {deletedLocal:delLocal, cloud:cloud.length, local:local.length, missing:missing, changed:changed,
             same:local.length-missing.length-changed.length,
             cloudOnly:cloudOnly, dupGroups:dups, sameDay:sameDay,
             dup:dups.reduce(function(n,g){ return n+g.length-1; },0)};
