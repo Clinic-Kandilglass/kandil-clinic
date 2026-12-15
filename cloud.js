@@ -539,6 +539,12 @@ window.Cloud=(function(){
     await run(withM); await run(without);
     return {sent:sent, failed:failed, total:total, error:firstErr};
   }
+  /* the rows themselves, not just their ids: the settings screen shows what was removed in the
+     last 30 days so a case deleted by mistake can be put back. Read-only. */
+  async function listDeleted(limit){
+    var rows=await api('/rest/v1/clinic_case?select=id,person_name,person_code,occurred_at,deleted_at&deleted_at=not.is.null&order=deleted_at.desc&limit='+(limit||200),{cache:'no-store'});
+    return rows||[];
+  }
   /* ids the cloud has marked deleted: a delete on another device has to win here too */
   async function deletedIds(){
     var rows=await api('/rest/v1/clinic_case?select=id&deleted_at=not.is.null');
@@ -735,7 +741,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, deletedIds:deletedIds, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases,
+  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
