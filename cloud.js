@@ -724,7 +724,12 @@ window.Cloud=(function(){
        cannot pass for a delete. Without this a refused delete looked like a success. */
     var rows=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id)+'&select=id,deleted_at',{method:'PATCH',
       headers:{'Prefer':'return=representation'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
-    if(!rows||!rows.length) throw new Error('السحابة ما أكدتش الحذف');
+    if(!rows||!rows.length){
+      /* the row can come back empty when the read policy hides deleted rows, so ask the
+         deleted list before calling this a failure */
+      try{ var d=await deletedIds(); if(d && d.indexOf(String(id))>=0) return true; }catch(e){}
+      throw new Error('السحابة ما أكدتش الحذف');
+    }
     if(!rows[0].deleted_at) throw new Error('الحذف ما ثبتش في السحابة');
     return true;
   }
