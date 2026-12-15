@@ -407,6 +407,12 @@ window.Cloud=(function(){
     var out=await api('/rest/v1/clinic_case?select=id,person_name,person_code,occurred_at,excluded_from_report,deleted_at&person_code=eq.'+c+'&order=occurred_at.asc',{cache:'no-store'});
     return out||[];
   }
+  /* one row in full, by id: the copy that is brought back onto a device */
+  async function caseById(id){
+    if(!id) return null;
+    var rows=await api('/rest/v1/clinic_case?select=*&id=eq.'+encodeURIComponent(id)+'&limit=1',{cache:'no-store'});
+    return (rows&&rows[0])||null;
+  }
   /* the newest rows as the cloud holds them, read-only: a peek for the settings screen */
   async function recentCases(limit){
     var rows=await api('/rest/v1/clinic_case?select=id,person_name,person_code,occurred_at,case_type,deleted_at,excluded_from_report&order=occurred_at.desc&limit='+(limit||20),{cache:'no-store'});
@@ -746,7 +752,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases,
+  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
