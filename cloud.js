@@ -342,7 +342,8 @@ window.Cloud=(function(){
       return;
     }
     try{
-      await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(part),headers:{'Prefer':'return=minimal'}});
+      var ins=await api('/rest/v1/clinic_case',{method:'POST',body:JSON.stringify(part),headers:{'Prefer':'return=representation'}});
+      if(!Array.isArray(ins) || !ins.length) throw new Error('السحابة ما رجّعتش الصف بعد الرفع');
     }catch(e){
       var msg=String((e&&e.message)||e||'');
       if(/excluded_from_report/i.test(msg) && missingColumn(e)){
@@ -733,17 +734,47 @@ window.Cloud=(function(){
             cloudOnly:cloudOnly, dupGroups:dups, sameDay:sameDay,
             dup:dups.reduce(function(n,g){ return n+g.length-1; },0)};
   }
+  /* The cloud row for this case, found by its own content. Used when the id the device holds does
+     not match a cloud row: an update addressed to the wrong id changes nothing and PostgREST still
+     answers 204, which used to look like a successful upload. */
+  async function findByCase(r){
+    var cloud=await listCases();
+    var k=recKey(r);
+    var hits=(cloud||[]).filter(function(o){ return rowKey(o)===k; });
+    if(hits.length===1) return hits[0];
+    var nm=String(r[0]||''), cd=String(r[1]||'');
+    var two=(cloud||[]).filter(function(o){ return String(o.person_name||'')===nm && String(o.person_code||'')===cd; });
+    return two.length===1?two[0]:null;
+  }
   async function pushUpdates(rows, onProgress){
-    var done=0;
+    var done=0, failed=[];
     for(var i=0;i<rows.length;i++){
       var r=rows[i], id=r[13];
-      if(!id) continue;
+      if(!id){ failed.push(r); continue; }
       var o=toRow(r,null); delete o.id; delete o.import_batch;
-      await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify(o)});
-      done++;
-      if(onProgress) onProgress(done, rows.length);
+      var ok=false;
+      try{
+        /* the row itself comes back, so "the server changed nothing" can be told apart from
+           "the server changed it": a PATCH that matches no row answers 204 all the same */
+        var back=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),
+          {method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify(o)});
+        ok=Array.isArray(back)&&back.length>0;
+      }catch(e){ ok=false; }
+      if(!ok){
+        try{
+          var hit=await findByCase(r);
+          if(hit && String(hit.id)!==String(id)){
+            var o2=toRow(r,null); delete o2.id; delete o2.import_batch;
+            var back2=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(hit.id),
+              {method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify(o2)});
+            if(Array.isArray(back2)&&back2.length>0){ r[13]=String(hit.id); ok=true; }   /* the case's real cloud id */
+          }
+        }catch(e2){}
+      }
+      if(ok) done++; else failed.push(r);
+      if(onProgress) onProgress(done+failed.length, rows.length);
     }
-    return {updated:done};
+    return {updated:done, failed:failed};
   }
   /* soft delete: the row stays in the cloud with deleted_at set, so a wrong tap can be undone.
      Every read already asks for deleted_at=is.null, so it disappears from the app at once. */
