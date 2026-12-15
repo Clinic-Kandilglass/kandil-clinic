@@ -105,10 +105,15 @@ window.Cloud=(function(){
     if(S.exp && Date.now()>S.exp) await refresh();
     var h=headers(S.at);
     if(opts.headers){ for(var k in opts.headers) h[k]=opts.headers[k]; }
-    var r;
+    var r, _ab=null;
     try{
-      r=await fetch(CFG.url+path,{method:opts.method||'GET',headers:h,body:opts.body,cache:'no-store'});
-    }catch(e){ var ne=new Error('مفيش اتصال بالإنترنت'); ne.raw='network'; ne.status=0; throw ne; }
+      /* a request that never comes back used to hold the sync lock forever: nothing uploaded,
+         nothing said. Forty-five seconds and it fails like any other network error. */
+      var _ac=(typeof AbortController!=='undefined')?new AbortController():null;
+      if(_ac){ _ab=setTimeout(function(){ try{ _ac.abort(); }catch(e){} },45000); }
+      r=await fetch(CFG.url+path,{method:opts.method||'GET',headers:h,body:opts.body,cache:'no-store',signal:_ac?_ac.signal:undefined});
+      if(_ab){ clearTimeout(_ab); _ab=null; }
+    }catch(e){ if(_ab) clearTimeout(_ab); var ne=new Error('مفيش اتصال بالإنترنت'); ne.raw='network'; ne.status=0; throw ne; }
     if(r.status===401 && !retried){ await refresh(); return api(path,opts,true); }
     if(!r.ok){
       var j={}; try{ j=await r.json(); }catch(e){}
