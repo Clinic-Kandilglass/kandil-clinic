@@ -694,6 +694,11 @@ window.Cloud=(function(){
           return;
         }
         if(delByKey[rowKey(toRow(r))]){ delLocal.push(r); return; }   /* deleted elsewhere: never push it back */
+        /* the same case under another id — one cloud row carries this code, name and minute. It is
+           an update to that row, not a new case: pushing it as new is refused as a duplicate and the
+           local edit is thrown away. The cloud id is adopted here so the update can land. */
+        var sameCase=(byKey[recKey(r)]||[]);
+        if(sameCase.length===1){ r[13]=sameCase[0].id; changed.push(r); return; }
         missing.push(r); return;
       }
       var rec=toRecord(byId[id]), exp=toRecord(toRow(r));
