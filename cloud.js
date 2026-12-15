@@ -192,6 +192,12 @@ window.Cloud=(function(){
     return !_noExcl;
   }
   function exclCol(){ return !_noExcl; }
+  /* «معلقة»: a case registered before the hospital and leave facts were known. It is a cloud column
+     so every device shows the same list; until the column exists the flag stays on the device and
+     the app says so instead of pretending it is shared. */
+  var _noPending=(function(){ try{ return localStorage.getItem('kandil_no_pending')==='1'; }catch(e){ return false; } })();
+  function pendingCol(){ return !_noPending; }
+  function markNoPending(){ _noPending=true; try{ localStorage.setItem('kandil_no_pending','1'); }catch(e){} }
   function noProcCol(){ try{ return localStorage.getItem('kandil_no_proc_col')==='1'; }catch(e){ return false; } }
   /* the three hospital columns are optional: the app asks the table once, and hides the fields
      when they are not there yet, so nothing is typed into a field that cannot be saved */
@@ -294,6 +300,7 @@ window.Cloud=(function(){
       o.absence_start = (r[18]==null||String(r[18]).trim()==='')?null:String(r[18]);
     }
     if(exclCol()) o.excluded_from_report = !!r[15];
+    if(pendingCol()) o.pending = !!r[20];
     if(r[13]) o.id=r[13];
     return o;
   }
@@ -305,6 +312,7 @@ window.Cloud=(function(){
     rec[13]=o.id||'';
     rec[14]=o.proc_note||'';
     rec[15]=o.excluded_from_report?'1':'';
+    rec[20]=o.pending?'1':'';
     rec[16]=o.hospital_diagnosis||'';
     rec[17]=o.hospital_procedure||'';
     rec[18]=o.absence_start||'';
@@ -346,6 +354,12 @@ window.Cloud=(function(){
       if(!Array.isArray(ins) || !ins.length) throw new Error('السحابة ما رجّعتش الصف بعد الرفع');
     }catch(e){
       var msg=String((e&&e.message)||e||'');
+      if(/\bpending\b/i.test(msg) && missingColumn(e)){
+        markNoPending();
+        var slimP=part.map(function(o){ var c={}; for(var k in o){ if(k!=='pending') c[k]=o[k]; } return c; });
+        await postCases(slimP);
+        return;
+      }
       if(/excluded_from_report/i.test(msg) && missingColumn(e)){
         _noExcl=true; try{ localStorage.setItem('kandil_no_excl','1'); }catch(_){}
         var slimE=part.map(function(o){ var c={}; for(var k in o){ if(k!=='excluded_from_report') c[k]=o[k]; } return c; });
@@ -709,7 +723,8 @@ window.Cloud=(function(){
       /* slot 19 is when the cloud recorded the case. The server writes it and the device never
          sends it, so comparing the whole record made every single row look edited: the device's
          copy came back with an empty slot 19 against the cloud's timestamp. Content is 0..18. */
-      if(JSON.stringify(rec.slice(0,19))!==JSON.stringify(exp.slice(0,19))) changed.push(r);
+      if(JSON.stringify(rec.slice(0,19))!==JSON.stringify(exp.slice(0,19)) ||
+         (pendingCol() && (rec[20]||'')!==(exp[20]||''))) changed.push(r);
     });
     var cloudOnly=cloud.filter(function(o){ return !localIds[o.id] && !sameIds[o.id]; });
     // A duplicate means the SAME case stored twice: every field identical.
@@ -948,7 +963,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+  pendingCol:pendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
