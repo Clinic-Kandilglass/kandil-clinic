@@ -658,8 +658,9 @@ window.Cloud=(function(){
       var r=Math.random()*16|0, v=c==='x'?r:(r&0x3|0x8); return v.toString(16);
     });
     var all=(db.i||[]).concat(db.p||[]);
-    var rows=all.map(function(r){ return toRow(r,batch); }).filter(function(r){ return r.occurred_at; });
-    var bad=all.length-rows.length;
+    /* a case with no date is uploaded too, with occurred_at null */
+    var rows=all.map(function(r){ return toRow(r,batch); });
+    var bad=0;
     var sent=0;
     setLastBatch({batch:batch, sent:0});
     for(var i=0;i<rows.length;i+=200){
@@ -942,23 +943,37 @@ window.Cloud=(function(){
     /* every row carries an id, so the id key is on every object in the batch */
     rows.forEach(function(r){ if(!r[13]) r[13]=uuid(); });
     var mapped=rows.map(function(r){ return {row:r, o:toRow(r,batch)}; });
-    /* A row with no date cannot be stored in the cloud at all, so it is left out of the batch and
-       named back to the caller: one bad row must never hold up every other row waiting to upload. */
-    var undated=mapped.filter(function(x){ return !x.o.occurred_at; });
-    var payload=mapped.filter(function(x){ return !!x.o.occurred_at; }).map(function(x){ return x.o; });
-    var skipped=undated.map(function(x){ return {id:String(x.row[13]||''), name:String(x.row[0]||''), code:String(x.row[1]||''), row:x.row}; });
+    /* A case with no date is a case: it goes up with occurred_at null and is counted in the
+       all-time total only. Missing and impossible are different things — an impossible date never
+       reaches here, the form refuses it. If the column itself refuses nulls, the null ones come
+       back to the caller named, so the bar can say so instead of the whole upload dying. */
+    var payload=mapped.map(function(x){ return x.o; });
+    var skipped=[];
     if(!payload.length) return {sent:0, batch:batch, undated:skipped};
     var sent=0;
     setLastBatch({batch:batch, sent:0});
-    var groups=splitByKeys(payload);
-    for(var g=0;g<groups.length;g++){
-      var list=groups[g];
-      for(var i=0;i<list.length;i+=200){
-        await postCases(list.slice(i,i+200));
-        sent+=Math.min(200,list.length-i);
-        setLastBatch({batch:batch, sent:sent});
-        if(onProgress) onProgress(sent, payload.length);
+    async function sendList(list){
+      var gs=splitByKeys(list);
+      for(var g=0;g<gs.length;g++){
+        var ls=gs[g];
+        for(var i=0;i<ls.length;i+=200){
+          await postCases(ls.slice(i,i+200));
+          sent+=Math.min(200,ls.length-i);
+          setLastBatch({batch:batch, sent:sent});
+          if(onProgress) onProgress(sent, list.length);
+        }
       }
+    }
+    try{
+      await sendList(payload);
+    }catch(e){
+      var em=String((e&&e.message)||e||'');
+      if(/occurred_at/i.test(em) && /(null|23502|not-null)/i.test(em)){
+        var bad=mapped.filter(function(x){ return !x.o.occurred_at; });
+        skipped=bad.map(function(x){ return {id:String(x.row[13]||''), name:String(x.row[0]||''), code:String(x.row[1]||''), row:x.row}; });
+        var rest=mapped.filter(function(x){ return !!x.o.occurred_at; }).map(function(x){ return x.o; });
+        if(rest.length) await sendList(rest);
+      } else throw e;
     }
     if(sent) setLastBatch(null);
     return {sent:sent, batch:batch, undated:skipped};
