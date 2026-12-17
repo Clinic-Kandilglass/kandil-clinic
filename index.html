@@ -2605,8 +2605,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k7"></script>
-<script src="cloud.js?v=20261217k7"></script>
+<script src="medterms.js?v=20261217k8"></script>
+<script src="cloud.js?v=20261217k8"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4007,6 +4007,9 @@ function syncRetryNow(){
    nothing has changed for a while, so a quiet app stays quiet on the wire too. */
 var LIVE_FAST=2500, LIVE_SLOW=5000;
 var _liveT=null,_liveBusy=false,_liveGap=LIVE_FAST;
+/* the last count the cloud reported, and the last time this device asked for a corrective pull
+   or nudged a push: the live reader compares the cloud with itself, never with the local total */
+var _liveN=null,_liveFixAt=0,_livePushAt=0;
 function liveSchedule(ms){ if(_liveT) clearTimeout(_liveT); _liveT=setTimeout(liveTick,ms); }
 function liveStart(){ if(!canPull()) return; if(!_liveT) liveSchedule(700); }
 async function liveTick(){
@@ -4017,13 +4020,23 @@ async function liveTick(){
   try{
     var n=await Cloud.countCases();                 /* cheap: a count, not the rows */
     var local=DB.i.length+DB.p.length;
-    if(n!==local){
+    /* The question here is "did anything move up there", so the cloud is compared with the last
+       cloud count — never with how many rows this device holds. Those two numbers are allowed to
+       differ for ever (a row deleted up there, a patient this device keeps locally), and comparing
+       them made the app pull and re-merge the whole register every couple of seconds for as long as
+       the difference lasted: a permanent stutter that felt like every screen hanging. */
+    var moved=(_liveN===null || n!==_liveN);
+    _liveN=n;
+    /* a local copy that is short of the cloud still gets one corrective pull, at most once a minute */
+    if(!moved && local<n && Date.now()-_liveFixAt>60000){ _liveFixAt=Date.now(); moved=true; }
+    if(moved){
       var pr=await pullCloud();
       if((pr.rows&&pr.rows.length)||pr.deleted.length) applyCloudRows(pr.rows, true, pr.deleted);
       _liveGap=LIVE_FAST;                           /* something changed: stay quick */
-      /* more rows here than there: something on this device never went up */
-      if(local>n) { try{ scheduleSync(400); }catch(e){} }
     }else{
+      /* this device holding more than the cloud is a push problem, not a pull one: nudge the sync
+         at most once a minute, so a row the cloud keeps refusing cannot spin it */
+      if(local>n && Date.now()-_livePushAt>60000){ _livePushAt=Date.now(); try{ scheduleSync(400); }catch(e){} }
       _liveGap=Math.min(LIVE_SLOW,_liveGap+1000);   /* nothing changed: ease off, never past 5s */
     }
   }catch(e){
@@ -9696,7 +9709,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k7';
+var BUILD='20261217k8';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10068,6 +10081,9 @@ async function doLogin(){
   try{
     await Cloud.signIn(em, pw);
     document.getElementById('lg-pass').value='';
+    /* the sign-in pulls the whole register and merges it before the first screen is drawn: that is
+       a network wait plus a second of work on a phone, and it used to be a dead login button */
+    showBusy('\u0628\u0646\u062f\u062e\u0644 \u0648\u0628\u0646\u0646\u0632\u0651\u0644 \u0627\u0644\u0633\u062c\u0644\u2026','\u0623\u0648\u0644 \u062d\u0627\u062c\u0629 \u0628\u0639\u062f \u0627\u0644\u062f\u062e\u0648\u0644 \u2014 \u062b\u0648\u0627\u0646\u064a.');
     await loadRole();          /* who this session is, before anything is pulled or written */
     applyRoleUI();
     var pr=await pullCloud();
@@ -10081,7 +10097,8 @@ async function doLogin(){
     SESS_FLAG=false; syncBtn('حاول تاني','syncRetryNow()'); syncFlag(''); armRefresh(); scheduleSync(300);
     try{ termSync(); }catch(e){}
     try{ setTimeout(termBackground, 2500); }catch(e){}
-  }catch(err){ e.textContent=err.message||'تعذر الدخول'; }
+    hideBusy();
+  }catch(err){ hideBusy(); e.textContent=err.message||'تعذر الدخول'; }
 }
 async function clSignOut(){
   if(!clOn()) return;
