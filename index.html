@@ -1669,6 +1669,17 @@ tbody tr{transition:background-color .15s ease}
   button:active,.tile:active,.hero-main:active,.hero-alt:active,.ditem:active,.seg button:active,.primary:active,.ghost:active{transform:none!important}
 }
 }
+  /* ---- busy overlay ----
+     The report build and the browser's own print rendering take seconds on a phone, and the screen
+     used to look dead with nothing on it saying why. The spinner turns on the compositor, so it
+     keeps moving while the main thread is busy. */
+  #busy{position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;background:rgba(31,56,100,.35)}
+  #busy.on{display:flex}
+  #busy .busybox{background:#fff;border-radius:16px;padding:22px 26px;box-shadow:0 10px 40px rgba(0,0,0,.25);text-align:center;max-width:78vw}
+  #busy .busyspin{width:38px;height:38px;margin:0 auto 12px;border-radius:50%;border:4px solid #dbe3ef;border-top-color:#1f3864;animation:busyrot .9s linear infinite;will-change:transform}
+  @keyframes busyrot{to{transform:rotate(360deg)}}
+  #busy .busymsg{font-weight:700;color:#1f3864;font-size:15px}
+  #busy .busyhint{margin-top:6px;font-size:12px;color:#7a879e}
 </style>
 
 
@@ -2594,8 +2605,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k5"></script>
-<script src="cloud.js?v=20261217k5"></script>
+<script src="medterms.js?v=20261217k6"></script>
+<script src="cloud.js?v=20261217k6"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -8632,11 +8643,43 @@ function ensureReportRendered(){
      knew when the screen was first drawn */
   try{ renderReports(); }catch(e){}
 }
+/* ---------- busy overlay ----------
+   Nothing here makes the work faster: it makes the wait visible. The build and the browser's print
+   rendering both run on the main thread, so the only honest fix is to paint a message first (two
+   frames), keep the spinner on the compositor so it turns while the thread is blocked, and clear it
+   on afterprint or by the safety timer. */
+var _busyT=null;
+function showBusy(msg,hint){
+  var el=document.getElementById('busy'); if(!el) return;
+  var m=document.getElementById('busymsg'); if(m && msg) m.textContent=msg;
+  var h=document.getElementById('busyhint'); if(h && hint) h.textContent=hint;
+  el.classList.add('on');
+  if(_busyT) clearTimeout(_busyT);
+  _busyT=setTimeout(hideBusy,20000);   /* a stuck overlay must never trap him: 20s and it clears itself */
+}
+function hideBusy(){
+  var el=document.getElementById('busy'); if(el) el.classList.remove('on');
+  if(_busyT){ clearTimeout(_busyT); _busyT=null; }
+}
+/* one paint before the heavy work, so the message is on screen instead of queued behind it */
+function busyThen(msg,hint,fn){
+  showBusy(msg,hint);
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){
+    try{ fn(); }catch(e){ hideBusy(); throw e; }
+  });});
+}
+try{ window.addEventListener('afterprint',function(){ setTimeout(hideBusy,600); }); }catch(e){}
+/* coming back to the page after the print sheet means the print is over, whatever the browser said */
+try{ document.addEventListener('visibilitychange',function(){ if(!document.hidden) setTimeout(hideBusy,300); }); }catch(e){}
 function printDoc(lang){
   /* if the management report's print mode is still on (its afterprint never fired on the phone),
      every later print would hand back the management document instead of this report */
   try{ document.documentElement.classList.remove('mgmt-on'); }catch(e){}
-  if(lang!=='en'){ ensureReportRendered(); window.print(); return; }
+  if(lang!=='en'){
+    busyThen('\u0628\u064a\u062a\u062c\u0647\u0632 \u0627\u0644\u062a\u0642\u0631\u064a\u0631\u2026','\u0627\u0644\u0645\u062a\u0635\u0641\u062d \u0628\u064a\u062c\u0647\u0632 \u0627\u0644\u0635\u0641\u062d\u0627\u062a \u2014 \u062b\u0648\u0627\u0646\u064a \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644.',
+      function(){ ensureReportRendered(); window.print(); });
+    return;
+  }
   /* the English sheet may not print one Arabic word: translate everything it can show first,
      with a visible counter, and print only when nothing is left */
   clearUntranslatedWarn();
@@ -8646,6 +8689,7 @@ function printDoc(lang){
   printDocEn();
 }
 function printDocEn(){
+  showBusy('\u0628\u0646\u062c\u0647\u0651\u0632 \u0627\u0644\u0646\u0633\u062e\u0629 \u0627\u0644\u0625\u0646\u062c\u0644\u064a\u0632\u064a\u0629\u2026','\u0646\u0641\u0633 \u0627\u0644\u062a\u0642\u0631\u064a\u0631 \u0628\u0627\u0644\u0625\u0646\u062c\u0644\u064a\u0632\u064a \u2014 \u062b\u0648\u0627\u0646\u064a.');
   /* the medical English table comes from the server. The sheet is not built before it lands, so a
      cold open can never print his Arabic on the first press; the wait is capped so a slow network
      never holds the print behind it. */
@@ -8706,6 +8750,7 @@ function printDocEn(){
     _colSaved=[];
     _trSaved=[];
     try{ LANG=_langWas; renderReports(); }catch(e){}
+    hideBusy();
   }
   /* last gate: a phrase the translator could not reach never reaches the paper as Arabic. The
      sheet is put back and he sees the red bar with «حاول تاني» instead of a half-Arabic report. */
@@ -8737,14 +8782,19 @@ function runKindGo(k,lang){
   /* an English export reads the same phrases as the printed sheet, so it waits for the same
      translation pass: a file with Arabic cells in it is worse than a slower export */
   /* an English export runs the same way as the sheet: unresolved values become a dash, nothing waits */
-  if(k==='xlsx') exportXLSX(lang);
-  else if(k==='inj9') exportInj9(lang);
-  else if(k==='reps') exportReps(lang);
-  else if(k==='csv') exportCSV(lang);
-  else if(k==='weekly') exportWeekly(lang);
-  else if(k==='details') exportDetails(lang);
-  else if(k==='mgmt') mgmtReport(lang);
-  else if(k==='emps') exportEmps(lang);
+  /* every export builds its file on the main thread; the overlay says so while it happens */
+  busyThen('\u0628\u064a\u062a\u062c\u0647\u0632 \u0627\u0644\u0645\u0644\u0641\u2026','\u0627\u0644\u0645\u0644\u0641 \u0628\u064a\u062a\u0639\u0645\u0644 \u0639\u0644\u0649 \u0627\u0644\u062c\u0647\u0627\u0632 \u2014 \u062b\u0648\u0627\u0646\u064a.',function(){
+    try{
+      if(k==='xlsx') exportXLSX(lang);
+      else if(k==='inj9') exportInj9(lang);
+      else if(k==='reps') exportReps(lang);
+      else if(k==='csv') exportCSV(lang);
+      else if(k==='weekly') exportWeekly(lang);
+      else if(k==='details') exportDetails(lang);
+      else if(k==='mgmt') mgmtReport(lang);
+      else if(k==='emps') exportEmps(lang);
+    } finally { setTimeout(hideBusy,900); }
+  });
 }
 function openCP(){
   if(typeof Cloud==='undefined' || !clOn() || !Cloud.session()){
@@ -9625,7 +9675,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k5';
+var BUILD='20261217k6';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11068,5 +11118,12 @@ function ensureXlsx(){
 
 
 
+<div id="busy" class="noprint" aria-live="polite" onclick="hideBusy()">
+  <div class="busybox">
+    <div class="busyspin"></div>
+    <div class="busymsg" id="busymsg">بيتجهز التقرير…</div>
+    <div class="busyhint" id="busyhint">المتصفح بيجهز الصفحات — ثواني على الموبايل.</div>
+  </div>
+</div>
 </body>
 </html>
