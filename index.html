@@ -2605,8 +2605,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k8"></script>
-<script src="cloud.js?v=20261217k8"></script>
+<script src="medterms.js?v=20261217k9"></script>
+<script src="cloud.js?v=20261217k9"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3265,14 +3265,27 @@ function empOf(code){
 }
 /* a row with no code still belongs to a person: the directory is asked by the full name, and
    only a single exact match answers. Two people with one name are left alone. */
+/* Name to employee is an index, not a walk. The register groups 1,955 patients by person, and each
+   code-less row used to normalise all 1,855 directory names looking for itself: three and a half
+   million normalisations, 1.8 s of blocked main thread every time the screen was opened. The index
+   is built once per directory and invalidated by rebuildEmps(). A name two employees share is
+   stored as null, which is what the walk returned for it. */
+var _empNameIdx=null;
+function buildEmpNameIdx(){
+  var m={};
+  for(var k in empByCode){
+    var e=empByCode[k]; if(!e) continue;
+    var n=normAr(e[1]).replace(/\s+/g,'');
+    if(!n) continue;
+    if(m[n]===undefined) m[n]=e;
+    else m[n]=null;                     /* two employees share this name: ambiguous, no answer */
+  }
+  _empNameIdx=m;
+}
 function empByName(name){
   var n=normAr(name).replace(/\s+/g,''); if(!n) return null;
-  var hit=null, n2=0;
-  for(var k in empByCode){
-    var e=empByCode[k];
-    if(e && normAr(e[1]).replace(/\s+/g,'')===n){ hit=e; n2++; if(n2>1) return null; }
-  }
-  return hit;
+  if(!_empNameIdx) buildEmpNameIdx();
+  return _empNameIdx[n]||null;
 }
 /* A value that the register or the directory uses as a department is not a manager's name.
    His old sheet put departments in the manager column, so the card must not print one as a
@@ -3380,7 +3393,7 @@ function dmHtml(r,cls){
   return h;
 }
 function rebuildEmps(){
-  empByCode={}; _sugIdx=null; _sugIdxKey=''; _deptSetBuilt=false; DEPT_SET={}; _nameByCode=null; _nameByDigits=null; _nameRows=(DB.p||[]).concat(DB.i||[]);
+  empByCode={}; _sugIdx=null; _sugIdxKey=''; _deptSetBuilt=false; DEPT_SET={}; _nameByCode=null; _nameByDigits=null; _empNameIdx=null; _nameRows=(DB.p||[]).concat(DB.i||[]);
   /* thinnest first, so the fuller source always wins: the register, then the cloud
      directory, then the HR file on this device */
   (DB.p||[]).concat(DB.i||[]).forEach(function(r){
@@ -5559,6 +5572,15 @@ function groupPeople(rows){
   });
   /* a coded person absorbs the same person's code-less rows when his name is the shorter form */
   var coded=order.filter(function(k){ return k.indexOf('c:')===0; });
+  /* The coded names are normalised once, not once per pair. A register of 1,955 patients gives
+     1,847 name-only groups against 108 coded ones — 199,476 pairs — and normalising the same 108
+     names inside the inner loop took 2.5 s on a phone-sized register, on every render of the
+     screen. Same comparison, same result, one normalisation per coded group. */
+  var codedToks={};
+  coded.forEach(function(ck){ var cg=byKey[ck]; if(cg) codedToks[ck]=nrm(normName(cg.name)).split(/\s+/).filter(Boolean); });
+  /* absorbed keys are collected and the order is rebuilt once at the end: rebuilding the list
+     inside the loop cost a 1,955-element pass per absorbed person */
+  var absorbed={};
   order.slice().forEach(function(k){
     if(k.indexOf('n:')!==0) return;
     var g=byKey[k]; if(!g) return;
@@ -5566,8 +5588,7 @@ function groupPeople(rows){
     if(toks.length<2) return;
     var hit=null, hits=0;
     coded.forEach(function(ck){
-      var cg=byKey[ck]; if(!cg) return;
-      var ct=nrm(normName(cg.name)).split(/\s+/).filter(Boolean);
+      var ct=codedToks[ck]; if(!ct) return;
       var all=toks.every(function(t){ return ct.indexOf(t)>-1; });
       if(all){ hit=ck; hits++; }
     });
@@ -5576,10 +5597,10 @@ function groupPeople(rows){
       tg.rows=tg.rows.concat(g.rows);
       if(g.name.length>tg.name.length) tg.name=g.name;
       delete byKey[k];
-      order=order.filter(function(x){ return x!==k; });
+      absorbed[k]=1;
     }
   });
-  var out=order.map(function(k){ return byKey[k]; });
+  var out=order.filter(function(k){ return !absorbed[k] && byKey[k]; }).map(function(k){ return byKey[k]; });
   out.forEach(function(g){ g.rows.forEach(function(r){ try{ _grpOf.set(r,g); }catch(e){} }); });
   return out;
 }
@@ -9709,7 +9730,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k8';
+var BUILD='20261217k9';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
