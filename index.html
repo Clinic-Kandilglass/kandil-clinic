@@ -2605,8 +2605,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k6"></script>
-<script src="cloud.js?v=20261217k6"></script>
+<script src="medterms.js?v=20261217k7"></script>
+<script src="cloud.js?v=20261217k7"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3734,6 +3734,16 @@ function scheduleSync(ms){
 function syncTrace(t){
   try{ localStorage.setItem('kandil_sync_trace',JSON.stringify(t)); }catch(e){}
 }
+/* A cheap fingerprint of one pull: the rows as the cloud sent them, the deleted ids, and how many
+   rows this device holds. Identical fingerprint means the pull would not change anything. */
+var _lastPullSig='';
+function pullSig(rows,deleted){
+  try{
+    var str=JSON.stringify(rows||[])+'#'+JSON.stringify(deleted||[])+'#'+((DB.i||[]).length)+':'+((DB.p||[]).length);
+    var h=5381; for(var i=0;i<str.length;i++){ h=((h*33)^str.charCodeAt(i))>>>0; }
+    return (rows?rows.length:0)+'.'+h+'.'+str.length;
+  }catch(e){ return ''; }
+}
 async function runSync(){
   /* anything restored here that the cloud has not confirmed is asked for again on every sync:
      the restore is not finished until the cloud lists the case again */
@@ -3763,8 +3773,19 @@ async function runSync(){
       DB.p=DB.p.filter(function(r){ return !_m[r[13]]; }); DB.i=DB.i.filter(function(r){ return !_m[r[13]]; }); }
     /* take what the cloud says before pushing anything: a stale local copy must never be
        the thing that overwrites a flag another device already set */
-    try{ var pr0=await pullCloud(); if(pr0.rows&&pr0.rows.length){ applyCloudRows(pr0.rows,true,pr0.deleted); } else if((pr0.deleted||[]).length){ dropDeleted(pr0.deleted); } }catch(e){}
-    var d=await Cloud.diff(DB);
+    try{
+      var pr0=await pullCloud();
+      /* a pull identical to the one already applied changes nothing: no merge, no write of the
+         whole database, no redraw of the list and the report. The local row count is part of the
+         signature, so a device that lost its copy still goes through the merge and gets it back. */
+      var _psig=pullSig(pr0.rows,pr0.deleted);
+      if(!(_psig && _psig===_lastPullSig)){
+        _lastPullSig=_psig;
+        if(pr0.rows&&pr0.rows.length){ applyCloudRows(pr0.rows,true,pr0.deleted); }
+        else if((pr0.deleted||[]).length){ dropDeleted(pr0.deleted); }
+      }
+    }catch(e){}
+    var d=await Cloud.diff(DB, (typeof pr0!=='undefined'&&pr0&&pr0.rows)?pr0.rows:null);
     TR.cloud=d.cloud||0; TR.missing=(d.missing||[]).length; TR.changed=(d.changed||[]).length;
     /* a row the cloud confirmed and then stopped listing was deleted there: pushing it would
        bring it back for everyone, so it never leaves this device again */
@@ -9675,7 +9696,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k6';
+var BUILD='20261217k7';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }

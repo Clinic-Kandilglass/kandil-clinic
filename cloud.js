@@ -684,8 +684,10 @@ window.Cloud=(function(){
      else in the app, so they are never compared with each other */
   function regOf(o){ var t=String((o&&o.case_type)||''); return (t.indexOf('\u0627\u0635\u0627\u0628')>-1 && t.indexOf('\u062a\u0645\u0627\u0631\u0636')<0)?'inj':'pat'; }
   function recKey(r){ return [r[1]||'', r[0]||'', String(r[4]||'').slice(0,16)].join('|'); }
-  async function diff(db){
-    var cloud=await listCases();
+  async function diff(db, pre){
+    /* the caller has usually pulled the same list a few lines earlier (runSync: pullCloud then
+       diff): hand it over instead of downloading the whole register a second time per action */
+    var cloud = pre || await listCases();
     /* The cloud keeps deleted cases as rows with deleted_at set, and they are left out of
        listCases. A device whose own copy of that case carries a different id would see it as
        «missing» and push it straight back — the deleted case would come back on every device.
