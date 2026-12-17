@@ -978,6 +978,11 @@ window.Cloud=(function(){
     if(sent) setLastBatch(null);
     return {sent:sent, batch:batch, undated:skipped};
   }
+  /* the medical English table: read after sign-in, never shipped in the public bundle */
+  async function medTerms(){
+    var rows=await api('/rest/v1/clinic_med_term?select=ar,en&limit=5000');
+    return rows||[];
+  }
   async function wipeImported(){
     // only rows that an import created; anything entered by hand is left alone
     await api('/rest/v1/clinic_case?import_batch=not.is.null',{method:'DELETE'});
@@ -992,6 +997,7 @@ window.Cloud=(function(){
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
   pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+          medTerms:medTerms,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
