@@ -2090,6 +2090,10 @@ function dirIndex(){
   try{ (CLOUD_EMPS||[]).forEach(function(e){ var c=String((e&&e.code)||'').trim(); if(!c) return; out.push({code:c,name:String(e.name||''),dept:String(e.note||'')}); }); }catch(e){}
   (DB.emps||[]).forEach(function(e){ if(!e||!e[0]) return; var c=String(e[0]).trim(); if(!c) return; out.push({code:c,name:String(e[1]||''),dept:String(e[3]||'')}); });
   out.forEach(function(d){ d.na=normAr(d.name); });
+  /* a name two employees share must never attach one man's cases to the other */
+  var cnt={};
+  out.forEach(function(d){ if(d.na) cnt[d.na]=(cnt[d.na]||0)+1; });
+  out.forEach(function(d){ d.dup=!!(d.na && cnt[d.na]>1); });
   _dirIx=out; _dirIxKey=key;
   return out;
 }
@@ -2127,15 +2131,23 @@ function peopleFind(q){
       if(dq && d.code){ if(d.code.indexOf(dq)===0) rk=0; else if(dq.length>=3 && d.code.slice(-dq.length)===dq) rk=2; }
       if(rk<0 && d.na && nameAt(d.na,nq)>-1) rk=3;
       if(rk<0 || have['c:'+d.code]) continue;
+      /* the name joins the two only when it is unambiguous on both sides: one directory employee
+         with that name, and one person in the register. Two men called the same thing keep their
+         own records and he picks by code. */
       var rp=null;
-      if(d.na){ for(var z=0;z<all.length;z++){ if(all[z].alts.indexOf(d.na)>=0){ rp=all[z]; break; } } }
+      if(d.na && !d.dup){
+        var hits=[];
+        for(var z=0;z<all.length;z++){ if(all[z].alts.indexOf(d.na)>=0) hits.push(all[z]); }
+        if(hits.length===1) rp=hits[0];
+      }
+      if(rp && rp.code && rp.code!==d.code) rp=null;   /* a different code is a different man */
       if(rp){
         if(!rp.code) rp.code=d.code;
         if(!inOut[rp.key]){ out.push({p:rp,rank:rk}); inOut[rp.key]=1; }
         have['c:'+d.code]=1;
         continue;
       }
-      var np={key:'c:'+d.code,name:d.name,code:d.code,dept:d.dept,fac:'',inj:[],pat:[],alts:d.na?[d.na]:[],n:0,dir:true};
+      var np={key:'c:'+d.code,name:d.name,code:d.code,dept:d.dept,fac:'',inj:[],pat:[],alts:d.na?[d.na]:[],n:0,dir:true,dup:!!d.dup};
       out.push({p:np,rank:rk+4});
       have['c:'+d.code]=1;
     }
@@ -2195,7 +2207,9 @@ function openPerson(i){
   h+=line(dT('التليفون','Phone'), ph?esc(ph):'', true);
   if(p.fac) h+=line(dT('المصنع','Factory'), esc(p.fac));
   h+='<div style="font-size:13px;margin:10px 0 6px">'+dT('إجمالي <b>'+p.n+'</b> حالة','<b>'+p.n+'</b> in total')+'</div>';
-  if(!rows.length) h+='<div class="hsempty">'+dT('مفيش حالات.','No cases.')+'</div>';
+  if(!rows.length) h+=p.dup
+    ? '<div class="hsempty">'+dT('الاسم ده في أكتر من موظف في الدليل، فالحالات مش مربوطة بيه. اكتب الكود بالظبط.','More than one employee has this name, so no cases are attached. Type the exact code.')+'</div>'
+    : '<div class="hsempty">'+dT('مفيش حالات.','No cases.')+'</div>';
   h+=_ppRows.map(function(r,ix){
     var isInj=(p.inj.indexOf(r)>-1);
     var pill=isInj?(' <span class="pill '+String(r[11]||'').toLowerCase()+'">'+(r[11]||dT('بدون','none'))+'</span>'):'';
@@ -2685,8 +2699,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k17"></script>
-<script src="cloud.js?v=20261217k17"></script>
+<script src="medterms.js?v=20261217k18"></script>
+<script src="cloud.js?v=20261217k18"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -9997,7 +10011,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k17';
+var BUILD='20261217k18';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
