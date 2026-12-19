@@ -252,7 +252,7 @@ table.det tr.wkrow.sep>td{background:#1f3864;color:#fff;font-size:12px}
 .rephead{background:#1f3864;color:#fff;border-radius:14px;padding:14px;margin-bottom:12px;text-align:center}
 .rephead h2{margin:0;font-size:17px}
 .rephead div{font-size:12px;opacity:.85;margin-top:4px}
-@page{size:A4;margin:6mm 6mm 10mm}
+@page{size:A4;margin:5mm 5mm 8mm}
 @page mgmtpage{size:A4;margin:14mm 12mm}
 #mgmt-doc{display:none;direction:ltr;text-align:left}
 .syncflag.hide{display:none!important}
@@ -314,12 +314,14 @@ html,body{overscroll-behavior-y:contain}
   .tabs,.noprint,.gear{display:none!important}
   header{display:flex!important;position:static;background:#fff!important;color:#1f3864!important;box-shadow:none;border-bottom:2.5px solid #1f3864;padding:0 0 7px;margin-bottom:9px;border-radius:0}
   .hwave{display:none!important}
+  #chkline{display:none!important}
   header h1{font-size:15px}
   header .sub{display:none}
   img.logo{height:13mm!important;background:transparent;padding:0;border-radius:0}
   body{background:#fff;padding:0}
   .wrap{max-width:none;padding:0}
   .card{box-shadow:none;border:1px solid #dbe3f0;break-inside:avoid;margin-bottom:6px;padding:8px}
+  #rep-all>.deptsitecard,#rep-all>.charts,#rep-all>.wksum,#rep-all>.sumcard{break-inside:avoid;page-break-inside:avoid}
   .scroll{overflow:visible!important}
   .rephead,.risk,.pill,.stat div,.strip,.strip>div,.cwband,.cwband .n div,.wkhead,.tfbreak,.tfbreak .tfb,.tfbreak .tfb b,.risknote,table.det tr.lwrow>td,table.det tr.newrow>td,table.det tr.wkrow>td,tr.newrow>td,.newdate{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .tabs,.seg,.noprint{display:none!important}
@@ -328,7 +330,7 @@ html,body{overscroll-behavior-y:contain}
   /* the weekly summary stands on a page of its own and is never split: a running total read across
      two sheets is not a running total. It is one row per week, so the whole table has to fit a page;
      if a year ever grows past that, the fix is a different table, not a smaller font. */
-  #rep-all .wksum{break-before:page;page-break-before:always;break-inside:avoid;page-break-inside:avoid}
+  #rep-all .wksum{break-inside:avoid;page-break-inside:avoid}
   .wksum{break-inside:avoid;page-break-inside:avoid}
   .wksum>div:first-child{break-after:avoid;page-break-after:avoid}
   .wksum table{break-inside:avoid;page-break-inside:avoid}
@@ -358,6 +360,9 @@ html,body{overscroll-behavior-y:contain}
   /* a diagnosis taken from the hospital, not from the clinic's first diagnosis, prints in the muted
      grey so it cannot be mistaken for the other one */
   table.det td .diagfb{color:#8d8271!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  /* the person's band is one long line: on paper it wraps inside its own cell instead of running
+     off the sheet, where a long manager name was being cut in half at the right edge */
+  table.det tr.wkrow>td>span.bandw{max-width:100%!important;white-space:normal!important}
   table.det thead{display:table-header-group!important}
   table.det tbody{display:table-row-group}
   table.det tr{break-inside:avoid!important}
@@ -374,16 +379,33 @@ html,body{overscroll-behavior-y:contain}
   table.det tbody tr{break-inside:avoid;break-after:auto}
   table.det td.tot{white-space:normal!important}
   table.det td.tot .pill{display:inline-block;margin-top:1px;font-size:8.5px}
-  .chart{max-height:36mm}
+  .chart{max-height:27mm}
   .charts{display:flex;gap:6px}
-  #rep-det>.card,#rep-rep>.card,#rep-last>.card,#rep-cls>.card,#rep-all>.card,#rep-freq>.card{break-inside:auto}
+  #rep-det>.detcard,#rep-rep>.detcard,#rep-last>.detcard,#rep-cls>.detcard,#rep-all>.detcard{break-inside:auto}
   .charts>.card{flex:1;min-width:0}
-  .strip{margin-bottom:6px}
+  .strip{margin-bottom:4px}
+  /* ---- page one has to carry the whole departments/sites card ----
+     On his phone the front matter ran ~17mm past the sheet, so the last rows of that card fell on a
+     page of their own. The charts and the strips are read at arm's length on paper, so they print a
+     little smaller and the card fits whole, with room to spare on the devices whose Arabic font is
+     taller than the one this is measured on. */
+  #rep-all .jsdonut svg{width:112px!important;height:112px!important}
+  #rep-all .jsbars .bars{height:58px!important}
+  #rep-all .deptsite .dsrow{margin:2px 0!important}
+  #rep-all .deptsite .dslbl,#rep-all .deptsite .dsn{font-size:10px!important;line-height:1.2!important}
+  #rep-all .deptsite .dsp{font-size:9px!important;line-height:1.2!important}
+  #rep-all .deptsite .dsbar{height:6px!important}
+  #rep-all .jscur .strip>div{padding:3px 3px!important}
+  #rep-all .jscur .strip b{font-size:14px!important}
+  #rep-all .jsrisk .risk{padding:10px!important}
+  #rep-all .jsrisk .risk b{font-size:19px!important}
+  #rep-all .jsrisk .risknote{font-size:9.6px!important;padding:5px 8px!important;line-height:1.45!important}
+  #rep-all .jsstats div{padding:4px 3px!important}
   .stat div{flex:1 1 14%;padding:6px 3px}
   .strip>div{flex:1 1 0;min-width:0}
   .cwband .n div{flex:1 1 0;min-width:0}
-  .stat{margin-bottom:6px}
-  .risk{margin-bottom:6px}
+  .stat{margin-bottom:4px}
+  .risk{margin-bottom:4px}
 }
 @media print and (max-width:800px){
   table{font-size:7.4px}
@@ -736,8 +758,10 @@ body.en .ditem{text-align:left}
    is worse than a table that fits. Every printed page of the table carries its own headings, so no
    page is a page of bare rows. */
 @media print{
-  /* the summary gets a page to itself, and never spills onto a second one */
-  #rep-all .sumcard{break-before:page;page-break-before:always;break-after:page;page-break-after:always}
+  /* the summary never spills onto a second sheet, but it does not force one either: a card that
+     asks for a blank half page under it is the empty page he saw. It starts wherever it fits and
+     the details table continues on the same sheet under it. */
+  #rep-all .sumcard{break-inside:avoid;page-break-inside:avoid}
   .sumcard{break-inside:avoid;page-break-inside:avoid}
   /* سجل المرضى: صفحة لوحده، والصفوف ما تتقطعش */
   #rep-pat .patcard{break-inside:auto}
@@ -753,7 +777,8 @@ body.en .ditem{text-align:left}
   /* the details section prints portrait, like the rest of the sheet. The card breaks to a new page
      with its heading, so the heading can never sit alone on a blank page, and the table never asks
      for a wider sheet than the one the browser is printing on */
-  .detcard{break-before:page;page-break-before:always}
+  /* the details table follows the last card on the sheet instead of opening a blank one, and it
+     repeats its own heading on every page, so no sheet starts as a page of bare rows */
   table.det{table-layout:fixed;width:100%}
   /* a word wraps between its words, never inside one, in either language */
   table.det th,table.det td{overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important;white-space:normal}
@@ -2764,8 +2789,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k26"></script>
-<script src="cloud.js?v=20261219k26"></script>
+<script src="medterms.js?v=20261219k27"></script>
+<script src="cloud.js?v=20261219k27"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6419,11 +6444,11 @@ function renderReportsAll(){
     var rowHtml=function(x,max){
       var pct=Math.round(x.n/n*100);
       var w=Math.max(2,Math.round(x.n/max*100));
-      return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0">'+
-        '<span style="width:36%;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.label)+'</span>'+
-        '<span style="flex:1;height:8px;background:#eef2f8;border-radius:4px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact"><i style="display:block;height:100%;width:'+w+'%;background:#1f3864;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact"></i></span>'+
-        '<b style="font-size:12px;min-width:24px;text-align:left">'+x.n+'</b>'+
-        '<span class="muted" style="font-size:11px;min-width:32px;text-align:left">'+pct+'%</span></div>';
+      return '<div class="dsrow" style="display:flex;align-items:center;gap:8px;margin:4px 0">'+
+        '<span class="dslbl" style="width:36%;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.label)+'</span>'+
+        '<span class="dsbar" style="flex:1;height:8px;background:#eef2f8;border-radius:4px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact"><i style="display:block;height:100%;width:'+w+'%;background:#1f3864;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact"></i></span>'+
+        '<b class="dsn" style="font-size:12px;min-width:24px;text-align:left">'+x.n+'</b>'+
+        '<span class="muted dsp" style="font-size:11px;min-width:32px;text-align:left">'+pct+'%</span></div>';
     };
     var rest=(dRest?'<div class="muted" style="font-size:11.5px;margin-top:6px">'+(LEN()?('Other departments — '+dRest+' cases'):('باقي الأقسام — '+dRest+' حالة'))+'</div>':'');
     var cardHtml='<div style="display:flex;gap:16px;flex-wrap:wrap">'+
@@ -6485,10 +6510,15 @@ function renderReportsAll(){
       /* the name is its own block, not a bare text node in the cell: in the printed Arabic table the
          bare name and the date block below it were laid out on one line, so a name sat at the end of
          the dates above it. Two explicit blocks always stack, in either language. */
+      /* his code, department and manager can sit on any one of his cases, not on the newest one:
+         the row prints the first value his cases carry, and a dash when none of them does */
+      let cdx=x.code||codeDigitsOf(base)||'';
+      if(!cdx){ for(let i=0;i<x.rows.length;i++){ const c=codeDigitsOf(x.rows[i]); if(c){ cdx=String(c); break; } } }
+      const dpx=deptOfPerson(x), mgx=mgrOfPerson(x);
       return '<tr><td class="nm"><div class="nml">'+nmTxt(x.name||displayName(base))+'</div>'+(dl?('<div class="dts">'+dl+'</div>'):'')+'</td>'
-        +'<td class="muted" dir="ltr">'+(x.code||codeDigitsOf(base)||'')+'</td>'
-        +'<td>'+esc(LEN()?enData(deptOfPerson(x)):deptOfPerson(x))+'</td>'
-        +'<td class="nmraw">'+esc(LEN()?latinName(mgrOfPerson(x)):mgrOfPerson(x))+'</td>'
+        +'<td class="muted" dir="ltr">'+(cdx?esc(String(cdx)):'—')+'</td>'
+        +'<td>'+(dpx?esc(LEN()?enData(dpx):dpx):'—')+'</td>'
+        +'<td class="nmraw">'+(mgx?esc(LEN()?latinName(mgx):mgx):'—')+'</td>'
         +'<td><b>'+x.rows.length+'</b></td></tr>';
     };
     /* the index stays one column: the person blocks under it need the full width of the sheet */
@@ -6553,7 +6583,7 @@ function renderReportsAll(){
      hospital, the two leave figures stacked, and the manager moved up to the person's band where
      he is written once instead of on every row. The case type is gone: every row of this report
      says «ادعاء اصابة عمل», so it repeated the title and nothing else. */
-  const detRow=function(r,ix,cls,hl){
+  const detRow=function(r,ix,cls,hl,nmOne){
     const tot=totOf(r), dm=dmOf(r);
     const f=leaveFacts(r);
     const en=(typeof LANG!=='undefined'&&LANG==='en');
@@ -6576,7 +6606,10 @@ function renderReportsAll(){
     if(String(r[16]||'').trim() && !_hSeen[_hKey(r[16])]){ _hSeen[_hKey(r[16])]=1; hospParts.push('<div class="muted lspd">'+esc(enFree(r[16]))+'</div>'); }
     if(String(r[17]||'').trim() && !_hSeen[_hKey(r[17])]){ _hSeen[_hKey(r[17])]=1; hospParts.push('<div class="muted lspd">'+esc(enFree(r[17]))+'</div>'); }
     const hospCell=hospParts.length?hospParts.join(''):'—';
-    const nameCell='<div class="nm nmraw">'+(en?latinName(displayName(r)):displayName(r))+'</div>'
+    /* nmOne is the one name his whole block is filed under: a case saved years ago under a shorter
+       or fuller spelling prints the name of the man it belongs to, not the spelling of that day */
+    const nmShown=nmOne||displayName(r);
+    const nameCell='<div class="nm nmraw">'+(en?latinName(nmShown):nmShown)+'</div>'
       +((r[1])?('<div class="muted" dir="ltr">'+esc(String(r[1]))+'</div>'):'')
       +((tot>1)?('<div class="muted lspd">'+tot+(en?(tot===1?' case':' cases'):' إصابة')+'</div>'):'');
     /* the Diagnosis column reads slot 6, the initial diagnosis. When that is empty the hospital's own
@@ -6673,21 +6706,33 @@ function renderReportsAll(){
         const g0=groupOf(rows[0]);
         const dm0=dmOf(rows[0]);
         const nm0=(g0&&g0.name)?g0.name:String(displayName(rows[0]));
-        const cd0=g0?g0.code:codeDigitsOf(rows[0]);
-        dh+='<tr class="wkrow"><td colspan="10"><span class="bandw"><span class="nmraw">'+((typeof LANG!=='undefined'&&LANG==='en')?latinName(nm0):nm0)+'</span>'+(cd0?' — '+(LEN()?'Code ':'كود ')+cd0:'')+' — '+((g0&&g0.rows.length)||rows.length)+(LEN()?(((g0&&g0.rows.length)||rows.length)===1?' injury':' injuries'):' إصابات')
+        /* his code and his manager are on his cases, and not always on the one this block starts
+           with: the band reads the first case that carries each of them, and prints a dash when
+           none of them does, so a block never shows a name with nothing beside it */
+        const cd0=(function(){
+          if(g0&&g0.code) return String(g0.code);
+          for(let i=0;i<rows.length;i++){ const c=codeDigitsOf(rows[i]); if(c) return String(c); }
+          return '';
+        })();
+        const mgr0=(function(){
+          if(dm0&&dm0.mgr) return String(dm0.mgr);
+          for(let i=1;i<rows.length;i++){ try{ const d=dmOf(rows[i]); if(d&&d.mgr) return String(d.mgr); }catch(e){} }
+          return '';
+        })();
+        dh+='<tr class="wkrow"><td colspan="10"><span class="bandw"><span class="nmraw">'+((typeof LANG!=='undefined'&&LANG==='en')?latinName(nm0):nm0)+'</span>'+' · '+(LEN()?'Code ':'كود ')+(cd0?esc(cd0):'—')+' · '+((g0&&g0.rows.length)||rows.length)+(LEN()?(((g0&&g0.rows.length)||rows.length)===1?' injury':' injuries'):' إصابات')
           +((function(){ const tt=(g0&&g0.rows.length)||rows.length;
               /* the same person's newest case sits in the card above, so this band shows fewer rows
                  than he has: say so instead of letting two different numbers look like a mistake */
               if(tt===rows.length) return '';
               return LEN()?(' <span class="muted">('+rows.length+' in this table, the rest are in Latest cases)</span>'):(' <span class="muted">('+rows.length+' في الجدول ده، والباقي في أحدث الحالات)</span>');
             })())
-          +((dm0.mgr)?(' — '+(LEN()?'Manager: ':'المدير: ')+'<span class="nmraw">'+esc((typeof LANG!=='undefined'&&LANG==='en')?latinName(dm0.mgr):dm0.mgr)+'</span>'):'')
-          +' — '+(LEN()?'Total spell of absence: ':'إجمالي مدة الانقطاع: ')
+          +' · '+(LEN()?'Manager: ':'المدير: ')+(mgr0?('<span class="nmraw">'+esc((typeof LANG!=='undefined'&&LANG==='en')?latinName(mgr0):mgr0)+'</span>'):'—')
+          +' · '+(LEN()?'Total spell of absence: ':'إجمالي مدة الانقطاع: ')
           +(function(){ /* مجموع الحالات نفسها، مش رقم مخزّن على جنب: الباند لازم يساوي صفوفه */
              const lv=rows.reduce(function(s2,r2){ return s2+leaveFacts(r2).total; },0);
              return LEN()?(lv+(lv===1?' day':' days')):('<span dir="ltr">'+lv+'</span> يوم'); })()
           +'</span></td></tr>';
-        rows.forEach(function(r){ dh+=detRow(r,rowNo++,'',true); });
+        rows.forEach(function(r){ dh+=detRow(r,rowNo++,'',true,nm0); });
       });
       dh+='</tbody></table>';
     }
@@ -10125,7 +10170,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k26';
+var BUILD='20261219k27';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
