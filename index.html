@@ -1167,6 +1167,18 @@ var PHR=[[
 "Cases and 4-week average"
 ],
 [
+"أكثر الأقسام والمواقع إصابة",
+"Departments and sites with the most injuries"
+],
+[
+"الأقسام الأكثر إصابة",
+"Departments with the most injuries"
+],
+[
+"المواقع الأكثر إصابة",
+"Sites with the most injuries"
+],
+[
 "الحالات والتراكمي أسبوعياً",
 "Cases and cumulative by week"
 ],
@@ -2312,6 +2324,10 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
         <div id="bars"></div>
       </div>
     </div>
+    <div class="card" id="deptsitecard">
+      <div style="font-weight:700;margin-bottom:8px">أكثر الأقسام والمواقع إصابة</div>
+      <div id="deptsite"></div>
+    </div>
     <div class="card wksum">
       <div style="font-weight:700;margin-bottom:8px">الملخص الأسبوعي (الخميس – الأربعاء)</div>
       <div class="scroll" id="weektbl"></div>
@@ -2611,8 +2627,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k14"></script>
-<script src="cloud.js?v=20261217k14"></script>
+<script src="medterms.js?v=20261217k15"></script>
+<script src="cloud.js?v=20261217k15"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6179,6 +6195,61 @@ function renderReportsAll(){
     try{ chartAnim(host, weeks.length+'|'+maxC+'|'+maxK+'|'+((weeks[weeks.length-1]||{}).cum||0), maxC, maxK); }catch(e){}
   }
 
+  /* ---------- the departments and sites with the most injuries ----------
+     Both are read from the rows the report already counts (DB.i is narrowed to them here), so the
+     totals agree with the rest of the page. Departments are grouped on the app's own Arabic
+     normalisation, and two pairs he confirmed are one department each: الإنتاج with الإنتاج يومية,
+     and الصيانة with الصيانه العامه. The spelling shown is the one that appears most. Sites are
+     grouped exactly as stored — he wants مخزن 6, مخزن 6 مليون and مخازن kept apart. Nothing is
+     inferred: no site is guessed from a department or a manager, and no free text is read. */
+  (function(){
+    var host=document.getElementById('deptsite'); if(!host) return;
+    var rows=DB.i||[];
+    var n=rows.length;
+    if(!n){ host.innerHTML='<div class="muted">مفيش حالات.</div>'; return; }
+    var DEPT_ALIAS={'الانتاج يوميه':'الانتاج','الصيانه العامه':'الصيانه'};
+    var dm={}, sm={};
+    rows.forEach(function(r){
+      var dv=String(r[2]==null?'':r[2]).replace(/\s+/g,' ').trim();
+      var k=dv?(DEPT_ALIAS[nrm(dv)]||nrm(dv)):'__none';
+      if(!dm[k]) dm[k]={n:0,sp:{}};
+      dm[k].n++; if(dv) dm[k].sp[dv]=(dm[k].sp[dv]||0)+1;
+      var sv=String(r[3]==null?'':r[3]).replace(/\s+/g,' ').trim()||'__none';
+      if(!sm[sv]) sm[sv]={n:0,sp:{}};
+      sm[sv].n++;
+    });
+    var list=function(map){
+      return Object.keys(map).map(function(k){
+        var o=map[k], sp=o.sp||{}, best=k, bn=0;
+        Object.keys(sp).forEach(function(s){ if(sp[s]>bn){ bn=sp[s]; best=s; } });
+        return {k:k, n:o.n, label:(k==='__none'?(LEN()?'No department':'بدون قسم'):best)};
+      }).sort(function(a,b){ return b.n-a.n || (a.label<b.label?-1:1); });
+    };
+    var dAll=list(dm), sAll=list(sm);
+    var dMain=dAll.filter(function(x){ return x.k!=='__none'; });
+    var dNone=dAll.filter(function(x){ return x.k==='__none'; })[0]||null;
+    var dTop=dMain.slice(0,8);
+    if(dNone && dNone.n) dTop=dTop.concat([dNone]);
+    var dRest=dMain.slice(8).reduce(function(s,x){ return s+x.n; },0);
+    var sTop=sAll.slice(0,8);
+    var maxD=dTop.length?Math.max.apply(null,dTop.map(function(x){return x.n;})):1;
+    var maxS=sTop.length?Math.max.apply(null,sTop.map(function(x){return x.n;})):1;
+    var rowHtml=function(x,max){
+      var pct=Math.round(x.n/n*100);
+      var w=Math.max(2,Math.round(x.n/max*100));
+      return '<div style="display:flex;align-items:center;gap:8px;margin:4px 0">'+
+        '<span style="width:36%;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.label)+'</span>'+
+        '<span style="flex:1;height:8px;background:#eef2f8;border-radius:4px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact"><i style="display:block;height:100%;width:'+w+'%;background:#1f3864;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact"></i></span>'+
+        '<b style="font-size:12px;min-width:24px;text-align:left">'+x.n+'</b>'+
+        '<span class="muted" style="font-size:11px;min-width:32px;text-align:left">'+pct+'%</span></div>';
+    };
+    var rest=(dRest?'<div class="muted" style="font-size:11.5px;margin-top:6px">'+(LEN()?('Other departments — '+dRest+' cases'):('باقي الأقسام — '+dRest+' حالة'))+'</div>':'');
+    host.innerHTML='<div style="display:flex;gap:16px;flex-wrap:wrap">'+
+      '<div style="flex:1;min-width:230px"><div class="muted" style="font-size:11.5px;margin-bottom:6px">'+(LEN()?'Departments with the most injuries':'الأقسام الأكثر إصابة')+'</div>'+dTop.map(function(x){return rowHtml(x,maxD);}).join('')+rest+'</div>'+
+      '<div style="flex:1;min-width:230px"><div class="muted" style="font-size:11.5px;margin-bottom:6px">'+(LEN()?'Sites with the most injuries':'المواقع الأكثر إصابة')+'</div>'+sTop.map(function(x){return rowHtml(x,maxS);}).join('')+'</div>'+
+      '</div>';
+  })();
+
   /* last week block */
   const lw=last;
   let lwhtml='';
@@ -7335,6 +7406,9 @@ var EN_DICT={
   'لسه مفيش إصابات مسجلة':'no injuries recorded yet',
   'توزيع التصنيف':'TF distribution',
   'الحالات ومتوسط ٤ أسابيع':'Cases and 4-week average',
+  'أكثر الأقسام والمواقع إصابة':'Departments and sites with the most injuries',
+  'الأقسام الأكثر إصابة':'Departments with the most injuries',
+  'المواقع الأكثر إصابة':'Sites with the most injuries',
   'الحالات والتراكمي أسبوعياً':'Cases and cumulative by week',
   'الملخص الأسبوعي (الخميس – الأربعاء)':'Weekly summary (Thursday – Wednesday)',
   'الملخص حسب الموقع':'Summary by location',
@@ -7547,6 +7621,7 @@ var EN_RULES=[
   ['^باقي الحالات — (\\d+) حالة$','Remaining cases — $1 cases'],
   ['^باقي الحالات — من (\\d{2}/\\d{2}/\\d{4}) إلى (\\d{2}/\\d{2}/\\d{4}) — (\\d+) حالة$','Remaining cases — from $1 to $2 — $3 cases'],
   ['^(.+) — كود (.+) — (\\d+) إصابات$','$1 — code $2 — $3 injuries'],
+  ['^باقي الأقسام — (\\d+) حالة$','Other departments — $1 cases'],
   ['^(.*) — (\\d+) حالة$','$1 — $2 cases'],
   ['^حالة الخطر \\((\\d+) نقطة\\)$','Risk status ($1 points)'],
   ['^(\\d+) × (\\d) = (\\d+) نقطة$','$1 × $2 = $3 points'],
@@ -9862,7 +9937,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k14';
+var BUILD='20261217k15';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
