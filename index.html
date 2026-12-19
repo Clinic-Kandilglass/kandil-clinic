@@ -2080,11 +2080,26 @@ function peopleIndex(){
 }
 function hsSearch(){ if(_hsT) clearTimeout(_hsT); _hsT=setTimeout(function(){ _hsT=null; hsRender(); },110); }
 /* the code matches from its start and from its end (a man gives the last digits), the name matches
-   folded and anywhere, so «سعيد» finds «محمد سعيد» */
+   folded and anywhere, so «سعيد» finds «محمد سعيد». The staff directory is searched too: a man who
+   never came to the clinic is still a man in the register, and his code has to find him. */
+var _dirIx=null, _dirIxKey='';
+function dirIndex(){
+  var key=((typeof CLOUD_EMPS!=='undefined'&&CLOUD_EMPS)?CLOUD_EMPS.length:0)+'|'+((DB.emps||[]).length);
+  if(_dirIx && _dirIxKey===key) return _dirIx;
+  var out=[];
+  try{ (CLOUD_EMPS||[]).forEach(function(e){ var c=String((e&&e.code)||'').trim(); if(!c) return; out.push({code:c,name:String(e.name||''),dept:String(e.note||'')}); }); }catch(e){}
+  (DB.emps||[]).forEach(function(e){ if(!e||!e[0]) return; var c=String(e[0]).trim(); if(!c) return; out.push({code:c,name:String(e[1]||''),dept:String(e[3]||'')}); });
+  out.forEach(function(d){ d.na=normAr(d.name); });
+  _dirIx=out; _dirIxKey=key;
+  return out;
+}
 function peopleFind(q){
   q=String(q||'').trim();
   if(q.length<2) return [];
-  var nq=normAr(q), dq=q.replace(/[^0-9]/g,'');
+  var nq=normAr(q);
+  /* the digits are taken from the folded text, so a code typed on an Arabic keyboard is the same
+     code as plain digits — it used to come out empty and find nothing */
+  var dq=nq.replace(/[^0-9]/g,'');
   var all=peopleIndex(), out=[];
   for(var i=0;i<all.length;i++){
     var p=all[i], rank=-1;
@@ -2102,6 +2117,29 @@ function peopleFind(q){
     if(rank<0) continue;
     out.push({p:p,rank:rank});
   }
+  /* the directory answers the ones the register could not: a code that belongs to a man with no
+     case yet, or to a case recorded without a code (the name joins the two) */
+  try{
+    var dir=dirIndex(), have={}, inOut={};
+    out.forEach(function(x){ if(x.p.code) have['c:'+x.p.code]=1; inOut[x.p.key]=1; });
+    for(var k=0;k<dir.length;k++){
+      var d=dir[k], rk=-1;
+      if(dq && d.code){ if(d.code.indexOf(dq)===0) rk=0; else if(dq.length>=3 && d.code.slice(-dq.length)===dq) rk=2; }
+      if(rk<0 && d.na && nameAt(d.na,nq)>-1) rk=3;
+      if(rk<0 || have['c:'+d.code]) continue;
+      var rp=null;
+      if(d.na){ for(var z=0;z<all.length;z++){ if(all[z].alts.indexOf(d.na)>=0){ rp=all[z]; break; } } }
+      if(rp){
+        if(!rp.code) rp.code=d.code;
+        if(!inOut[rp.key]){ out.push({p:rp,rank:rk}); inOut[rp.key]=1; }
+        have['c:'+d.code]=1;
+        continue;
+      }
+      var np={key:'c:'+d.code,name:d.name,code:d.code,dept:d.dept,fac:'',inj:[],pat:[],alts:d.na?[d.na]:[],n:0,dir:true};
+      out.push({p:np,rank:rk+4});
+      have['c:'+d.code]=1;
+    }
+  }catch(e){}
   out.sort(function(a,b){ return (a.rank-b.rank)||(b.p.n-a.p.n)||String(a.p.name).localeCompare(String(b.p.name)); });
   return out.slice(0,20);
 }
@@ -2130,7 +2168,7 @@ function hsRender(){
     if(p.pat.length) sp.push(dT(p.pat.length+' زيارة',p.pat.length+(p.pat.length===1?' visit':' visits')));
     return '<div class="hsrow" onclick="openPerson('+i+')"><div style="min-width:0"><b>'+esc(p.name||dT('بدون اسم','No name'))+'</b>'+
       (bits.length?'<div class="muted">'+bits.join(' · ')+'</div>':'')+'</div>'+
-      '<div class="muted" style="white-space:nowrap;text-align:end">'+dT(p.n+' حالة',p.n+(p.n===1?' case':' cases'))+
+      '<div class="muted" style="white-space:nowrap;text-align:end">'+(p.dir && !p.n ? dT('في دليل الموظفين','In the staff directory') : dT(p.n+' حالة',p.n+(p.n===1?' case':' cases')))+
       (sp.length?'<div>'+sp.join(' · ')+'</div>':'')+'</div></div>';
   }).join('');
 }
@@ -2647,8 +2685,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k16"></script>
-<script src="cloud.js?v=20261217k16"></script>
+<script src="medterms.js?v=20261217k17"></script>
+<script src="cloud.js?v=20261217k17"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6864,7 +6902,7 @@ function renderEmps(){
   document.getElementById('empstats').innerHTML='<div><b>'+total+'</b><span>'+(fromCloud?'موظف من السحابة':'موظف في القائمة')+'</span></div>';
   dirLine();
   if(q){
-    const nq=normAr(q), dq=q.replace(/[^0-9]/g,'');
+    const nq=normAr(q), dq=nq.replace(/[^0-9]/g,'');
     rows=rows.filter(function(e){
       const c=String(e[0]||'');
       if(c && (c.indexOf(q)===0 || (dq && c.indexOf(dq)===0))) return true;
@@ -9959,7 +9997,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k16';
+var BUILD='20261217k17';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
