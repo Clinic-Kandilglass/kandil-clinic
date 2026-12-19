@@ -2789,8 +2789,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k29"></script>
-<script src="cloud.js?v=20261219k29"></script>
+<script src="medterms.js?v=20261219k30"></script>
+<script src="cloud.js?v=20261219k30"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5098,6 +5098,28 @@ function pendHeal(){
     DB.pendV1=1;
     save();
     if(n){ try{ renderList(); renderReports(); pendingCard(); dashRender(true); }catch(e){} }
+  }catch(e){}
+}
+/* Once per register, and only for the rows he approved by name: a case stored TF2 with no transfer
+   anywhere in it is a dressing or a treatment that was filed as a referral, and a case with no
+   classification at all is a case the report counts as «none». Both are classified from their own
+   facts here — TF3, or TF1 where leave days are recorded. Nothing is deleted, a TF he picked by
+   hand is never touched, and every change is written to DB.tfFixLog with the name and the move. */
+function tfFixOld(){
+  try{
+    if(!DB || DB.tfFixV1) return;
+    var changed=[];
+    (DB.i||[]).forEach(function(r){
+      if(!r || r[5]!=='ادعاء اصابة عمل') return;
+      if(tfManualHas(r)) return;
+      var f=tfFacts(r), was=String(r[11]||'');
+      if(was==='TF2' && f.tf==='TF3'){ r[11]='TF3'; changed.push({name:r[0],code:r[1]||'',id:r[13]||'',from:'TF2',to:'TF3'}); }
+      else if(!was && f.tf){ r[11]=f.tf; changed.push({name:r[0],code:r[1]||'',id:r[13]||'',from:'—',to:f.tf}); }
+    });
+    DB.tfFixV1=1;
+    if(changed.length) DB.tfFixLog=(DB.tfFixLog||[]).concat([{at:new Date().toISOString(),changes:changed}]);
+    save();
+    if(changed.length){ try{ renderList(); renderReports(); dashRender(true); }catch(e){} }
   }catch(e){}
 }
 function tfManualHas(r){
@@ -10214,7 +10236,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k29';
+var BUILD='20261219k30';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11445,6 +11467,7 @@ function perfLine(){
 })();
 try{ tfMigrate(); }catch(e){}
 try{ pendHeal(); }catch(e){}
+try{ tfFixOld(); }catch(e){}
 try{ setTimeout(diagQueuedDeletes, 1500); }catch(e){}
 try{ ptrInit(); }catch(e){}
 try{ bootScreen(); try{ history.replaceState(_curScreen(),''); }catch(e){} }catch(e){ UI_READY=true; }
