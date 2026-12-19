@@ -447,14 +447,14 @@ body.en .rephead h2{font-size:15px}
 @media screen{
 :root{--ink:#152741;--ink2:#3d4f68;--paper:#f7f5f0;--gold:#b08d57;--line:#e7e1d5;--soft:#fdfcfa;}
 body{background:var(--paper);color:#1b2b45;font-family:"Segoe UI",Tahoma,Arial,sans-serif;padding-bottom:88px}
-header{background:#fff;color:var(--ink);border-bottom:1px solid var(--gold);box-shadow:none;padding:16px 20px 46px;overflow:hidden}
-/* a slow, quiet swell at the foot of the header: two low-opacity bands drifting in opposite
-   directions. Nothing pulses and nothing flashes — it is one transform per band, so the phone
-   composites it and never repaints the header. */
-.hwave{position:absolute;left:0;right:0;bottom:0;height:46px;overflow:hidden;pointer-events:none;z-index:0}
+header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);box-shadow:none;padding:16px 20px 34px;overflow:hidden}
+/* a quiet band at the foot of the header, painted in the logo's own colours: turquoise,
+   lime, yellow and magenta drifting through one soft gradient. Two light layers, one
+   transform each, nothing pulses and nothing flashes. */
+.hwave{position:absolute;left:0;right:0;bottom:0;height:34px;overflow:hidden;pointer-events:none;z-index:0}
 .hwave svg{position:absolute;left:0;bottom:-1px;width:200%;height:100%;will-change:transform}
-.hwave .hw1{fill:#b08d57;opacity:1;z-index:1;animation:hwA 18s linear infinite}
-.hwave .hw2{fill:#1f3864;opacity:.85;z-index:0;animation:hwB 13s linear infinite}
+.hwave .hw1{opacity:.5;z-index:1;animation:hwA 22s linear infinite}
+.hwave .hw2{fill:#50c0c8;opacity:.2;z-index:0;animation:hwB 16s linear infinite}
 @keyframes hwA{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
 @keyframes hwB{from{transform:translate3d(-50%,0,0)}to{transform:translate3d(0,0,0)}}
 header .logo,header .htxt{position:relative;z-index:1}
@@ -1725,7 +1725,7 @@ tbody tr{transition:background-color .15s ease}
 <body>
 <header>
   <div class="hwave" aria-hidden="true">
-    <svg class="hw1" viewBox="0 0 1440 60" preserveAspectRatio="none"><path d="M0 30 C120 2 240 2 360 30 S600 58 720 30 S960 2 1080 30 S1320 58 1440 30 L1440 60 L0 60 Z"/></svg>
+    <svg class="hw1" viewBox="0 0 1440 60" preserveAspectRatio="none"><defs><linearGradient id="hwGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#50c0c8"/><stop offset=".32" stop-color="#b8d030"/><stop offset=".62" stop-color="#f0b828"/><stop offset=".88" stop-color="#d01070"/><stop offset="1" stop-color="#50c0c8"/></linearGradient></defs><path fill="url(#hwGrad)" d="M0 30 C120 2 240 2 360 30 S600 58 720 30 S960 2 1080 30 S1320 58 1440 30 L1440 60 L0 60 Z"/></svg>
     <svg class="hw2" viewBox="0 0 1080 60" preserveAspectRatio="none"><path d="M0 36 C90 14 180 14 270 36 S450 58 540 36 S720 14 810 36 S990 58 1080 36 L1080 60 L0 60 Z"/></svg>
   </div>
   <img class="logo" alt="Kandil">
@@ -2759,8 +2759,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k24"></script>
-<script src="cloud.js?v=20261217k24"></script>
+<script src="medterms.js?v=20261219k25"></script>
+<script src="cloud.js?v=20261219k25"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10120,7 +10120,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k24';
+var BUILD='20261219k25';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
