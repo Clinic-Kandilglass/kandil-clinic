@@ -2324,9 +2324,9 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
         <div id="bars"></div>
       </div>
     </div>
-    <div class="card" id="deptsitecard">
+    <div class="card deptsitecard">
       <div style="font-weight:700;margin-bottom:8px">أكثر الأقسام والمواقع إصابة</div>
-      <div id="deptsite"></div>
+      <div class="deptsite"></div>
     </div>
     <div class="card wksum">
       <div style="font-weight:700;margin-bottom:8px">الملخص الأسبوعي (الخميس – الأربعاء)</div>
@@ -2344,6 +2344,10 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
       <div class="card"><div style="font-weight:700;margin-bottom:8px">الملخص حسب الموقع</div><div id="lwloc"></div></div>
       <div class="card"><div style="font-weight:700;margin-bottom:8px">الاتجاه اليومي</div><div id="lwdaily"></div></div>
     </div>
+    <div class="card deptsitecard">
+      <div style="font-weight:700;margin-bottom:8px">أكثر الأقسام والمواقع إصابة</div>
+      <div class="deptsite"></div>
+    </div>
     <button class="primary noprint" style="margin-top:10px" onclick="submitWeek()">سحب — خلاص رفعتهم</button>
   </div>
 
@@ -2352,6 +2356,10 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <button class="primary noprint" onclick="askLang('print')">حفظ الصفحة PDF</button>
     <div class="card sumcard">
       <div class="scroll" id="repeat"></div>
+    </div>
+    <div class="card deptsitecard">
+      <div style="font-weight:700;margin-bottom:8px">أكثر الأقسام والمواقع إصابة</div>
+      <div class="deptsite"></div>
     </div>
   </div>
 
@@ -2372,6 +2380,10 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
         <div class="jsbars"></div>
       </div>
     </div>
+    <div class="card deptsitecard">
+      <div style="font-weight:700;margin-bottom:8px">أكثر الأقسام والمواقع إصابة</div>
+      <div class="deptsite"></div>
+    </div>
     <div class="card detcard">
       <div class="scroll" id="details"></div>
       <button class="ghost noprint" style="width:100%;margin-top:10px" onclick="askLang('details')">تنزيل كل التفاصيل (إكسل)</button>
@@ -2389,6 +2401,10 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <div class="charts">
       <div class="card"><div style="font-weight:700;margin-bottom:8px">توزيع التصنيف</div><div class="jsdonut"></div></div>
       <div class="card"><div style="font-weight:700;margin-bottom:8px">الحالات ومتوسط ٤ أسابيع</div><div class="jsbars"></div></div>
+    </div>
+    <div class="card deptsitecard">
+      <div style="font-weight:700;margin-bottom:8px">أكثر الأقسام والمواقع إصابة</div>
+      <div class="deptsite"></div>
     </div>
     <div class="card wksum"><div style="font-weight:700;margin-bottom:8px">الملخص الأسبوعي (الخميس – الأربعاء)</div><div class="scroll jsweektbl"></div></div>
     <div class="card sumcard"><div style="font-weight:700;margin-bottom:8px">الإصابات المتكررة</div><div class="scroll jsrepeat"></div></div>
@@ -2409,6 +2425,10 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <button class="primary noprint" onclick="askLang('print')">حفظ الصفحة PDF</button>
     <div class="card">
       <div class="scroll" id="clstbl"></div>
+    </div>
+    <div class="card deptsitecard">
+      <div style="font-weight:700;margin-bottom:8px">أكثر الأقسام والمواقع إصابة</div>
+      <div class="deptsite"></div>
     </div>
   </div>
 </section>
@@ -2627,8 +2647,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k15"></script>
-<script src="cloud.js?v=20261217k15"></script>
+<script src="medterms.js?v=20261217k16"></script>
+<script src="cloud.js?v=20261217k16"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6203,10 +6223,11 @@ function renderReportsAll(){
      grouped exactly as stored — he wants مخزن 6, مخزن 6 مليون and مخازن kept apart. Nothing is
      inferred: no site is guessed from a department or a manager, and no free text is read. */
   (function(){
-    var host=document.getElementById('deptsite'); if(!host) return;
+    var hosts=[].slice.call(document.querySelectorAll('.deptsite'));
+    if(!hosts.length) return;
     var rows=DB.i||[];
     var n=rows.length;
-    if(!n){ host.innerHTML='<div class="muted">مفيش حالات.</div>'; return; }
+    if(!n){ hosts.forEach(function(h){ h.innerHTML='<div class="muted">مفيش حالات.</div>'; }); return; }
     var DEPT_ALIAS={'الانتاج يوميه':'الانتاج','الصيانه العامه':'الصيانه'};
     var dm={}, sm={};
     rows.forEach(function(r){
@@ -6244,10 +6265,11 @@ function renderReportsAll(){
         '<span class="muted" style="font-size:11px;min-width:32px;text-align:left">'+pct+'%</span></div>';
     };
     var rest=(dRest?'<div class="muted" style="font-size:11.5px;margin-top:6px">'+(LEN()?('Other departments — '+dRest+' cases'):('باقي الأقسام — '+dRest+' حالة'))+'</div>':'');
-    host.innerHTML='<div style="display:flex;gap:16px;flex-wrap:wrap">'+
+    var cardHtml='<div style="display:flex;gap:16px;flex-wrap:wrap">'+
       '<div style="flex:1;min-width:230px"><div class="muted" style="font-size:11.5px;margin-bottom:6px">'+(LEN()?'Departments with the most injuries':'الأقسام الأكثر إصابة')+'</div>'+dTop.map(function(x){return rowHtml(x,maxD);}).join('')+rest+'</div>'+
       '<div style="flex:1;min-width:230px"><div class="muted" style="font-size:11.5px;margin-bottom:6px">'+(LEN()?'Sites with the most injuries':'المواقع الأكثر إصابة')+'</div>'+sTop.map(function(x){return rowHtml(x,maxS);}).join('')+'</div>'+
       '</div>';
+    hosts.forEach(function(h){ h.innerHTML=cardHtml; });
   })();
 
   /* last week block */
@@ -9937,7 +9959,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k15';
+var BUILD='20261217k16';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
