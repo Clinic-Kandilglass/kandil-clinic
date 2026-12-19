@@ -2605,8 +2605,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k11"></script>
-<script src="cloud.js?v=20261217k11"></script>
+<script src="medterms.js?v=20261217k12"></script>
+<script src="cloud.js?v=20261217k12"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5778,7 +5778,7 @@ function repTouch(){
    entering التقارير or a real change in the rows does. When it lands it puts back exactly the
    attributes the static markup carries, so the settled frame is the chart the report would have
    drawn with no animation at all. Reduced-motion and printing get the final frame straight away. */
-var _chartSig='', _chartRAF=null, _chartLand=null, _chartPlayed=0;
+var _chartSig='', _chartRAF=null, _chartLand=null, _chartPlayed=0, _chartTimer=null;
 function chartSettle(){
   if(_chartRAF){ try{ cancelAnimationFrame(_chartRAF); }catch(e){} _chartRAF=null; }
   if(_chartLand){ try{ _chartLand(); }catch(e){} }
@@ -5791,12 +5791,18 @@ function chartAnim(host, sig, maxC, maxK){
   var geo=bars.map(function(b){ return {b:b, y:+b.getAttribute('y'), h:+b.getAttribute('height')}; });
   if(!geo.length) return;
   var base=geo[0].y+geo[0].h;
+  var done=false;
   var land=function(){
-    geo.forEach(function(g){ g.b.setAttribute('y',g.y); g.b.setAttribute('height',g.h); });
-    if(path){ path.removeAttribute('stroke-dasharray'); path.removeAttribute('stroke-dashoffset'); }
-    if(elC) elC.textContent=String(maxC);
-    if(elK) elK.textContent=String(maxK);
-    _chartRAF=null; _chartLand=null;
+    if(done) return; done=true;
+    try{
+      geo.forEach(function(g){ g.b.setAttribute('y',g.y); g.b.setAttribute('height',g.h); });
+      if(path){ path.removeAttribute('stroke-dasharray'); path.removeAttribute('stroke-dashoffset'); }
+      if(elC) elC.textContent=String(maxC);
+      if(elK) elK.textContent=String(maxK);
+    }catch(e){}
+    if(_chartRAF){ try{ cancelAnimationFrame(_chartRAF); }catch(e){} _chartRAF=null; }
+    if(_chartTimer){ try{ clearTimeout(_chartTimer); }catch(e){} _chartTimer=null; }
+    _chartLand=null;
   };
   if(sig===_chartSig){ return; }        /* these numbers already played: leave the frame alone */
   _chartSig=sig;
@@ -5804,30 +5810,35 @@ function chartAnim(host, sig, maxC, maxK){
   if(reduce){ return; }
   var len=0; try{ if(path) len=path.getTotalLength(); }catch(e){ len=0; }
   _chartLand=land;
+  /* The bars are already at their full height in the markup, and that markup is the only place
+     their height ever comes from. The zero state is written inside the first animation frame,
+     never before it: a browser that runs no frame at all — a background tab, a throttled phone,
+     an animation that throws — keeps the finished chart instead of an empty one. The watchdog
+     lands it as well, so a half-finished entrance can never stay on screen. */
+  if(_chartTimer){ try{ clearTimeout(_chartTimer); }catch(e){} }
+  _chartTimer=setTimeout(function(){ try{ land(); }catch(e){} }, 1200);
   var D=800;
   var ease=function(t){ return 1-Math.pow(1-t,3); };
   var t0=0;
   var frame=function(ts){
-    if(!t0) t0=ts;
-    var p=Math.min(1,(ts-t0)/D);
-    var eB=ease(Math.min(1,p/0.8));                 /* the bars land a little before the line */
-    var eL=ease(Math.max(0,(p-0.15)/0.85));
-    var eN=ease(p);
-    geo.forEach(function(g){
-      var h=g.h*eB;
-      g.b.setAttribute('height',h.toFixed(1));
-      g.b.setAttribute('y',(base-h).toFixed(1));
-    });
-    if(path&&len){ path.setAttribute('stroke-dasharray',len.toFixed(1)); path.setAttribute('stroke-dashoffset',(len*(1-eL)).toFixed(1)); }
-    if(elC) elC.textContent=String(Math.round(maxC*eN));
-    if(elK) elK.textContent=String(Math.round(maxK*eN));
-    if(p<1){ _chartRAF=requestAnimationFrame(frame); return; }
-    land();
+    try{
+      if(!t0) t0=ts;
+      var p=Math.min(1,(ts-t0)/D);
+      var eB=ease(Math.min(1,p/0.8));                 /* the bars land a little before the line */
+      var eL=ease(Math.max(0,(p-0.15)/0.85));
+      var eN=ease(p);
+      geo.forEach(function(g){
+        var h=g.h*eB;
+        g.b.setAttribute('height',h.toFixed(1));
+        g.b.setAttribute('y',(base-h).toFixed(1));
+      });
+      if(path&&len){ path.setAttribute('stroke-dasharray',len.toFixed(1)); path.setAttribute('stroke-dashoffset',(len*(1-eL)).toFixed(1)); }
+      if(elC) elC.textContent=String(Math.round(maxC*eN));
+      if(elK) elK.textContent=String(Math.round(maxK*eN));
+      if(p<1){ _chartRAF=requestAnimationFrame(frame); return; }
+      land();
+    }catch(e){ try{ land(); }catch(e2){} }
   };
-  geo.forEach(function(g){ g.b.setAttribute('height','0'); g.b.setAttribute('y',base.toFixed(1)); });
-  if(path&&len){ path.setAttribute('stroke-dasharray',len.toFixed(1)); path.setAttribute('stroke-dashoffset',len.toFixed(1)); }
-  if(elC) elC.textContent='0';
-  if(elK) elK.textContent='0';
   _chartRAF=requestAnimationFrame(frame);
   _chartPlayed=Date.now();
 }
@@ -6140,7 +6151,7 @@ function renderReportsAll(){
     });
     weeks.forEach((w,i)=>{
       const x=padL+i*bw+bw*0.15, bh=(w.cases/maxC)*spanY, y=baseY-bh;
-      bars+='<rect class="cbar" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*0.7).toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="url(#bargrad)" rx="3"/>';
+      bars+='<rect class="cbar" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*0.7).toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="#1f3864" rx="3"/>';
       const px=padL+i*bw+bw/2, py=baseY-(w.cum/maxK)*spanY;
       line+=(i?' L':'M')+px.toFixed(1)+' '+py.toFixed(1);
       if(weeks.length<=20 || i%3===0) labels+='<text x="'+px.toFixed(1)+'" y="'+(H-8)+'" font-size="9" fill="#94a3b8" text-anchor="middle">'+w.n+'</text>';
@@ -6149,7 +6160,6 @@ function renderReportsAll(){
     if(_chartRAF){ try{ cancelAnimationFrame(_chartRAF); }catch(e){} _chartRAF=null; }
     host.innerHTML='<div style="display:flex;justify-content:space-between;font-size:10px;color:#7a879e;margin:0 2px 2px"><span>'+(LEN()?'Peak week: ':'أعلى أسبوع: ')+'<span class="cnum" id="bmaxC" style="display:inline-block;min-width:'+String(maxC).length+'ch">'+maxC+'</span></span><span style="color:#c00000">'+(LEN()?'Cumulative: ':'التراكمي: ')+'<span class="cnum" id="bmaxK" style="display:inline-block;min-width:'+String(maxK).length+'ch">'+maxK+'</span></span></div>'+
       '<svg viewBox="0 0 '+W+' '+H+'" class="chart">'+
-      '<defs><linearGradient id="bargrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a4f86"/><stop offset="1" stop-color="#1f3864"/></linearGradient></defs>'+
       grid+
       '<line x1="'+padL+'" y1="'+baseY+'" x2="'+(W-padR)+'" y2="'+baseY+'" stroke="#dbe3f0"/>'+
       bars+'<path id="cline" d="'+line+'" fill="none" stroke="#c00000" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+labels+'</svg>'+
@@ -9837,7 +9847,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k11';
+var BUILD='20261217k12';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
