@@ -455,10 +455,14 @@ header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);box-
 .hwave svg{position:absolute;left:0;bottom:-1px;width:200%;height:100%;will-change:transform}
 .hwave .hw1{opacity:.5;z-index:1;animation:hwA 22s linear infinite}
 .hwave .hw2{fill:#50c0c8;opacity:.2;z-index:0;animation:hwB 16s linear infinite}
+/* a few slow droplets lifting off the band, one every few seconds, in the same palette.
+   They rise and fade on a long cycle, no flicker, and they stop with the waves. */
+.hwave .hdrop{position:absolute;bottom:2px;border-radius:50%;opacity:0;z-index:2;animation:hdrop 12s ease-in-out infinite}
 @keyframes hwA{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
 @keyframes hwB{from{transform:translate3d(-50%,0,0)}to{transform:translate3d(0,0,0)}}
+@keyframes hdrop{0%{transform:translate3d(0,3px,0) scale(.65);opacity:0}24%{opacity:.62}64%{opacity:.5}100%{transform:translate3d(0,-13px,0) scale(1);opacity:0}}
 header .logo,header .htxt{position:relative;z-index:1}
-@media (prefers-reduced-motion: reduce){ .hwave svg{animation:none!important} }
+@media (prefers-reduced-motion: reduce){ .hwave svg{animation:none!important} .hwave .hdrop{animation:none!important;opacity:0!important} }
 header h1{font-size:19px;font-weight:700;letter-spacing:.2px}
 header .sub{color:#8d8271;opacity:1;font-size:11px;letter-spacing:.6px;margin-top:3px}
 img.logo{background:transparent;padding:0;border-radius:0}
@@ -1727,6 +1731,7 @@ tbody tr{transition:background-color .15s ease}
   <div class="hwave" aria-hidden="true">
     <svg class="hw1" viewBox="0 0 1440 60" preserveAspectRatio="none"><defs><linearGradient id="hwGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#50c0c8"/><stop offset=".32" stop-color="#b8d030"/><stop offset=".62" stop-color="#f0b828"/><stop offset=".88" stop-color="#d01070"/><stop offset="1" stop-color="#50c0c8"/></linearGradient></defs><path fill="url(#hwGrad)" d="M0 30 C120 2 240 2 360 30 S600 58 720 30 S960 2 1080 30 S1320 58 1440 30 L1440 60 L0 60 Z"/></svg>
     <svg class="hw2" viewBox="0 0 1080 60" preserveAspectRatio="none"><path d="M0 36 C90 14 180 14 270 36 S450 58 540 36 S720 14 810 36 S990 58 1080 36 L1080 60 L0 60 Z"/></svg>
+    <i class="hdrop" style="left:6%;width:4px;height:4px;background:#50c0c8;animation-duration:11s;animation-delay:-3.2s"></i><i class="hdrop" style="left:17%;width:3px;height:3px;background:#b8d030;animation-duration:14s;animation-delay:-7.1s"></i><i class="hdrop" style="left:26%;width:4px;height:4px;background:#d01070;animation-duration:9.5s;animation-delay:-1.4s"></i><i class="hdrop" style="left:38%;width:5px;height:5px;background:#f0b828;animation-duration:13s;animation-delay:-11.5s"></i><i class="hdrop" style="left:49%;width:3px;height:3px;background:#50c0c8;animation-duration:10.5s;animation-delay:-5.6s"></i><i class="hdrop" style="left:61%;width:4px;height:4px;background:#b8d030;animation-duration:15s;animation-delay:-9.3s"></i><i class="hdrop" style="left:72%;width:3px;height:3px;background:#d01070;animation-duration:12s;animation-delay:-2.2s"></i><i class="hdrop" style="left:83%;width:4px;height:4px;background:#f0b828;animation-duration:9s;animation-delay:-12.8s"></i><i class="hdrop" style="left:94%;width:5px;height:5px;background:#50c0c8;animation-duration:13.5s;animation-delay:-6.7s"></i>
   </div>
   <img class="logo" alt="Kandil">
   <div class="htxt"><div class="hrow"><h1>عيادة قنديل</h1><button class="gear" onclick="openDrawer()" title="القائمة" aria-label="القائمة">&#9776;</button></div>
@@ -2759,8 +2764,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k25"></script>
-<script src="cloud.js?v=20261219k25"></script>
+<script src="medterms.js?v=20261219k26"></script>
+<script src="cloud.js?v=20261219k26"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10120,7 +10125,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k25';
+var BUILD='20261219k26';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
