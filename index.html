@@ -2058,7 +2058,7 @@ function tfBar(d){
 /* what a pending case is still waiting for, in the order he fills it */
 function pendingMissing(r){
   var out=[];
-  if(!String(r[8]||'').trim() && !String(r[16]||'').trim()) out.push(dT('المستشفى','Hospital'));
+  if(isReferral(r) && !hospitalDone(r)) out.push(dT('تشخيص المستشفى وإجراؤه','Hospital diagnosis and procedure'));
   if(String(r[9]==null?'':r[9]).trim()==='') out.push(dT('الإجازة','Leave days'));
   return out;
 }
@@ -2789,8 +2789,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k27"></script>
-<script src="cloud.js?v=20261219k27"></script>
+<script src="medterms.js?v=20261219k28"></script>
+<script src="cloud.js?v=20261219k28"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4550,11 +4550,13 @@ function saveVisit(force,forceCode){
   if(!rec[13] && typeof Cloud!=='undefined' && Cloud.uuid) rec[13]=Cloud.uuid();
   /* TF comes from the facts, and a classification he picked by hand is remembered as his */
   if(rec[5]==='ادعاء اصابة عمل'){
-    /* A classification needs the hospital and the leave facts, and neither is known at the moment
-       of the injury. So the case is saved now, marked «معلقة», and classified once — when he fills
-       those facts in. A TF he picked by hand is his answer already, so that one is not pending. */
+    /* The classification follows his own order: leave days → TF1, no leave but referred to hospital
+       → TF2, no referral and treated in the clinic → TF3. A dressing or a treatment is his answer
+       already, so the case is saved classified and never waits. Only a referral waits, and it waits
+       for the hospital's diagnosis and procedure, not for a press of save. A TF he picked by hand is
+       his answer too, so that one is never pending. */
     if(wasManual && rec[11]){ tfManualSet(rec); rec[20]=''; }
-    else { rec[20]='1'; rec[11]=''; }
+    else { rec[11]=tfFacts(rec).tf; rec[20]=(isReferral(rec)&&!hospitalDone(rec))?'1':''; }
   } else rec[20]='';
   try{ rememberEmpPhone(rec[1], g('f-phone')); }catch(e){}
   save();
@@ -5035,6 +5037,20 @@ function tfFacts(r){
   var transfer=!!(String(r[8]||'').trim() || String(r[16]||'').trim() || String(r[17]||'').trim() || /مستشفى|المستشفي|تحويل/.test(String(r[7]||'')));
   return {leave:leave, transfer:transfer, tf:(leave>0?'TF1':(transfer?'TF2':'TF3'))};
 }
+/* A referral is the only case that waits. A dressing, a treatment in the clinic, first aid: the
+   injury was dealt with there and then, so the case is classified and closed the moment it is
+   recorded. A referral waits on the home screen until the hospital's own diagnosis and procedure
+   are written in, because those are the facts TF2 stands on. */
+function isReferral(r){
+  try{
+    if(!r) return false;
+    if(String(r[8]||'').trim()||String(r[16]||'').trim()||String(r[17]||'').trim()) return true;
+    return /مستشفى|المستشفي|تحويل/.test(String(r[7]||''));
+  }catch(e){ return false; }
+}
+function hospitalDone(r){
+  try{ return !!(String(r[16]||'').trim()||String(r[17]||'').trim()); }catch(e){ return false; }
+}
 /* A classification he picked by hand is remembered under the row's id — but the id can change when
    the app adopts the cloud's id for the same case, and then the record was treated as automatic
    again and recomputed (TF1 because leave days exist) on the next save, silently overwriting his
@@ -5056,6 +5072,25 @@ function tfMigrate(){
       DB.tfmK=DB.tfmK||{}; var k=recKeyOf(r); if(k && !DB.tfmK[k]){ DB.tfmK[k]=1; n++; }
     });
     if(n) save();
+  }catch(e){}
+}
+/* Once per register. Every case saved before this build was left «معلقة» whatever the action was,
+   so a dressing sat on the home screen waiting for hospital facts that were never coming. A pending
+   case that is not a referral is classified from its own facts here — nothing is deleted, and a TF
+   he picked by hand is left exactly as he chose it. */
+function pendHeal(){
+  try{
+    if(!DB || DB.pendV1) return;
+    var n=0;
+    (DB.i||[]).forEach(function(r){
+      if(!r || r[20]!=='1') return;
+      if(tfManualHas(r)){ r[20]=''; n++; return; }
+      if(isReferral(r) && !hospitalDone(r)) return;
+      r[11]=tfFacts(r).tf; r[20]=''; n++;
+    });
+    DB.pendV1=1;
+    save();
+    if(n){ try{ renderList(); renderReports(); pendingCard(); dashRender(true); }catch(e){} }
   }catch(e){}
 }
 function tfManualHas(r){
@@ -5238,8 +5273,9 @@ async function saveCaseEdits(){
   /* TF follows the facts on every save: leave, transfer, clinic. A case he classified by hand
      keeps his choice (DB.tfm) and the record says so */
   tfApply(r);
-  /* the facts are in: the case is classified now and leaves the pending list */
-  if(String(r[5]||'').indexOf('اصاب')>-1) r[20]='';
+  /* the facts are in: the case is classified now. A referral stays on the pending list until the
+     hospital's diagnosis and procedure are written, and everything else never waits at all. */
+  if(String(r[5]||'').indexOf('اصاب')>-1) r[20]=(isReferral(r)&&!hospitalDone(r))?'1':'';
   lpSet(r[13], list);
   save();
   try{ await lpFlush(); }catch(e){}      /* ids come back before another save can insert again */
@@ -5568,7 +5604,8 @@ function renderList(){
   const idxMap=new Map(); allRows.forEach(function(r,i){ idxMap.set(r,i); });
   rows.slice(0,300).forEach(r=>{
     const idx=idxMap.has(r)?idxMap.get(r):-1;
-    const tf=r[11]?' <span class="pill '+(r[11]||'').toLowerCase()+'">'+r[11]+'</span>':(r[20]==='1'?' <span class="pill" style="background:#fdf3e0;color:#a0442a">معلقة</span>':'');
+    const tf=(r[11]?' <span class="pill '+(r[11]||'').toLowerCase()+'">'+r[11]+'</span>':'')
+      +(r[20]==='1'?' <span class="pill" style="background:#fdf3e0;color:#a0442a">معلقة</span>':'');
     html+='<tr onclick="openCase(event,'+idx+')"'+(isExcluded(r)?' class="exrow"':'')+'>'+'<td>'+(String(r[4]||'').trim()?('<span dir="ltr">'+fmtDay(r[4]).slice(0,10)+'</span><div class="muted" dir="ltr">'+fmt12(r[4])+'</div>'):'<span class="muted">بدون تاريخ</span>')+(isExcluded(r)?'<div class="exbadge">مستثناة من التقرير</div>':'')+'</td><td class="nm">'+nameOf(r)+'<div class="muted">'+(r[1]||(isContractor(r)?'<span class="pill" style="background:#eef4ff;color:#1b4f9c">مقاول</span>':'<b style="color:#a3170f">بدون كود</b>'))+'</div></td><td>'+dmHtml(r)+((r[3])?'<div class="muted">'+esc(r[3])+'</div>':'')+'</td><td>'+(r[6]||'')+tf+'</td><td>'+(MY_ROLE==='manager'?'':'<button class="ghost" style="padding:2px 8px;font-size:11px;margin-inline-end:4px" onclick="editRow('+idx+')">تعديل</button><button class="del" onclick="delRow('+idx+')">حذف</button>')+'</td></tr>';
   });
   html+='</tbody></table>';
@@ -10170,7 +10207,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k27';
+var BUILD='20261219k28';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11400,6 +11437,7 @@ function perfLine(){
   });
 })();
 try{ tfMigrate(); }catch(e){}
+try{ pendHeal(); }catch(e){}
 try{ setTimeout(diagQueuedDeletes, 1500); }catch(e){}
 try{ ptrInit(); }catch(e){}
 try{ bootScreen(); try{ history.replaceState(_curScreen(),''); }catch(e){} }catch(e){ UI_READY=true; }
