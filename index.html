@@ -1779,7 +1779,7 @@ tbody tr{transition:background-color .15s ease}
     </div>
     <div class="dsub" id="dwho">—</div>
     <div class="dgh">الإعدادات</div>
-    <button class="ditem" onclick="drawerGo('exp')"><span class="dic">&#9881;</span><span><b>الإعدادات</b><i>التطبيق والسحابة والبيانات</i></span></button>
+    <button class="ditem" onclick="drawerGo('exp')"><span class="dic">&#9881;</span><span><b>الإعدادات</b><i>التطبيق واللغة وكلمة السر</i></span></button>
     <button class="ditem" onclick="closeDrawer(); setLang(LANG==='en'?'ar':'en')"><span class="dic">&#8644;</span><span><b id="dlang">English</b><i>لغة التطبيق</i></span></button>
     <button class="ditem" onclick="closeDrawer(); openCP()"><span class="dic">&#128274;</span><span><b>كلمة السر</b><i>تغيير كلمة سر الحساب</i></span></button>
 
@@ -1787,12 +1787,12 @@ tbody tr{transition:background-color .15s ease}
     <button class="ditem" data-staff="1" onclick="drawerGo('emp')"><span class="dic">&#9783;</span><span><b>الموظفون</b><i>القائمة وتحديثها</i></span></button>
 
     <div class="dgh" data-staff="1">التصدير</div>
-    <button class="ditem" data-staff="1" onclick="drawerJump('grp-io')"><span class="dic">&#8595;</span><span><b>تصدير البيانات</b><i>إكسل وCSV ونسخة احتياطية</i></span></button>
+    <button class="ditem" data-staff="1" onclick="drawerGo('io')"><span class="dic">&#8595;</span><span><b>تصدير البيانات</b><i>إكسل وCSV ونسخة احتياطية</i></span></button>
 
     <div class="dgh" data-staff="1">المزامنة السحابية</div>
-    <button class="ditem" data-staff="1" onclick="drawerJump('cl-state')"><span class="dic">&#9729;</span><span><b>المزامنة السحابية</b><i>الحالة والأرقام</i></span></button>
-    <button class="ditem" data-staff="1" onclick="drawerJump('delcard')"><span class="dic">&#8635;</span><span><b>الحالات المحذوفة</b><i>رجّع حالة اتشالت في آخر 30 يوم</i></span></button>
-    <button class="ditem" data-staff="1" onclick="drawerJump('clrecentcard')"><span class="dic">&#9776;</span><span><b>آخر 20 صف في السحابة</b><i>قراءة بس</i></span></button>
+    <button class="ditem" data-staff="1" onclick="drawerGo('cloud')"><span class="dic">&#9729;</span><span><b>المزامنة السحابية</b><i>الحالة والأرقام</i></span></button>
+    <button class="ditem" data-staff="1" onclick="drawerJump('cloud','delcard')"><span class="dic">&#8635;</span><span><b>الحالات المحذوفة</b><i>رجّع حالة اتشالت في آخر 30 يوم</i></span></button>
+    <button class="ditem" data-staff="1" onclick="drawerJump('cloud','clrecentcard')"><span class="dic">&#9776;</span><span><b>آخر 20 صف في السحابة</b><i>قراءة بس</i></span></button>
 
     <div class="dgh">الحساب</div>
     <button class="ditem danger" onclick="closeDrawer(); clSignOut()"><span class="dic">&#9099;</span><span><b>تسجيل الخروج</b><i>خروج من الحساب على الجهاز ده</i></span></button>
@@ -1884,8 +1884,9 @@ function openDrawer(){
 }
 function closeDrawer(){ var d=document.getElementById('drawer'); if(d) d.classList.remove('on'); }
 /* a drawer item that lives inside the settings screen: open it, then stand in front of that card */
-function drawerJump(id){
-  drawerGo('exp');
+function drawerJump(name,id){
+  drawerGo(name);
+  if(!id) return;
   setTimeout(function(){ var e=document.getElementById(id); if(e && e.scrollIntoView) e.scrollIntoView({block:'start'}); },160);
 }
 function drawerGo(t){ closeDrawer(); tab(t); }
@@ -2567,11 +2568,10 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 <section id="tab-exp" class="hide">
   <div class="sethead">
     <div class="sett">الإعدادات</div>
-    <div class="sets">إعدادات التطبيق والسحابة والسجل والاستيراد</div>
+    <div class="sets">إعدادات التطبيق: اللغة والنسخة وكلمة السر</div>
   </div>
-  <div class="setjump"><button class="setchip" onclick="setJump('grp-app')">التطبيق</button><button class="setchip" onclick="setJump('grp-cloud')">السحابة</button><button class="setchip" onclick="setJump('grp-data')">البيانات</button><button class="setchip" onclick="setJump('grp-io')">الاستيراد والتصدير</button>
-  </div>
-  <div class="setgrp" id="grp-app">
+  <div class="setjump"><button class="setchip" onclick="tab('exp')">الإعدادات</button><button class="setchip" onclick="tab('cloud')">السحابة</button><button class="setchip" onclick="tab('io')">التصدير والاستيراد</button></div>
+<div class="setgrp" id="grp-app">
     <div class="setgrp-h"><span>إعدادات التطبيق</span><i>اللغة والنسخة</i></div>
   <div class="card">
     <div style="font-size:14px;font-weight:700;margin-bottom:6px">لغة التطبيق</div>
@@ -2592,7 +2592,20 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <div id="missout" class="muted" style="margin-top:8px;font-size:12px"></div>
   </div>
   </div>
-  <div class="setgrp" id="grp-cloud">
+    <div class="card">
+    <div style="font-size:14px;font-weight:700;margin-bottom:6px">كلمة السر</div>
+    <div class="muted">تغيير كلمة سر حسابك على السحابة. محتاج تسجيل دخول.</div>
+    <button class="ghost" style="width:100%;margin-top:10px" onclick="openCP()">تغيير كلمة السر</button>
+  </div>
+</section>
+
+<section id="tab-cloud" class="hide">
+  <div class="sethead">
+    <div class="sett">السحابة والمزامنة</div>
+    <div class="sets">تسجيل الدخول، الفرق مع السحابة، والبيانات على الجهاز</div>
+  </div>
+  <div class="setjump"><button class="setchip" onclick="tab('exp')">الإعدادات</button><button class="setchip" onclick="tab('cloud')">السحابة</button><button class="setchip" onclick="tab('io')">التصدير والاستيراد</button></div>
+<div class="setgrp" id="grp-cloud">
     <div class="setgrp-h"><span>السحابة والمزامنة</span><i>تسجيل الدخول، الفرق مع السحابة، والتشخيص</i></div>
   <div class="card" id="exp-card-sync">
     <div style="font-size:14px;font-weight:700;margin-bottom:6px">المزامنة السحابية</div>
@@ -2622,11 +2635,6 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <div class="muted" style="margin:5px 0 10px;font-size:12px;line-height:1.8">قراءة بس — بتعرض آخر الصفوف اللي في السحابة زي ما هي، بالاسم والكود والتاريخ، ومعلّم عليها لو متشالة أو مستثناة.</div>
     <button class="ghost" style="width:100%" onclick="cloudRecent(this)">اعرض آخر 20 صف</button>
     <div id="clrecent" style="margin-top:8px;font-size:12.5px"></div>
-  </div>
-  <div class="card">
-    <div style="font-size:14px;font-weight:700;margin-bottom:6px">كلمة السر</div>
-    <div class="muted">تغيير كلمة سر حسابك على السحابة. محتاج تسجيل دخول.</div>
-    <button class="ghost" style="width:100%;margin-top:10px" onclick="openCP()">تغيير كلمة السر</button>
   </div>
   <div class="card">
     <div style="font-size:14px;font-weight:700;margin-bottom:6px">تشخيص</div>
@@ -2668,7 +2676,15 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <div id="snaplist" style="font-size:12.5px"></div>
   </div>
   </div>
-  <div class="setgrp" id="grp-io">
+  </section>
+
+<section id="tab-io" class="hide">
+  <div class="sethead">
+    <div class="sett">التصدير والاستيراد</div>
+    <div class="sets">شيت الزيارات، النسخة الاحتياطية، واستيراد السجل</div>
+  </div>
+  <div class="setjump"><button class="setchip" onclick="tab('exp')">الإعدادات</button><button class="setchip" onclick="tab('cloud')">السحابة</button><button class="setchip" onclick="tab('io')">التصدير والاستيراد</button></div>
+<div class="setgrp" id="grp-io">
     <div class="setgrp-h"><span>الاستيراد والتصدير</span><i>شيت الزيارات والنسخة الاحتياطية</i></div>
   <div class="card">
     <div class="setrow-t">تصدير البيانات</div>
@@ -2727,8 +2743,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k21"></script>
-<script src="cloud.js?v=20261217k21"></script>
+<script src="medterms.js?v=20261217k22"></script>
+<script src="cloud.js?v=20261217k22"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3110,7 +3126,7 @@ var _navSilent=false, _navReady=false;
 var CUR_TAB='home';
 function _curScreen(){
   var t='home';
-  ['home','add','list','rep','emp','exp'].forEach(function(k){
+  ['home','add','list','rep','emp','exp','cloud','io'].forEach(function(k){
     var s=document.getElementById('tab-'+k); if(s && !s.classList.contains('hide')) t=k;
   });
   var rv=document.getElementById('regview'), inReg=!!(rv && !rv.classList.contains('hide'));
@@ -3289,18 +3305,18 @@ function fadeOut(el, done){
 function tab(name,silent){
   /* the screen he leaves is remembered before the swap, then faded out over the new one */
   var prevSec=null;
-  ['home','add','list','rep','emp','exp'].forEach(function(n){
+  ['home','add','list','rep','emp','exp','cloud','io'].forEach(function(n){
     var s2=document.getElementById('tab-'+n);
     if(s2 && !s2.classList.contains('hide')) prevSec=s2;
   });
   if(MY_ROLE==='manager' && (name==='add'||name==='emp')) name='home';
   var wasTab=CUR_TAB; CUR_TAB=name;
-  ['home','add','list','rep','emp','exp'].forEach(n=>{
+  ['home','add','list','rep','emp','exp','cloud','io'].forEach(n=>{
     var sec=document.getElementById('tab-'+n); if(sec) sec.classList.toggle('hide', n!==name);
     var bt=document.getElementById('t-'+n); if(bt) bt.classList.toggle('on', n===name);
   });
   var navEl=document.querySelector('.tabs'); if(navEl) navEl.style.display='flex';
-  const sub={home:'',add:'تسجيل زيارة جديدة',list:'السجل والبحث',rep:'التقارير والمعدلات',emp:'الموظفين والقائمة',exp:'الإعدادات'}[name];
+  const sub={home:'',add:'تسجيل زيارة جديدة',list:'السجل والبحث',rep:'التقارير والمعدلات',emp:'الموظفين والقائمة',exp:'الإعدادات',cloud:'السحابة والمزامنة',io:'التصدير والاستيراد'}[name];
   document.getElementById('hsub').textContent=sub;
   if(name==='home') homeFill();
   if(name==='emp' && typeof refreshUsers==='function') refreshUsers();
@@ -3318,7 +3334,7 @@ function tab(name,silent){
   }
   if(name==='rep'){ _chartSig=''; renderReports(); try{ chartReplay(); }catch(e){} }
   if(name==='emp') renderEmps();
-  if(name==='exp'){ updateCount(); clUI(); setTimeout(function(){ try{ mrgRefresh(); }catch(e){} },0); }
+  if(name==='exp'||name==='cloud'||name==='io'){ try{ updateCount(); }catch(e){} try{ clUI(); }catch(e){} setTimeout(function(){ try{ mrgRefresh(); }catch(e){} },0); }
   if(!silent) navPush();
   try{ uiSnap(); }catch(e){}
   if(!silent && prevSec && prevSec!==document.getElementById('tab-'+name)) xfade(prevSec);
@@ -10088,7 +10104,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k21';
+var BUILD='20261217k22';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11401,7 +11417,7 @@ function ensureXlsx(){
   var RM = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : {matches:false};
 
   /* ---------- انتقال الصفحات ---------- */
-  var SECS=['home','add','list','rep','emp','exp'];
+  var SECS=['home','add','list','rep','emp','exp','cloud','io'];
   function kids(sec){
     return [].slice.call(sec.children).filter(function(k){
       return k.getClientRects().length>0;
