@@ -2202,6 +2202,7 @@ function openPerson(i){
   }
   var h='';
   h+=line(dT('الكود','Code'), p.code?esc(p.code):'', true);
+  if((p.inj||[]).concat(p.pat||[]).some(isContractor)) h+=line(dT('النوع','Type'), dT('مقاول — عامل يومية','Contractor — daily labourer'));
   h+=line(dT('القسم','Department'), dep?esc(dep):'');
   h+=line(dT('المدير','Manager'), mgr?esc(mgr):'');
   h+=line(dT('التليفون','Phone'), ph?esc(ph):'', true);
@@ -2229,6 +2230,11 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 
 <section id="tab-add" class="hide">
   <div class="card">
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;cursor:pointer">
+      <input type="checkbox" id="f-cont" onchange="toggleContractor()" style="width:auto;margin:0">
+      <span>عامل يومية — تبع مقاول</span>
+    </label>
+    <div class="muted" id="f-cont-hint" style="display:none;font-size:12px;margin:-6px 0 10px">مش متعين في الشركة وملوش كود: اكتب الاسم بس، والحالة تتسجل باسم «مقاول».</div>
     <label>الكود الوظيفي</label>
     <div class="sug"><input id="f-code" inputmode="numeric" autocomplete="off" placeholder="اكتب الكود أو آخره"><div class="sugbox" id="codebox"></div></div>
     <div class="muted" id="codehint" style="margin-top:5px"></div>
@@ -2699,8 +2705,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k18"></script>
-<script src="cloud.js?v=20261217k18"></script>
+<script src="medterms.js?v=20261217k19"></script>
+<script src="cloud.js?v=20261217k19"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -2859,6 +2865,11 @@ function shownRows(a){ return (a||[]).filter(realDate); }
 /* until his table has the column, a mark is kept on this device by the case's own id, so a
    cloud write-back cannot silently drop it; the moment the column exists it moves into the row */
 function isExcluded(r){ return !!(r && (r[15] || (DB && DB.excl && r[13] && DB.excl[r[13]]))); }
+/* A daily labourer belongs to a contractor, not to a company department and not to the directory.
+   The case carries that in the department slot — the field the register, the case sheet, the
+   reports and the departments card already read — so one value says it everywhere at once. */
+var CONTRACTOR='مقاول';
+function isContractor(r){ return !!r && nrm(String(r[2]==null?'':r[2]))===CONTRACTOR; }
 function notExcluded(r){ return !isExcluded(r); }
 /* ---------- the reconciliation with the doctor's sheet ----------
    The doctor's Excel is the original. These are the two lists from the row-by-row match: the cases
@@ -4391,6 +4402,24 @@ async function pullPeriods(){
   Object.keys(pend).forEach(function(k){ if(DB.lp && DB.lp[k]) map[k]=DB.lp[k]; });
   DB.lp=map; save();
 }
+function toggleContractor(){
+  var c=document.getElementById('f-cont'); if(!c) return;
+  var on=!!c.checked;
+  ['f-code','f-mgr','f-phone','f-dept'].forEach(function(id){ var el=document.getElementById(id); if(el) el.disabled=on; });
+  var hint=document.getElementById('f-cont-hint'); if(hint) hint.style.display=on?'':'none';
+  var dept=document.getElementById('f-dept');
+  var ph=document.getElementById('f-phone');
+  if(on){
+    if(dept) dept.value=CONTRACTOR;
+    ['f-code','f-mgr','f-phone'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+    try{ hideCodeBox(); }catch(e){}
+    var ch=document.getElementById('codehint'); if(ch) ch.textContent='';
+    if(ph) ph.placeholder='مش مطلوب';
+  }else{
+    if(dept && nrm(String(dept.value||''))===CONTRACTOR) dept.value='';
+    if(ph) ph.placeholder='بيطلع لوحده من الكود';
+  }
+}
 function saveVisit(force,forceCode){
   if(MY_ROLE==='manager'){ toast('الحساب ده للعرض بس'); return; }
   const g=id=>{ var el=document.getElementById(id); return el?(el.value||'').trim():''; };
@@ -4409,17 +4438,19 @@ function saveVisit(force,forceCode){
   if(_dtIso && !/[ ]+\d{1,2}:\d{2}/.test(_dtRaw)){ const _n=new Date(); _dtIso=_dtIso.slice(0,11)+('0'+_n.getHours()).slice(-2)+':'+('0'+_n.getMinutes()).slice(-2); }
   /* an empty date box is a real answer: the case is saved with no date and uploaded that way. An
      impossible date is still refused above, and the two are never confused. */
+  const isCont=!!((document.getElementById('f-cont')||{}).checked);
   const rec=[g('f-name'),g('f-code'),g('f-dept'),g('f-fac'),(_dtIso||'').replace('T',' '),g('f-ct'),g('f-diag'),g('f-act'),'','',g('f-inj'),g('f-tf'),g('f-mgr')];
+  if(isCont) rec[2]=CONTRACTOR;   /* the mark, whatever the box was left holding */
   rec[14]=g('f-proc');   /* slot 13 is the cloud row id, never the form */
   rec[16]=''; rec[17]=''; rec[18]='';
   rec[19]=new Date().toISOString();   /* when it was recorded, not when it happened */
-  if(!rec[0]&&!rec[1]){ toast('اكتب الكود أو الاسم'); return; }
+  if(!rec[0]&&(!rec[1]||isCont)){ toast(isCont?'اكتب اسم العامل':'اكتب الكود أو الاسم'); return; }
   /* the case is for a patient, not for the doctor holding the phone: if the name in the box is
      the signed-in account's own name, say so once before anything is written */
   if(!force && rec[0] && MY_NAME && normAr(rec[0])===normAr(MY_NAME)){ askSelfName(rec[0]); return; }
   /* no code means the case can never be found by a code search, and in the cloud it sits with an
      empty person_code. It is allowed — some people are not in the directory — but it is said first. */
-  if(!forceCode && !rec[1]){ askNoCode(); return; }
+  if(!forceCode && !rec[1] && !isCont){ askNoCode(); return; }
   /* the name and the code have to be the same person: a code picked earlier, or a name edited
      after the code was filled, would file one man's case under another man's code */
   if(!force && rec[0] && rec[1] && !codeFitsName(rec[1], rec[0])){ askCodeName(rec[1], rec[0]); return; }
@@ -4447,6 +4478,7 @@ function saveVisit(force,forceCode){
   freeEnWarm([rec[8],rec[10]]);
   scheduleSync(350);
   ['f-name','f-code','f-mgr','f-phone','f-dept','f-diag','f-act','f-inj','f-proc'].forEach(id=>{ var el=document.getElementById(id); if(el) el.value=''; });
+  var _cc=document.getElementById('f-cont'); if(_cc){ _cc.checked=false; } toggleContractor();
   lvClear();
   tfManual=false; tfSuppress=true;
   document.getElementById('f-tf').value=''; var _fd=document.getElementById('f-dt'); if(_fd) _fd.value=dmyTimeOf(nowLocal());
@@ -4999,6 +5031,7 @@ function csRender(){
     h+=csLine('الكود',r[1]?esc(r[1]):'');
     h+=csLine('التاريخ','<span dir="ltr">'+esc(dt.slice(0,10))+'</span>'+(dt.length>10?' <span dir="ltr">'+esc(dt.slice(11))+'</span>':''));
     h+=csLine('القسم',dm.dept?esc(dm.dept):'');
+    if(isContractor(r)) h+=csLine('النوع','<span class="pill" style="background:#eef4ff;color:#1b4f9c">مقاول — عامل يومية</span>');
     h+=csLine('المصنع',r[3]?esc(r[3]):'');
     h+=csLine('نوع الحالة',r[5]?esc(r[5]):'');
     h+=csLine('التشخيص بتاعنا',r[6]?esc(r[6]):'');
@@ -5029,6 +5062,7 @@ function csRender(){
     /* the diagnosis has to have somewhere honest to go: this box writes slot 6, the field the report
        reads, and it stands first so it reads as the diagnosis and the box under it as the hospital's
        own story. Before this, nothing after registration could fill the column the report prints. */
+    h+='<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cs-cont"'+(isContractor(r)?' checked':'')+' style="width:auto;margin:0"> <span>عامل يومية — تبع مقاول</span></label>';
     h+='<label>التشخيص</label><input id="cs-diag" value="'+esc(r[6]||'')+'" placeholder="تشخيص الحالة">';
     h+='<label>تفاصيل المستشفى والتشخيص</label><textarea id="cs-hosp" rows="3">'+esc(r[8]||'')+'</textarea>';
     /* «تشخيص المستشفى» is no longer a field: it read as a second copy of the box above. What he
@@ -5091,7 +5125,14 @@ async function saveCaseEdits(){
   var sameList= old.length===list.length && old.every(function(p,i){
     return String(p.start||'')===String(list[i].start||'') && (Number(p.days||0)||0)===(Number(list[i].days||0)||0);
   });
-  var same = nd===String(r[6]||'').trim() && nhs===String(r[8]||'').trim() && nh===String(r[16]||'').trim() && np===String(r[17]||'').trim()
+  var ccEl=document.getElementById('cs-cont');
+  var deptWas=String(r[2]==null?'':r[2]).trim();
+  var contNow=ccEl?!!ccEl.checked:isContractor(r);
+  var newDept=deptWas;
+  if(contNow && nrm(deptWas)!==CONTRACTOR) newDept=CONTRACTOR;
+  if(!contNow && nrm(deptWas)===CONTRACTOR) newDept='';
+  var sameDept=(newDept===deptWas);
+  var same = sameDept && nd===String(r[6]||'').trim() && nhs===String(r[8]||'').trim() && nh===String(r[16]||'').trim() && np===String(r[17]||'').trim()
     && first===String(r[18]||'') && String(tot)===String(Number(String(r[9]==null?'':r[9]).trim()||0)) && sameList;
   /* A save with nothing new writes nothing — except for a pending case: pressing save on it with no
      hospital and no leave is his answer («مفيش تحويل ومفيش إجازة»), and it must close as TF3 instead
@@ -5100,6 +5141,7 @@ async function saveCaseEdits(){
   CS.busy=true;
   var btn=document.getElementById('cs-save'); if(btn){ btn.disabled=true; btn.textContent='بيتحفظ...'; }
   if(gotDate){ r[4]=String(wIso).replace('T',' '); UNDATED=(UNDATED||[]).filter(function(u){ return String(u.id||'')!==String(r[13]||''); }); }
+  r[2]=newDept;
   r[6]=nd; r[8]=nhs; r[16]=nh; r[17]=np; r[18]=first;
   r[9]= tot>0 ? String(tot) : '';
   /* TF follows the facts on every save: leave, transfer, clinic. A case he classified by hand
@@ -5436,7 +5478,7 @@ function renderList(){
   rows.slice(0,300).forEach(r=>{
     const idx=idxMap.has(r)?idxMap.get(r):-1;
     const tf=r[11]?' <span class="pill '+(r[11]||'').toLowerCase()+'">'+r[11]+'</span>':(r[20]==='1'?' <span class="pill" style="background:#fdf3e0;color:#a0442a">معلقة</span>':'');
-    html+='<tr onclick="openCase(event,'+idx+')"'+(isExcluded(r)?' class="exrow"':'')+'>'+'<td>'+(String(r[4]||'').trim()?('<span dir="ltr">'+fmtDay(r[4]).slice(0,10)+'</span><div class="muted" dir="ltr">'+fmt12(r[4])+'</div>'):'<span class="muted">بدون تاريخ</span>')+(isExcluded(r)?'<div class="exbadge">مستثناة من التقرير</div>':'')+'</td><td class="nm">'+nameOf(r)+'<div class="muted">'+(r[1]||'<b style="color:#a3170f">بدون كود</b>')+'</div></td><td>'+dmHtml(r)+((r[3])?'<div class="muted">'+esc(r[3])+'</div>':'')+'</td><td>'+(r[6]||'')+tf+'</td><td>'+(MY_ROLE==='manager'?'':'<button class="ghost" style="padding:2px 8px;font-size:11px;margin-inline-end:4px" onclick="editRow('+idx+')">تعديل</button><button class="del" onclick="delRow('+idx+')">حذف</button>')+'</td></tr>';
+    html+='<tr onclick="openCase(event,'+idx+')"'+(isExcluded(r)?' class="exrow"':'')+'>'+'<td>'+(String(r[4]||'').trim()?('<span dir="ltr">'+fmtDay(r[4]).slice(0,10)+'</span><div class="muted" dir="ltr">'+fmt12(r[4])+'</div>'):'<span class="muted">بدون تاريخ</span>')+(isExcluded(r)?'<div class="exbadge">مستثناة من التقرير</div>':'')+'</td><td class="nm">'+nameOf(r)+'<div class="muted">'+(r[1]||(isContractor(r)?'<span class="pill" style="background:#eef4ff;color:#1b4f9c">مقاول</span>':'<b style="color:#a3170f">بدون كود</b>'))+'</div></td><td>'+dmHtml(r)+((r[3])?'<div class="muted">'+esc(r[3])+'</div>':'')+'</td><td>'+(r[6]||'')+tf+'</td><td>'+(MY_ROLE==='manager'?'':'<button class="ghost" style="padding:2px 8px;font-size:11px;margin-inline-end:4px" onclick="editRow('+idx+')">تعديل</button><button class="del" onclick="delRow('+idx+')">حذف</button>')+'</td></tr>';
   });
   html+='</tbody></table>';
   if(rows.length>300) html+='<div class="muted" style="padding:10px">بيظهر أول 300 من '+rows.length+'.</div>';
@@ -5986,6 +6028,7 @@ function renderDirWarn(){
   if(st && st.complete===false) lines.push('قراءة الدليل اتقطعت في النص ('+st.count+' من '+(st.total||'؟')+').');
   var shortN=0, noCode=0, codes=[], mismatch=[];
   (DB.i||[]).concat(DB.p||[]).forEach(function(r){
+    if(isContractor(r)) return;   /* a contractor has no code by design: not a missing name */
     var n=String(r[0]==null?'':r[0]).trim(), c=String(r[1]==null?'':r[1]).trim();
     if(!n || n.split(/\s+/).length!==1) return;
     if(nameOf(r)!==n) return;
@@ -6645,6 +6688,10 @@ function renderReportsAll(){
 
   h+='<tr style="font-weight:700;background:#f5f8fd"><td colspan="3">الإجمالي</td><td>'+tot.cases+'</td><td>'+tot.tr+'</td><td>'+tot.leave+'</td><td>'+tot.cases+'</td><td class="tfc1">'+tot.tf1+'</td><td class="tfc2">'+tot.tf2+'</td><td class="tfc3">'+tot.tf3+'</td><td class="tfc0">'+tot.tf0+'</td><td></td></tr>';
   h+='</tbody></table>';
+  (function(){
+    var cn=0; (DB.i||[]).forEach(function(r){ if(isContractor(r)) cn++; });
+    if(cn) h+='<div class="muted" style="margin-top:6px;font-size:12px">'+dT('منهم مقاول (عمال يومية): <b>'+cn+'</b> حالة','<b>'+cn+'</b> of them are contractors (daily labourers)')+'</div>';
+  })();
   document.getElementById('weektbl').innerHTML=h;
 
   var lwLast=null;
@@ -7449,7 +7496,7 @@ var EN_DICT={
   'التقرير الكامل لإصابات العمل —':'Full work-injury report —',
   'آخر الإصابات — الحالات من بعد آخر تقرير':'Latest injuries — cases since the last report',
   'الإصابات المتكررة':'Repeated injuries',
-  'الإنتاج':'Production','الانتاج':'Production','تشكيل':'Forming','التغليف':'Packaging','المخازن':'Stores','الصيانة':'Maintenance','جوده':'Production','التحميلات':'Loading','المكابس':'Presses','مصنع 1':'Plant 1','مصنع 2':'Plant 2','مصنع 3':'Plant 3',
+  'الإنتاج':'Production','الانتاج':'Production','تشكيل':'Forming','التغليف':'Packaging','المخازن':'Stores','الصيانة':'Maintenance','جوده':'Production','التحميلات':'Loading','المكابس':'Presses','مصنع 1':'Plant 1','مصنع 2':'Plant 2','مصنع 3':'Plant 3','مقاول':'Contractor',
   'التفاصيل الكاملة للحالات':'Full case details',
   'تصنيفات الأسابيع وحالة الخطر':'Week classifications and risk status',
   'المترددون على العيادة':'Frequent clinic visitors',
@@ -7780,6 +7827,7 @@ var EN_WD_RAW={'جرح':'wound',
 'شهاده':'certificate',
 'الإنتاج':'Production',
 'الانتاج':'Production',
+'مقاول':'Contractor',
 'يد':'hand',
 'كف':'palm',
 'اصبع':'finger',
@@ -10011,7 +10059,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k18';
+var BUILD='20261217k19';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
