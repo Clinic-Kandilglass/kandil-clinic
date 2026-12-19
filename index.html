@@ -122,6 +122,8 @@ th{background:#f5f8fd;color:#3b4a66;font-size:11.5px}
 .csbody{padding:10px 14px 14px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;flex:1 1 auto;min-height:0;overscroll-behavior:contain}
 .csbody label{display:block;margin-top:10px}
 .csbody input,.csbody textarea{width:100%;box-sizing:border-box}
+.tfbtn{padding:5px 12px;font-size:12px;border-radius:8px;border:1px solid #d8dbe2;background:#fff;color:#3d4f68;font-weight:700;cursor:pointer}
+.tfbtn.on{background:#1f3864;border-color:#1f3864;color:#fff}
 .csrow{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #f1e8d8}
 .csrow:last-child{border-bottom:0}
 .cslbl{color:#8a7f6d;font-size:12px;flex:0 0 40%;max-width:40%}
@@ -2789,8 +2791,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k30"></script>
-<script src="cloud.js?v=20261219k30"></script>
+<script src="medterms.js?v=20261219k31"></script>
+<script src="cloud.js?v=20261219k31"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5087,7 +5089,7 @@ function tfMigrate(){
    he picked by hand is left exactly as he chose it. */
 function pendHeal(){
   try{
-    if(!DB || DB.pendV1) return;
+    if(!DB) return;
     var n=0;
     (DB.i||[]).forEach(function(r){
       if(!r || r[20]!=='1') return;
@@ -5107,7 +5109,7 @@ function pendHeal(){
    hand is never touched, and every change is written to DB.tfFixLog with the name and the move. */
 function tfFixOld(){
   try{
-    if(!DB || DB.tfFixV1) return;
+    if(!DB) return;
     var changed=[];
     (DB.i||[]).forEach(function(r){
       if(!r || r[5]!=='ادعاء اصابة عمل') return;
@@ -5117,9 +5119,11 @@ function tfFixOld(){
       else if(!was && f.tf){ r[11]=f.tf; changed.push({name:r[0],code:r[1]||'',id:r[13]||'',from:'—',to:f.tf}); }
     });
     DB.tfFixV1=1;
-    if(changed.length) DB.tfFixLog=(DB.tfFixLog||[]).concat([{at:new Date().toISOString(),changes:changed}]);
+    if(!changed.length) return;
+    DB.tfFixLog=(DB.tfFixLog||[]).concat([{at:new Date().toISOString(),changes:changed}]);
     save();
-    if(changed.length){ try{ renderList(); renderReports(); dashRender(true); }catch(e){} }
+    try{ scheduleSync(500); }catch(e){}
+    try{ renderList(); renderReports(); dashRender(true); pendingCard(); }catch(e){}
   }catch(e){}
 }
 function tfManualHas(r){
@@ -5154,6 +5158,29 @@ function tfWhy(r,shown){
   if(f.leave>0) return EN?'Classified TF1 automatically — days of leave':'اتصنفت TF1 تلقائيًا — فيه أيام إجازة';
   if(f.transfer) return EN?'Classified TF2 automatically — referred to hospital':'اتصنفت TF2 تلقائيًا — اتحول لمستشفى';
   return EN?'Classified TF3 automatically — treated at the clinic':'اتصنفت TF3 تلقائيًا — علاج في العيادة';
+}
+/* the rule classifies a case from its facts, and the facts are sometimes not what the paper says:
+   a hospital box holding something he does not count as a referral, or a case that came down from
+   another device already classified. This is his hand on it — the choice is remembered (DB.tfm) and
+   the automatic rule leaves it alone from then on. */
+function csSetTF(v){
+  var r=CS.row; if(!r) return;
+  if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
+  if(v==='auto'){
+    try{
+      if(DB.tfm && r[13]) delete DB.tfm[r[13]];
+      var k=recKeyOf(r); if(k && DB.tfmK) delete DB.tfmK[k];
+    }catch(e){}
+    tfApply(r,true);
+  } else {
+    r[11]=v; tfManualSet(r);
+  }
+  r[20]='';
+  save();
+  try{ scheduleSync(350); }catch(e){}
+  try{ renderList(); renderReports(); dashRender(true); pendingCard(); }catch(e){}
+  csRender();
+  toast('التصنيف اتظبط ✓');
 }
 function closeCase(){
   var sh=document.getElementById('csheet'); if(sh) sh.classList.add('hide');
@@ -5228,6 +5255,17 @@ function csRender(){
         +esc(String(r[16]||''))+'</div>';
     }
     h+='<label>إجراء المستشفى</label><input id="cs-hproc" value="'+esc(r[17]||'')+'" placeholder="اللي اتعمل في المستشفى">';
+    /* the classification is his to correct: the rule reads the facts, and when the facts are not
+       what he means he picks it here instead of leaving a dressing filed as a referral */
+    if(r[5]==='ادعاء اصابة عمل'){
+      var _tfb=['TF1','TF2','TF3'].map(function(v){
+        return '<button class="tfbtn'+((r[11]===v)?' on':'')+'" onclick="csSetTF(\''+v+'\')">'+v+'</button>';
+      }).join('');
+      h+='<label>تصنيف TF</label><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+        +_tfb+'<button class="ghost" style="padding:5px 10px;font-size:12px" onclick="csSetTF(\'auto\')">أوتوماتيك</button>'
+        +(r[20]==='1'?'<span class="pill" style="background:#fdf3e0;color:#a0442a">معلقة</span>':'')
+        +'</div><div class="muted" style="font-size:11px;line-height:1.35;margin-top:4px">'+esc(tfWhy(r,r[11]))+'</div>';
+    }
     h+='<div id="lvwrap"><label>الإجازة</label>'
       +'<div class="lvrow" id="lvrow1">'
       +'<div><label>تاريخ أول انقطاع</label>'+dtField({id:'f-absstart',cls:'lvdate'})+'</div>'
@@ -10236,7 +10274,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k30';
+var BUILD='20261219k31';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10320,6 +10358,9 @@ function applyCloudRows(rows, quiet, deleted){
   tombPrune(rows, deleted);
   var recs=rows.filter(function(o){ return !tombHas(o.id); }).map(function(o){ return Cloud.toRecord(o); });
   var res=mergeCloud(recs);
+  /* a case that reaches the device after the app has opened is looked at here too: the one pass at
+     boot only ever saw the rows that were already on the phone */
+  try{ pendHeal(); tfFixOld(); }catch(e){}
   if(res && (res.dropped || res.adopted) && before && !quiet){
     try{ localStorage.setItem('clinic_db_prerepair', before); }catch(e){}
   }
