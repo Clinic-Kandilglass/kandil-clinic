@@ -2789,8 +2789,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k28"></script>
-<script src="cloud.js?v=20261219k28"></script>
+<script src="medterms.js?v=20261219k29"></script>
+<script src="cloud.js?v=20261219k29"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5031,10 +5031,17 @@ function leaveFacts(r){
 }
 /* TF مش اختيار: أيام إجازة ← TF1 · اتحول لمستشفى ومن غير إجازة ← TF2 · عيادة بس ← TF3.
    الحالة اللي صنّفها بإيده بتفضل زي ما هي، والعلامة محفوظة في DB.tfm */
+/* a hospital box holding «0» or a dash is a box he left saying «nothing», not a hospital: read as
+   text it made a dressing look like a referral and printed TF2 on a case that never left the clinic */
+function hasText(v){
+  var t=String(v==null?'':v).replace(/\s+/g,' ').trim();
+  if(!t) return false;
+  return !/^(0+|-+|—+|لا|مفيش|none|no|n\/a)$/i.test(t);
+}
 function tfFacts(r){
   var per=periodsOf(r);
   var leave=per.reduce(function(s,p){ return s+(Number(p.days||0)||0); },0);
-  var transfer=!!(String(r[8]||'').trim() || String(r[16]||'').trim() || String(r[17]||'').trim() || /مستشفى|المستشفي|تحويل/.test(String(r[7]||'')));
+  var transfer=!!(hasText(r[8]) || hasText(r[16]) || hasText(r[17]) || /مستشفى|المستشفي|تحويل/.test(String(r[7]||'')));
   return {leave:leave, transfer:transfer, tf:(leave>0?'TF1':(transfer?'TF2':'TF3'))};
 }
 /* A referral is the only case that waits. A dressing, a treatment in the clinic, first aid: the
@@ -5044,12 +5051,12 @@ function tfFacts(r){
 function isReferral(r){
   try{
     if(!r) return false;
-    if(String(r[8]||'').trim()||String(r[16]||'').trim()||String(r[17]||'').trim()) return true;
+    if(hasText(r[8])||hasText(r[16])||hasText(r[17])) return true;
     return /مستشفى|المستشفي|تحويل/.test(String(r[7]||''));
   }catch(e){ return false; }
 }
 function hospitalDone(r){
-  try{ return !!(String(r[16]||'').trim()||String(r[17]||'').trim()); }catch(e){ return false; }
+  try{ return !!(hasText(r[16])||hasText(r[17])); }catch(e){ return false; }
 }
 /* A classification he picked by hand is remembered under the row's id — but the id can change when
    the app adopts the cloud's id for the same case, and then the record was treated as automatic
@@ -10207,7 +10214,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k28';
+var BUILD='20261219k29';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
