@@ -2605,8 +2605,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k9"></script>
-<script src="cloud.js?v=20261217k9"></script>
+<script src="medterms.js?v=20261217k10"></script>
+<script src="cloud.js?v=20261217k10"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -2978,6 +2978,9 @@ function fillSelects(){
    Every screen the user can reach is a history entry, so back walks the way he came instead of
    closing the app. Home is the first entry: pressing back there is what closes it. */
 var _navSilent=false, _navReady=false;
+/* the section actually on screen. Kept here rather than read back from the DOM: the cross-fade
+   leaves the old section visible for 130ms, so the DOM can show two at once. */
+var CUR_TAB='home';
 function _curScreen(){
   var t='home';
   ['home','add','list','rep','emp','exp'].forEach(function(k){
@@ -3164,6 +3167,7 @@ function tab(name,silent){
     if(s2 && !s2.classList.contains('hide')) prevSec=s2;
   });
   if(MY_ROLE==='manager' && (name==='add'||name==='emp')) name='home';
+  var wasTab=CUR_TAB; CUR_TAB=name;
   ['home','add','list','rep','emp','exp'].forEach(n=>{
     var sec=document.getElementById('tab-'+n); if(sec) sec.classList.toggle('hide', n!==name);
     var bt=document.getElementById('t-'+n); if(bt) bt.classList.toggle('on', n===name);
@@ -3174,12 +3178,16 @@ function tab(name,silent){
   if(name==='home') homeFill();
   if(name==='emp' && typeof refreshUsers==='function') refreshUsers();
   if(name==='list'){
-    /* a register he was in comes back painted from memory in this same frame */
-    var _v=document.getElementById('regview');
-    if(_v && !_v.classList.contains('hide')){
-      var _l=document.getElementById('regland'); if(_l) _l.classList.add('hide');
-      renderList();
-    } else closeReg();
+    /* arriving at the register from another section starts fresh; inside one visit nothing resets */
+    if(!silent && wasTab!=='list') regFresh();
+    else {
+      /* still in the section, or a history entry being restored: the register repaints here */
+      var _v=document.getElementById('regview');
+      if(_v && !_v.classList.contains('hide')){
+        var _l=document.getElementById('regland'); if(_l) _l.classList.add('hide');
+        renderList();
+      } else closeReg();
+    }
   }
   if(name==='rep') renderReports();
   if(name==='emp') renderEmps();
@@ -3207,6 +3215,22 @@ function closeReg(){
   if(l) l.classList.remove('hide');
   if(v) v.classList.add('hide');
   setList('all');
+}
+/* Entering the register from another section starts fresh: no leftover date, no leftover filter
+   or search, and he lands on the register's first screen instead of the sub-register he left
+   open. Only entry calls this, nothing inside the register does, so while he is working his
+   date, his filter and his place stay exactly where he put them. Tapping the register tab while
+   he is already in the section keeps the old behaviour and touches nothing. */
+function regFresh(){
+  ['q','qfac','qfrom','qto','freqq'].forEach(function(id){
+    var e=document.getElementById(id); if(e) e.value='';
+  });
+  QTF='';
+  var seg=document.getElementById('qtfseg');
+  if(seg) [].forEach.call(seg.children,function(b){ b.classList.toggle('on',!(b.getAttribute('data-tf')||'')); });
+  var tf=document.getElementById('tfrow'); if(tf) tf.style.display='none';
+  closeReg();
+  try{ window.scrollTo(0,0); }catch(e){}
 }
 function setReg(r){
   reg=r;
@@ -9730,7 +9754,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k9';
+var BUILD='20261217k10';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
