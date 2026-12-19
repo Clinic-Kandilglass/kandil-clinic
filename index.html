@@ -2705,8 +2705,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k19"></script>
-<script src="cloud.js?v=20261217k19"></script>
+<script src="medterms.js?v=20261217k20"></script>
+<script src="cloud.js?v=20261217k20"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4405,19 +4405,26 @@ async function pullPeriods(){
 function toggleContractor(){
   var c=document.getElementById('f-cont'); if(!c) return;
   var on=!!c.checked;
-  ['f-code','f-mgr','f-phone','f-dept'].forEach(function(id){ var el=document.getElementById(id); if(el) el.disabled=on; });
+  /* the employee boxes go away rather than sit there greyed out: a box he can see is a box he
+     will try to fill, and a contractor has none of this data */
+  function show(id,vis){
+    var el=document.getElementById(id); if(!el) return;
+    var wrap=(el.closest && el.closest('.sug')) || el;
+    var lb=wrap.previousElementSibling;
+    wrap.style.display=vis?'':'none';
+    if(lb && lb.tagName==='LABEL') lb.style.display=vis?'':'none';
+    el.disabled=!vis;
+  }
+  show('f-code',!on); show('f-mgr',!on); show('f-phone',!on);
+  var ch=document.getElementById('codehint'); if(ch){ if(on) ch.textContent=''; ch.style.display=on?'none':''; }
   var hint=document.getElementById('f-cont-hint'); if(hint) hint.style.display=on?'':'none';
   var dept=document.getElementById('f-dept');
-  var ph=document.getElementById('f-phone');
   if(on){
-    if(dept) dept.value=CONTRACTOR;
+    if(dept){ dept.value=CONTRACTOR; dept.disabled=true; }
     ['f-code','f-mgr','f-phone'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
     try{ hideCodeBox(); }catch(e){}
-    var ch=document.getElementById('codehint'); if(ch) ch.textContent='';
-    if(ph) ph.placeholder='مش مطلوب';
   }else{
-    if(dept && nrm(String(dept.value||''))===CONTRACTOR) dept.value='';
-    if(ph) ph.placeholder='بيطلع لوحده من الكود';
+    if(dept){ dept.disabled=false; if(nrm(String(dept.value||''))===CONTRACTOR) dept.value=''; }
   }
 }
 function saveVisit(force,forceCode){
@@ -10059,7 +10066,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k19';
+var BUILD='20261217k20';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
