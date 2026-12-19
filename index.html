@@ -1636,6 +1636,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 .drawer.on{animation:fxFade .2s ease both}
 .drawer.on .dpanel{animation:fxDrawer .3s cubic-bezier(.22,.61,.36,1) both}
 .ditem{border-radius:8px;margin:2px 0}
+/* the drawer is a set of named groups: one heading per group, and the first item under a heading
+   carries no rule of its own — the heading is the rule */
+.dgh{font-size:11px;font-weight:700;color:#8d8271;letter-spacing:.4px;margin:16px 2px 0;padding-top:12px;border-top:1px solid var(--line)}
+.dgh:first-of-type{margin-top:4px;padding-top:0;border-top:0}
+.dgh+.ditem{border-top:0}
+body.ro .dgh[data-staff]{display:none!important}
 
 /* --- التنبيه --- */
 .toast.on{animation:fxToast .26s cubic-bezier(.22,.61,.36,1) both}
@@ -1772,12 +1778,23 @@ tbody tr{transition:background-color .15s ease}
       <button class="dclose" onclick="closeDrawer()" aria-label="إغلاق">&#10005;</button>
     </div>
     <div class="dsub" id="dwho">—</div>
-    <button class="ditem" onclick="drawerGo('exp')"><span class="dic">&#9881;</span><span><b>الإعدادات</b><i>التصدير والمزامنة وكلمة السر</i></span></button>
-    <button class="ditem" data-staff="1" onclick="drawerGo('emp')"><span class="dic">&#9783;</span><span><b>الموظفون</b><i>القائمة وتحديثها</i></span></button>
-    <button class="ditem" data-staff="1" onclick="drawerGo('exp'); setTimeout(function(){var e=document.getElementById('exp-block'); if(e) e.scrollIntoView({block:'start'});},120)"><span class="dic">&#8595;</span><span><b>تصدير</b><i>إكسل وCSV ونسخة احتياطية</i></span></button>
-    <button class="ditem" data-staff="1" onclick="drawerGo('exp'); setTimeout(function(){var e=document.getElementById('cl-state'); if(e) e.scrollIntoView({block:'start'});},120)"><span class="dic">&#9729;</span><span><b>المزامنة السحابية</b><i>الحالة والأرقام</i></span></button>
+    <div class="dgh">الإعدادات</div>
+    <button class="ditem" onclick="drawerGo('exp')"><span class="dic">&#9881;</span><span><b>الإعدادات</b><i>التطبيق والسحابة والبيانات</i></span></button>
     <button class="ditem" onclick="closeDrawer(); setLang(LANG==='en'?'ar':'en')"><span class="dic">&#8644;</span><span><b id="dlang">English</b><i>لغة التطبيق</i></span></button>
-    <button class="ditem" onclick="closeDrawer(); openCP()"><span class="dic">&#128273;</span><span><b>كلمة السر</b><i>تغيير كلمة سر الحساب</i></span></button>
+    <button class="ditem" onclick="closeDrawer(); openCP()"><span class="dic">&#128274;</span><span><b>كلمة السر</b><i>تغيير كلمة سر الحساب</i></span></button>
+
+    <div class="dgh" data-staff="1">الموظفون</div>
+    <button class="ditem" data-staff="1" onclick="drawerGo('emp')"><span class="dic">&#9783;</span><span><b>الموظفون</b><i>القائمة وتحديثها</i></span></button>
+
+    <div class="dgh" data-staff="1">التصدير</div>
+    <button class="ditem" data-staff="1" onclick="drawerJump('grp-io')"><span class="dic">&#8595;</span><span><b>تصدير البيانات</b><i>إكسل وCSV ونسخة احتياطية</i></span></button>
+
+    <div class="dgh" data-staff="1">المزامنة السحابية</div>
+    <button class="ditem" data-staff="1" onclick="drawerJump('cl-state')"><span class="dic">&#9729;</span><span><b>المزامنة السحابية</b><i>الحالة والأرقام</i></span></button>
+    <button class="ditem" data-staff="1" onclick="drawerJump('delcard')"><span class="dic">&#8635;</span><span><b>الحالات المحذوفة</b><i>رجّع حالة اتشالت في آخر 30 يوم</i></span></button>
+    <button class="ditem" data-staff="1" onclick="drawerJump('clrecentcard')"><span class="dic">&#9776;</span><span><b>آخر 20 صف في السحابة</b><i>قراءة بس</i></span></button>
+
+    <div class="dgh">الحساب</div>
     <button class="ditem danger" onclick="closeDrawer(); clSignOut()"><span class="dic">&#9099;</span><span><b>تسجيل الخروج</b><i>خروج من الحساب على الجهاز ده</i></span></button>
   </div>
 </div>
@@ -1866,6 +1883,11 @@ function openDrawer(){
   if(l) l.textContent = (LANG==='en') ? 'العربية' : 'English';
 }
 function closeDrawer(){ var d=document.getElementById('drawer'); if(d) d.classList.remove('on'); }
+/* a drawer item that lives inside the settings screen: open it, then stand in front of that card */
+function drawerJump(id){
+  drawerGo('exp');
+  setTimeout(function(){ var e=document.getElementById(id); if(e && e.scrollIntoView) e.scrollIntoView({block:'start'}); },160);
+}
 function drawerGo(t){ closeDrawer(); tab(t); }
 /* WEEK RULE - DO NOT CHANGE. The week runs Thursday -> Wednesday, because every Thursday
    Hamada sends the previous week's sheet to management; the week must be closed and
@@ -2705,8 +2727,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k20"></script>
-<script src="cloud.js?v=20261217k20"></script>
+<script src="medterms.js?v=20261217k21"></script>
+<script src="cloud.js?v=20261217k21"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10066,7 +10088,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k20';
+var BUILD='20261217k21';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
