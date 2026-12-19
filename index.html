@@ -1163,6 +1163,10 @@ var PHR=[[
 "Full injury report —"
 ],
 [
+"الحالات ومتوسط ٤ أسابيع",
+"Cases and 4-week average"
+],
+[
 "الحالات والتراكمي أسبوعياً",
 "Cases and cumulative by week"
 ],
@@ -2304,7 +2308,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
         <div id="donut"></div>
       </div>
       <div class="card">
-        <div style="font-weight:700;margin-bottom:8px">الحالات والتراكمي أسبوعياً</div>
+        <div style="font-weight:700;margin-bottom:8px">الحالات ومتوسط ٤ أسابيع</div>
         <div id="bars"></div>
       </div>
     </div>
@@ -2348,7 +2352,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
         <div class="jsdonut"></div>
       </div>
       <div class="card">
-        <div style="font-weight:700;margin-bottom:8px">الحالات والتراكمي أسبوعياً</div>
+        <div style="font-weight:700;margin-bottom:8px">الحالات ومتوسط ٤ أسابيع</div>
         <div class="jsbars"></div>
       </div>
     </div>
@@ -2368,7 +2372,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <div class="jsrisk"></div>
     <div class="charts">
       <div class="card"><div style="font-weight:700;margin-bottom:8px">توزيع التصنيف</div><div class="jsdonut"></div></div>
-      <div class="card"><div style="font-weight:700;margin-bottom:8px">الحالات والتراكمي أسبوعياً</div><div class="jsbars"></div></div>
+      <div class="card"><div style="font-weight:700;margin-bottom:8px">الحالات ومتوسط ٤ أسابيع</div><div class="jsbars"></div></div>
     </div>
     <div class="card wksum"><div style="font-weight:700;margin-bottom:8px">الملخص الأسبوعي (الخميس – الأربعاء)</div><div class="scroll jsweektbl"></div></div>
     <div class="card sumcard"><div style="font-weight:700;margin-bottom:8px">الإصابات المتكررة</div><div class="scroll jsrepeat"></div></div>
@@ -2607,8 +2611,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k13"></script>
-<script src="cloud.js?v=20261217k13"></script>
+<script src="medterms.js?v=20261217k14"></script>
+<script src="cloud.js?v=20261217k14"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7330,6 +7334,7 @@ var EN_DICT={
   'كله مرفوع خلاص':'All submitted',
   'لسه مفيش إصابات مسجلة':'no injuries recorded yet',
   'توزيع التصنيف':'TF distribution',
+  'الحالات ومتوسط ٤ أسابيع':'Cases and 4-week average',
   'الحالات والتراكمي أسبوعياً':'Cases and cumulative by week',
   'الملخص الأسبوعي (الخميس – الأربعاء)':'Weekly summary (Thursday – Wednesday)',
   'الملخص حسب الموقع':'Summary by location',
@@ -9857,7 +9862,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k13';
+var BUILD='20261217k14';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
