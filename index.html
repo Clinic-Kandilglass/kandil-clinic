@@ -1020,6 +1020,8 @@ var I18N={
 "تقرير الأسبوع": "Report week",
 "▮ الحالات أسبوعياً": "▮ Cases per week",
 "▬ التراكمي": "▬ Cumulative",
+"متوسط ٤ أسابيع": "4-week average",
+"▬ متوسط ٤ أسابيع": "▬ 4-week average",
 "عمود «الإجراء» مش متزامن مع السحابة — ناقص عمود في قاعدة البيانات. البيانات محفوظة على الجهاز.": "The action column is not syncing with the cloud — a column is missing in the database. The data is saved on the device.",
 "رقم التليفون": "Phone number",
 "تصنيف TF": "TF classification",
@@ -2605,8 +2607,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261217k12"></script>
-<script src="cloud.js?v=20261217k12"></script>
+<script src="medterms.js?v=20261217k13"></script>
+<script src="cloud.js?v=20261217k13"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6142,7 +6144,7 @@ function renderReportsAll(){
     const W=700,H=260,padL=34,padR=34,padT=14,padB=28;
     const maxC=Math.max(...weeks.map(w=>w.cases),1), maxK=Math.max(...weeks.map(w=>w.cum),1);
     const bw=(W-padL-padR)/weeks.length, baseY=H-padB, spanY=H-padT-padB;
-    let grid='', bars='', line='', labels='';
+    let grid='', bars='', avg='', labels='';
     /* three hairlines at a quarter, a half and three quarters of the peak: enough to read the
        height of a bar without turning the card into a spreadsheet */
     [0.25,0.5,0.75].forEach(function(f){
@@ -6152,8 +6154,14 @@ function renderReportsAll(){
     weeks.forEach((w,i)=>{
       const x=padL+i*bw+bw*0.15, bh=(w.cases/maxC)*spanY, y=baseY-bh;
       bars+='<rect class="cbar" x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*0.7).toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="#1f3864" rx="3"/>';
-      const px=padL+i*bw+bw/2, py=baseY-(w.cum/maxK)*spanY;
-      line+=(i?' L':'M')+px.toFixed(1)+' '+py.toFixed(1);
+      const px=padL+i*bw+bw/2;
+      /* The red line is the four-week moving average of the weekly counts, in the same units as
+         the bars, so it shares their axis: a run of busy weeks lifts it, a quiet month lowers it.
+         The first three weeks average the weeks that exist instead of leaving a gap. */
+      let sm=0, sn=0;
+      for(let k=Math.max(0,i-3); k<=i; k++){ sm+=weeks[k].cases; sn++; }
+      const ay=baseY-((sm/sn)/maxC)*spanY;
+      avg+=(i?' L':'M')+px.toFixed(1)+' '+ay.toFixed(1);
       if(weeks.length<=20 || i%3===0) labels+='<text x="'+px.toFixed(1)+'" y="'+(H-8)+'" font-size="9" fill="#94a3b8" text-anchor="middle">'+w.n+'</text>';
     });
     const host=document.getElementById('bars');
@@ -6162,8 +6170,8 @@ function renderReportsAll(){
       '<svg viewBox="0 0 '+W+' '+H+'" class="chart">'+
       grid+
       '<line x1="'+padL+'" y1="'+baseY+'" x2="'+(W-padR)+'" y2="'+baseY+'" stroke="#dbe3f0"/>'+
-      bars+'<path id="cline" d="'+line+'" fill="none" stroke="#c00000" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+labels+'</svg>'+
-      '<div style="display:flex;gap:14px;font-size:12px;color:#5b6a85;margin-top:6px"><span>▮ الحالات أسبوعياً</span><span style="color:#c00000">▬ التراكمي</span></div>';
+      bars+'<path id="cline" d="'+avg+'" fill="none" stroke="#c00000" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+labels+'</svg>'+
+      '<div style="display:flex;gap:14px;font-size:12px;color:#5b6a85;margin-top:6px"><span>▮ الحالات أسبوعياً</span><span style="color:#c00000">▬ <span id="clinecap">'+(LEN()?'4-week average':'متوسط ٤ أسابيع')+'</span></span></div>';
     try{ chartAnim(host, weeks.length+'|'+maxC+'|'+maxK+'|'+((weeks[weeks.length-1]||{}).cum||0), maxC, maxK); }catch(e){}
   }
 
@@ -7328,6 +7336,8 @@ var EN_DICT={
   'الاتجاه اليومي':'Daily trend',
   '▮ الحالات أسبوعياً':'▮ Cases per week',
   '▬ التراكمي':'▬ Cumulative',
+  'متوسط ٤ أسابيع':'4-week average',
+  '▬ متوسط ٤ أسابيع':'▬ 4-week average',
   'إصابة':'injury',
   'تقرير الأسبوع':'Report week',
   'الأسبوع':'Week',
@@ -9847,7 +9857,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261217k12';
+var BUILD='20261217k13';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
