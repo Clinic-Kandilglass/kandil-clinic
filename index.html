@@ -1759,8 +1759,8 @@ tbody tr{transition:background-color .15s ease}
 <body>
 <header>
   <div class="hwave" aria-hidden="true">
-    <svg class="hw1" viewBox="0 0 2880 60" preserveAspectRatio="none"><defs><linearGradient id="hwGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#50c0c8"/><stop offset=".16" stop-color="#b8d030"/><stop offset=".31" stop-color="#f0b828"/><stop offset=".44" stop-color="#d01070"/><stop offset=".5" stop-color="#50c0c8"/><stop offset=".66" stop-color="#b8d030"/><stop offset=".81" stop-color="#f0b828"/><stop offset=".94" stop-color="#d01070"/><stop offset="1" stop-color="#50c0c8"/></linearGradient></defs><g fill="url(#hwGrad)"><path d="M0 30 C120 4 240 4 360 30 C480 56 600 56 720 30 C840 4 960 4 1080 30 C1200 56 1320 56 1440 30 L1440 60 L0 60 Z"/><path d="M0 30 C120 4 240 4 360 30 C480 56 600 56 720 30 C840 4 960 4 1080 30 C1200 56 1320 56 1440 30 L1440 60 L0 60 Z" transform="translate(1440,0)"/></g></svg>
-    <svg class="hw2" viewBox="0 0 2160 60" preserveAspectRatio="none"><g fill="#50c0c8"><path d="M0 36 C90 14 180 14 270 36 C360 58 450 58 540 36 C630 14 720 14 810 36 C900 58 990 58 1080 36 L1080 60 L0 60 Z"/><path d="M0 36 C90 14 180 14 270 36 C360 58 450 58 540 36 C630 14 720 14 810 36 C900 58 990 58 1080 36 L1080 60 L0 60 Z" transform="translate(1080,0)"/></g></svg>
+    <svg class="hw1" viewBox="0 0 2880 60" preserveAspectRatio="none"><defs><linearGradient id="hwGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#50c0c8"/><stop offset=".16" stop-color="#b8d030"/><stop offset=".31" stop-color="#f0b828"/><stop offset=".44" stop-color="#d01070"/><stop offset=".5" stop-color="#50c0c8"/><stop offset=".66" stop-color="#b8d030"/><stop offset=".81" stop-color="#f0b828"/><stop offset=".94" stop-color="#d01070"/><stop offset="1" stop-color="#50c0c8"/></linearGradient></defs><g fill="url(#hwGrad)"><path d="M0 30 C240 4 480 4 720 30 C960 56 1200 56 1440 30 L1440 60 L0 60 Z"/><path d="M0 30 C240 4 480 4 720 30 C960 56 1200 56 1440 30 L1440 60 L0 60 Z" transform="translate(1440,0)"/></g></svg>
+    <svg class="hw2" viewBox="0 0 2160 60" preserveAspectRatio="none"><g fill="#50c0c8"><path d="M0 36 C180 14 360 14 540 36 C720 58 900 58 1080 36 L1080 60 L0 60 Z"/><path d="M0 36 C180 14 360 14 540 36 C720 58 900 58 1080 36 L1080 60 L0 60 Z" transform="translate(1080,0)"/></g></svg>
     <i class="hdrop" style="left:6%;width:4px;height:4px;background:#50c0c8;animation-duration:11s;animation-delay:-3.2s"></i><i class="hdrop" style="left:17%;width:3px;height:3px;background:#b8d030;animation-duration:14s;animation-delay:-7.1s"></i><i class="hdrop" style="left:26%;width:4px;height:4px;background:#d01070;animation-duration:9.5s;animation-delay:-1.4s"></i><i class="hdrop" style="left:38%;width:5px;height:5px;background:#f0b828;animation-duration:13s;animation-delay:-11.5s"></i><i class="hdrop" style="left:49%;width:3px;height:3px;background:#50c0c8;animation-duration:10.5s;animation-delay:-5.6s"></i><i class="hdrop" style="left:61%;width:4px;height:4px;background:#b8d030;animation-duration:15s;animation-delay:-9.3s"></i><i class="hdrop" style="left:72%;width:3px;height:3px;background:#d01070;animation-duration:12s;animation-delay:-2.2s"></i><i class="hdrop" style="left:83%;width:4px;height:4px;background:#f0b828;animation-duration:9s;animation-delay:-12.8s"></i><i class="hdrop" style="left:94%;width:5px;height:5px;background:#50c0c8;animation-duration:13.5s;animation-delay:-6.7s"></i>
   </div>
   <img class="logo" alt="Kandil">
@@ -2794,8 +2794,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k32"></script>
-<script src="cloud.js?v=20261219k32"></script>
+<script src="medterms.js?v=20261219k33"></script>
+<script src="cloud.js?v=20261219k33"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10277,7 +10277,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k32';
+var BUILD='20261219k33';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
