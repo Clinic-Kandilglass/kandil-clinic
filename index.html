@@ -2323,7 +2323,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <label>التاريخ والساعة</label><span id="f-dt-slot"></span>
     <div class="row">
       <div><label>نوع الحالة</label><select id="f-ct" onchange="toggleInj()"></select></div>
-      <div id="tfwrap" class="hide"><label>تصنيف TF</label><select id="f-tf"></select><div class="muted" id="tfhint" style="margin-top:4px"></div></div>
+      <div id="tfwrap" class="hide"><label>تصنيف TF</label><select id="f-tf"></select><div class="muted" id="tfhint" style="margin-top:4px"></div><div style="margin-top:8px;display:flex;align-items:center;gap:8px"><input type="checkbox" id="f-ref" style="width:auto;margin:0" onchange="refToggle()"> <span>تحويل للمستشفى</span></div><div class="muted" id="f-refhint" style="display:none;font-size:11px;line-height:1.35;margin-top:3px">هتفضل معلقة لحد ما تكتب تشخيص المستشفى أو إجراؤه — وبعدها TF2، أو TF1 لو خد إجازة.</div></div>
     </div>
     <label>التشخيص المبدئي</label><input id="f-diag" placeholder="مثال: اعراض نزلة برد">
     <label>الإجراء المتخذ أو العلاج</label><input id="f-act" placeholder="مثال: علاج دوائى">
@@ -2794,8 +2794,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k33"></script>
-<script src="cloud.js?v=20261219k33"></script>
+<script src="medterms.js?v=20261219k34"></script>
+<script src="cloud.js?v=20261219k34"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3443,15 +3443,22 @@ function toggleInj(){
   autoTF();
 }
 /* تصنيف TF أوتوماتيك: إجازة ← TF1 · مستشفى/تحويل ← TF2 · علاج في العيادة ← TF3 */
+function refToggle(){
+  var c=document.getElementById('f-ref'), h=document.getElementById('f-refhint');
+  if(h) h.style.display=(c&&c.checked)?'':'none';
+  if(!tfManual) autoTF();
+}
+/* تصنيف TF أوتوماتيك: إجازة ← TF1 · تحويل ← TF2 · علاج في العيادة ← TF3.
+   التحويل هو العلامة اللي بيعلمها بنفسه، أو كلمة تحويل/مستشفى في الإجراء المتخذ. أي كتابة في
+   خانة المستشفى بعد كده مش تحويل — دي اللي كانت بتخلي الغيار TF2. */
 function autoTF(){
   const sel=document.getElementById('f-tf'), h=document.getElementById('tfhint');
   if(document.getElementById('f-ct').value!=='ادعاء اصابة عمل' || tfSuppress){ sel.value=''; h.textContent=''; return; }
   if(tfManual){ h.textContent='تصنيف يدوي — تقدر ترجّعه أوتوماتيك من نوع الحالة'; return; }
   const leave=(function(){ try{ return lvTotal(); }catch(e){ return parseInt(document.getElementById('f-leave').value||'0',10)||0; } })();
-  const hospEl=document.getElementById('f-hosp');
-  const hosp=hospEl?(hospEl.value||'').trim():'';
   const act=(document.getElementById('f-act').value||'').trim();
-  const toHosp=hosp.length>0 || /مستشفى|تحويل|المستشفي/.test(act);
+  const refBox=document.getElementById('f-ref');
+  const toHosp=!!(refBox&&refBox.checked) || /مستشفى|تحويل|المستشفي/.test(act);
   var EN=(typeof LANG!=='undefined'&&LANG==='en');
   if(leave>0){ sel.value='TF1'; h.textContent=EN?'Classified TF1 automatically — days of leave':'اتصنفت TF1 تلقائيًا — فيه أيام إجازة'; }
   else if(toHosp){ sel.value='TF2'; h.textContent=EN?'Classified TF2 automatically — referred to hospital':'اتصنفت TF2 تلقائيًا — اتحوّل لمستشفى'; }
@@ -4560,8 +4567,10 @@ function saveVisit(force,forceCode){
        already, so the case is saved classified and never waits. Only a referral waits, and it waits
        for the hospital's diagnosis and procedure, not for a press of save. A TF he picked by hand is
        his answer too, so that one is never pending. */
+    const _refBox=document.getElementById('f-ref');
+    const _refOn=!!(_refBox&&_refBox.checked) || /مستشفى|المستشفي|تحويل/.test(String(rec[7]||''));
     if(wasManual && rec[11]){ tfManualSet(rec); rec[20]=''; }
-    else { rec[11]=tfFacts(rec).tf; rec[20]=(isReferral(rec)&&!hospitalDone(rec))?'1':''; }
+    else { rec[20]=_refOn?'1':''; rec[11]=tfFacts(rec).tf; }
   } else rec[20]='';
   try{ rememberEmpPhone(rec[1], g('f-phone')); }catch(e){}
   save();
@@ -4577,6 +4586,7 @@ function saveVisit(force,forceCode){
   scheduleSync(350);
   ['f-name','f-code','f-mgr','f-phone','f-dept','f-diag','f-act','f-inj','f-proc'].forEach(id=>{ var el=document.getElementById(id); if(el) el.value=''; });
   var _cc=document.getElementById('f-cont'); if(_cc){ _cc.checked=false; } toggleContractor();
+  var _rb=document.getElementById('f-ref'); if(_rb){ _rb.checked=false; } try{ refToggle(); }catch(e){}
   lvClear();
   tfManual=false; tfSuppress=true;
   document.getElementById('f-tf').value=''; var _fd=document.getElementById('f-dt'); if(_fd) _fd.value=dmyTimeOf(nowLocal());
@@ -5046,7 +5056,7 @@ function hasText(v){
 function tfFacts(r){
   var per=periodsOf(r);
   var leave=per.reduce(function(s,p){ return s+(Number(p.days||0)||0); },0);
-  var transfer=!!(hasText(r[8]) || hasText(r[16]) || hasText(r[17]) || /مستشفى|المستشفي|تحويل/.test(String(r[7]||'')));
+  var transfer=isReferral(r);
   return {leave:leave, transfer:transfer, tf:(leave>0?'TF1':(transfer?'TF2':'TF3'))};
 }
 /* A referral is the only case that waits. A dressing, a treatment in the clinic, first aid: the
@@ -5056,12 +5066,19 @@ function tfFacts(r){
 function isReferral(r){
   try{
     if(!r) return false;
-    if(hasText(r[8])||hasText(r[16])||hasText(r[17])) return true;
-    return /مستشفى|المستشفي|تحويل/.test(String(r[7]||''));
+    if(r[20]==='1') return true;                       /* he marked it as a referral when he recorded it */
+    if(hasText(r[16])||hasText(r[17])) return true;    /* the hospital's own diagnosis or procedure exists */
+    if(/مستشفى|المستشفي|تحويل/.test(String(r[7]||''))) return true;   /* the action itself is a transfer */
+    /* a case already filed as a referral keeps its hospital story as the reason: this is what stops a
+       register written before the mark existed from being reclassified behind his back */
+    if(String(r[11]||'')==='TF2' && hasText(r[8])) return true;
+    return false;
   }catch(e){ return false; }
 }
+/* the hospital has answered: any of its three boxes carries something. It used to wait for the
+   procedure box alone, which left the cases where he writes the diagnosis in the story box pending */
 function hospitalDone(r){
-  try{ return !!(hasText(r[16])||hasText(r[17])); }catch(e){ return false; }
+  try{ return !!(hasText(r[8])||hasText(r[16])||hasText(r[17])); }catch(e){ return false; }
 }
 /* A classification he picked by hand is remembered under the row's id — but the id can change when
    the app adopts the cloud's id for the same case, and then the record was treated as automatic
@@ -10277,7 +10294,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k33';
+var BUILD='20261219k34';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
