@@ -123,6 +123,10 @@ window.Cloud=(function(){
   async function api(path, opts, retried){
     opts=opts||{};
     if(!S) throw new Error('سجّل الدخول الأول');
+    /* a session object without an access token is not a session: sending it would reach the table as
+       an anonymous request, which the policies refuse with 42501 «new row violates row-level security
+       policy» — a message that says nothing about the real problem (the sign-in). It is named here. */
+    if(!S.at) throw new Error('انتهت الجلسة، سجّل الدخول تاني');
     if(S.exp && Date.now()>S.exp) await refresh();
     var h=headers(S.at);
     if(opts.headers){ for(var k in opts.headers) h[k]=opts.headers[k]; }
@@ -680,6 +684,7 @@ window.Cloud=(function(){
   }
   async function countCases(){
     if(!S) throw new Error('سجّل الدخول الأول');
+    if(!S.at) throw new Error('انتهت الجلسة، سجّل الدخول تاني');
     if(S.exp && Date.now()>S.exp) await refresh();
     var h=headers(S.at);
     h['Prefer']='count=exact'; h['Range']='0-0'; h['Range-Unit']='items';
