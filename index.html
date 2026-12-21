@@ -53,6 +53,7 @@ body.ro #tab-add{display:none!important}
 body.ro #exp-card-import,body.ro #exp-card-backup,body.ro #exp-card-sync{display:none!important}
 body.ro #cl-importbox,body.ro #cl-out,body.ro #syncflag button{display:none!important}
 body.ro .ditem[data-staff]{display:none!important}
+body.no-set .ditem[data-staff],body.no-set .dgh[data-staff]{display:none!important}
 body.ro #userscard{display:none!important}
 body.ro #delcard,body.ro #trashcard,body.ro #snapcard,body.ro #clrecentcard{display:none!important}
 body.ro #tab-emp{display:none!important}
@@ -2807,8 +2808,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k36"></script>
-<script src="cloud.js?v=20261219k36"></script>
+<script src="medterms.js?v=20261219k37"></script>
+<script src="cloud.js?v=20261219k37"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4541,7 +4542,7 @@ function toggleContractor(){
   }
 }
 function saveVisit(force,forceCode){
-  if(!canEdit('add')){ toast('الحساب ده مش مسموح له يسجل حالات'); return; }
+  if(!canEdit('add')) return;   /* the screen is not there for this account: nothing to say about it */
   const g=id=>{ var el=document.getElementById(id); return el?(el.value||'').trim():''; };
   if(g('f-ct')==='ادعاء اصابة عمل' && !g('f-tf')){ tfManual=false; autoTF(); }
   /* registration carries only what the clinic records at the moment of the injury. The hospital
@@ -10387,7 +10388,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k36';
+var BUILD='20261219k37';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10669,6 +10670,7 @@ function mtPrefill(){
 function applyRoleUI(){
   /* read-only: the record-a-visit screen and its button are not shown at all */
   document.body.classList.toggle('ro', !canWrite());
+  document.body.classList.toggle('no-set', !canSee('set'));
   gateUsersCard();
   /* the five sections decide which screens exist for this account at all */
   var secOf={add:'add',rep:'rep',emp:'set',exp:'set',cloud:'set',io:'set'};
