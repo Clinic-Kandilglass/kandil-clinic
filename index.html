@@ -2832,8 +2832,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k46"></script>
-<script src="cloud.js?v=20261219k46"></script>
+<script src="medterms.js?v=20261219k47"></script>
+<script src="cloud.js?v=20261219k47"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10530,7 +10530,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k46';
+var BUILD='20261219k47';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11042,35 +11042,38 @@ function unameToEmail(u){
   }
   return slug+'@users.kandilglass.app';
 }
-/* ---------- login rate limit (the screen's own copy) ----------
-   The real counter is on the server (public.login_attempt); this one is here so the screen still
-   holds when the server cannot answer, and so a wrong password costs nothing extra when it can.
-   Three failed tries for one username: one minute. Then five. Then fifteen. A correct password
-   clears it. Only failures count — a correct sign-in never touches this. */
-var LK_KEY='kandil_login_lock_v1';
+/* ---------- login rate limit ----------
+   Two locks, neither of them keyed by the username:
+   · this device: three wrong passwords lock the screen here for a minute, then five, then fifteen.
+     A wrong guess on one name can never lock that name, and one device cannot lock the clinic.
+   · this address: the server counts the same failures by the IP the request came from and locks
+     after ten, so someone trying three names at a time is still stopped. Ten, not three, because
+     every device on the clinic's own network shares one address — three would close the clinic.
+   A correct password clears both. */
+var LK_KEY='kandil_login_lock_v2';
 var LK_WAIT=[60,300,900];
-function lkAll(){ try{ var o=JSON.parse(localStorage.getItem(LK_KEY)||'{}'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
-function lkSave(o){ try{ localStorage.setItem(LK_KEY,JSON.stringify(o||{})); }catch(e){} }
-function lkOf(u){ var o=lkAll(), k=String(u||'').toLowerCase(); return o[k]||{n:0,strikes:0,until:0}; }
-function lkBlocked(u){
-  var r=lkOf(u);
+var LK_DEV=3, LK_IP=10;
+function lkState(){ try{ var o=JSON.parse(localStorage.getItem(LK_KEY)||'{}'); return (o&&typeof o==='object')?o:{n:0,strikes:0,until:0}; }catch(e){ return {n:0,strikes:0,until:0}; } }
+function lkSaveState(o){ try{ localStorage.setItem(LK_KEY,JSON.stringify(o||{})); }catch(e){} }
+function lkBlocked(){
+  var r=lkState();
   if(r.until && r.until>Date.now()) return Math.ceil((r.until-Date.now())/1000);
   return 0;
 }
-function lkFail(u){
-  var o=lkAll(), k=String(u||'').toLowerCase(), r=o[k]||{n:0,strikes:0,until:0};
+function lkFail(){
+  var r=lkState();
   r.n=(r.n||0)+1;
-  if(r.n>=3){
+  if(r.n>=LK_DEV){
     var w=LK_WAIT[Math.min(r.strikes||0, LK_WAIT.length-1)];
     r.until=Date.now()+w*1000;
     r.strikes=(r.strikes||0)+1;
     r.n=0;
   }
-  o[k]=r; lkSave(o);
-  return r.until&&r.until>Date.now()?Math.ceil((r.until-Date.now())/1000):0;
+  lkSaveState(r);
+  return (r.until&&r.until>Date.now())?Math.ceil((r.until-Date.now())/1000):0;
 }
-function lkClear(u){ var o=lkAll(); try{ delete o[String(u||'').toLowerCase()]; }catch(e){} lkSave(o); }
-function lkMsg(sec){ return 'محاولات كتير على الاسم ده — استنى '+sec+' ثانية وجرب تاني'; }
+function lkClear(){ lkSaveState({n:0,strikes:0,until:0}); }
+function lkMsg(sec){ return 'محاولات كتير — استنى '+sec+' ثانية وجرب تاني'; }
 
 async function doLogin(){
   var e=document.getElementById('lg-err'); e.textContent='';
@@ -11078,28 +11081,28 @@ async function doLogin(){
   var em=unameToEmail(raw);
   var pw=document.getElementById('lg-pass').value;
   if(!unameNorm(raw)||!pw){ e.textContent='اكتب اسم المستخدم وكلمة السر'; return; }
-  /* locked here, before the password is even sent */
-  var _wait=lkBlocked(em);
+  /* this device is locked: nothing is even sent */
+  var _wait=lkBlocked();
   if(_wait){ e.textContent=lkMsg(_wait); return; }
+  /* this address is locked on the server */
   try{
-    var _chk=null;
-    try{ _chk=await Cloud.loginCheck(em); }catch(e0){ _chk=null; }   /* no SQL yet / offline: the local counter still holds */
+    var _chk=await Cloud.loginCheck();
     if(_chk && _chk.ok===false && _chk.wait>0){ e.textContent=lkMsg(Math.ceil(_chk.wait)); return; }
-  }catch(e0){}
+  }catch(e0){}          /* no SQL yet, or offline: the device lock still holds */
   try{
     try{
       await Cloud.signIn(em, pw);
     }catch(eSign){
-      /* a wrong password costs one strike; the server is asked first, the local copy is the fallback */
+      /* a wrong password costs one strike here and one on the address */
       var _w=0;
-      try{ var _f=await Cloud.loginFail(em); if(_f && _f.wait>0) _w=Math.ceil(_f.wait); }catch(e1){}
-      var _w2=lkFail(em);
+      try{ var _f=await Cloud.loginFail(); if(_f && _f.wait>0) _w=Math.ceil(_f.wait); }catch(e1){}
+      var _w2=lkFail();
       _w=Math.max(_w||0,_w2||0);
       if(_w){ e.textContent=lkMsg(_w); return; }
       throw eSign;
     }
-    try{ await Cloud.loginOk(em); }catch(e1){}
-    lkClear(em);
+    try{ await Cloud.loginOk(); }catch(e1){}
+    lkClear();
     document.getElementById('lg-pass').value='';
     /* the sign-in pulls the whole register and merges it before the first screen is drawn: that is
        a network wait plus a second of work on a phone, and it used to be a dead login button */
@@ -11548,6 +11551,10 @@ async function diagRun(btn){
     var s=(window.Cloud && Cloud.session)?Cloud.session():null;
     line('الجلسة: '+(s?('مسجل دخول'+(s.email?(' — '+s.email):'')+(s.exp?(' — تنتهي '+new Date(s.exp).toLocaleString('ar-EG-u-nu-latn')):'')):'مش مسجل دخول'));
     if(s){
+      /* the address the server sees, and whether its lock is answering: a limiter that silently
+         does nothing is worse than none, so this line is how it gets checked on a real device */
+      try{ var _lc=await Cloud.loginCheck(); line('IP اللي السيرفر شايفه: '+((_lc&&_lc.ip)||'؟')+((_lc&&_lc.ok===false)?(' — مقفول '+_lc.wait+' ثانية'):'')); }
+      catch(e){ line('فحص حد المحاولات: '+String((e&&(e.message||e.raw))||'مش شغال — شغّل ملف نسخة 11')); }
       try{ line('حالات حية في السحابة: '+await Cloud.countCases()); }catch(e){ line('قراءة عدد الحالات فشلت: '+((e&&(e.message||e.raw))||'خطأ')); }
       try{
         var dl=await Cloud.listDeleted(200);

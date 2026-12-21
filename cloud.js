@@ -71,9 +71,11 @@ window.Cloud=(function(){
     if(!r.ok){ var j={}; try{ j=await r.json(); }catch(e){} var raw=errText(j,r.status); var er=new Error(friendly(raw)); er.raw=raw; er.status=r.status; throw er; }
     var t=await r.text(); return t?JSON.parse(t):null;
   }
-  async function loginCheck(u){ return await rpcAnon('clinic_login_check',{u:String(u||'')}); }
-  async function loginFail(u){ return await rpcAnon('clinic_login_fail',{u:String(u||'')}); }
-  async function loginOk(u){ return await rpcAnon('clinic_login_ok',{u:String(u||'')}); }
+  /* the server counts by the address the request came from, never by the username: a wrong guess
+     on one name must not be able to lock that name, and one person guessing must not lock the clinic */
+  async function loginCheck(){ return await rpcAnon('clinic_login_check',{}); }
+  async function loginFail(){ return await rpcAnon('clinic_login_fail',{}); }
+  async function loginOk(){ return await rpcAnon('clinic_login_ok',{}); }
 
   // Re-authentication for exports: proves the password again without touching the session.
   async function recheck(pass){
