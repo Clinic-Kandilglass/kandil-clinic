@@ -2841,8 +2841,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k55"></script>
-<script src="cloud.js?v=20261219k55"></script>
+<script src="medterms.js?v=20261219k56"></script>
+<script src="cloud.js?v=20261219k56"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10589,7 +10589,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k55';
+var BUILD='20261219k56';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11020,7 +11020,7 @@ async function loadRole(){
        never counts — being offline must not sign anyone out. */
     _noRowStrikes++;
     if(_noRowStrikes<2){ setTimeout(function(){ try{ loadRole(); }catch(e){} },3000); return false; }
-    await accountStopped('الحساب ده مش موجود — اتشال. كلّم اللي بيدير الحسابات.');
+    await accountStopped('الحساب ده مش موجود — اتشال.\nبرجاء التواصل مع مدير الحساب\nMR / Hamada Bebers');
     return false;
   }
   if(!MY_ROLE) syncFlag('مش قادر أتأكد من صلاحية الحساب — اقفل التطبيق وافتحه تاني، ومفيش حاجة هتترفع للسحابة لحد ما يتأكد', true);
@@ -11133,6 +11133,26 @@ function lkFail(){
 }
 function lkClear(){ lkSaveState({n:0,strikes:0,until:0}); }
 function lkMsg(sec){ return 'محاولات كتير — استنى '+sec+' ثانية وجرب تاني'; }
+/* the lock is a timer, so it counts down in front of him. Without this the button just looked dead
+   for a minute and the only thing that seemed to help was closing the app and opening it again. */
+var _lkT=null;
+function lkCountdown(sec){
+  var el=document.getElementById('lg-err');
+  if(_lkT){ clearInterval(_lkT); _lkT=null; }
+  var left=Math.max(1,Math.ceil(sec));
+  function paint(){
+    if(left<=0){
+      if(_lkT){ clearInterval(_lkT); _lkT=null; }
+      if(el) el.textContent='تقدر تجرب تاني دلوقتي';
+      return;
+    }
+    if(el) el.textContent='محاولات كتير — استنى '+left+' ثانية وجرب تاني';
+    left--;
+  }
+  paint();
+  _lkT=setInterval(paint,1000);
+}
+function lkStopCountdown(){ if(_lkT){ clearInterval(_lkT); _lkT=null; } }
 
 async function doLogin(){
   var e=document.getElementById('lg-err'); e.textContent='';
@@ -11140,13 +11160,14 @@ async function doLogin(){
   var em=unameToEmail(raw);
   var pw=document.getElementById('lg-pass').value;
   if(!unameNorm(raw)||!pw){ e.textContent='اكتب اسم المستخدم وكلمة السر'; return; }
+  lkStopCountdown();
   /* this device is locked: nothing is even sent */
   var _wait=lkBlocked();
-  if(_wait){ e.textContent=lkMsg(_wait); return; }
+  if(_wait){ lkCountdown(_wait); return; }
   /* this address is locked on the server */
   try{
     var _chk=await Cloud.loginCheck();
-    if(_chk && _chk.ok===false && _chk.wait>0){ e.textContent=lkMsg(Math.ceil(_chk.wait)); return; }
+    if(_chk && _chk.ok===false && _chk.wait>0){ lkCountdown(Math.ceil(_chk.wait)); return; }
   }catch(e0){}          /* no SQL yet, or offline: the device lock still holds */
   try{
     try{
@@ -11157,11 +11178,14 @@ async function doLogin(){
       try{ var _f=await Cloud.loginFail(); if(_f && _f.wait>0) _w=Math.ceil(_f.wait); }catch(e1){}
       var _w2=lkFail();
       _w=Math.max(_w||0,_w2||0);
-      if(_w){ e.textContent=lkMsg(_w); return; }
+      if(_w){ try{ var _pp2=document.getElementById('lg-pass'); if(_pp2) _pp2.value=''; }catch(e4){} lkCountdown(_w); return; }
+      /* a wrong password must not stay in the box: leaving it there meant pressing دخول again sent
+         the same wrong password, three times in a row, and locked him out of his own screen */
+      try{ var _pp=document.getElementById('lg-pass'); if(_pp){ _pp.value=''; _pp.focus(); } }catch(e3){}
       throw eSign;
     }
     try{ await Cloud.loginOk(); }catch(e1){}
-    lkClear();
+    lkClear(); lkStopCountdown();
     document.getElementById('lg-pass').value='';
     /* the sign-in pulls the whole register and merges it before the first screen is drawn: that is
        a network wait plus a second of work on a phone, and it used to be a dead login button */
