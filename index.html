@@ -2859,8 +2859,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k64"></script>
-<script src="cloud.js?v=20261219k64"></script>
+<script src="medterms.js?v=20261219k65"></script>
+<script src="cloud.js?v=20261219k65"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4952,6 +4952,7 @@ function purgeAsk(i){
   if(!canWrite()){ toast('الحساب ده للعرض بس'); return; }
   var a=trashAll(), e=a[i]; if(!e) return;
   var r=e.row||[];
+  _purgeCloud=null;                    /* this row is a device row: never fall through to a cloud one */
   _purgeIdx=i;
   var who=document.getElementById('purgewho');
   if(who) who.textContent=String(r[0]||'—')+(r[1]?(' · كود '+String(r[1])):'')+(String(r[4]||'').trim()?(' · '+fmtDT(String(r[4]).replace('T',' '))):'');
@@ -5331,9 +5332,15 @@ async function delList(btn){
     var cut=Date.now()-30*864e5;
     rows=(rows||[]).filter(function(o){ var t=new Date(o.deleted_at).getTime(); return isNaN(t)?true:t>=cut; });
     /* a case that was erased for good leaves a bare mark behind (no name, no code): it is not a case
-       any more and it is not offered for restore, so it never shows up as an empty row */
+       any more and it is not offered for restore, so it never shows up as an empty row. The count is
+       kept first, so a list that held cases and lost them all says so instead of reading like a list
+       that never had anything in it. */
+    var had=rows.length;
     rows=rows.filter(function(o){ return String(o.person_name||'').trim()!=='' || String(o.person_code||'').trim()!==''; });
-    if(!rows.length){ box.innerHTML='<div class="muted">مفيش حالات محذوفة في آخر 30 يوم.</div>'; return; }
+    if(!rows.length){
+      box.innerHTML='<div class="muted">'+(had?'الحالات اللي كانت هنا اتمسحت نهائي — مفيش حاجة قابلة للرجوع.':'مفيش حالات محذوفة في آخر 30 يوم.')+'</div>';
+      return;
+    }
     var mayPurge=canWrite();
     box.innerHTML=rows.map(function(o){
       var when=fmtDT(String(o.occurred_at||'').replace('T',' '));
@@ -10815,7 +10822,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k64';
+var BUILD='20261219k65';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
