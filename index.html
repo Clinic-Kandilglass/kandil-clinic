@@ -2859,8 +2859,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k66"></script>
-<script src="cloud.js?v=20261219k66"></script>
+<script src="medterms.js?v=20261219k67"></script>
+<script src="cloud.js?v=20261219k67"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10831,7 +10831,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k66';
+var BUILD='20261219k67';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11543,12 +11543,24 @@ function diagQueuedDeletes(){
     var o=document.getElementById('diag-out'); if(!o) return;
     var old=document.getElementById('diag-queued'); if(old) old.remove();
     if(!t.length) return;
-    var at=(DB&&DB.tombAt)||{};
+    var at=(DB&&DB.tombAt)||{}, tr=tombTries();
     var d=document.createElement('div'); d.id='diag-queued'; d.style.color='#a0442a';
-    d.textContent='حذف مستني الرفع ('+t.length+'): '+t.slice(0,6).map(function(id){
+    d.textContent='حذف لسه بيتأكد في السحابة ('+t.length+'): '+t.slice(0,6).map(function(id){
       var w=at[String(id)]?new Date(Number(at[String(id)])).toLocaleString('ar-EG-u-nu-latn'):'?';
-      return String(id).slice(0,8)+' ('+w+')';
+      var n=((tr[String(id)]||{}).n)||0;
+      return String(id).slice(0,8)+' (اتسجل '+w+(n?(' · محاولات '+n):'')+')';
     }).join(' · ')+(t.length>6?' …':'');
+    o.insertBefore(d,o.firstChild);
+  }catch(e){}
+}
+/* said once when the delete queue reaches zero, so «اتظبط» is visible and not just an absence */
+function diagDeletesDone(n){
+  try{
+    var o=document.getElementById('diag-out'); if(!o) return;
+    var old=document.getElementById('diag-qdone'); if(old) old.remove();
+    if(!n) return;
+    var d=document.createElement('div'); d.id='diag-qdone'; d.style.color='#1c7a3a';
+    d.textContent='حذف اتأكد في السحابة ('+n+') — مفيش حذف مستني الرفع.';
     o.insertBefore(d,o.firstChild);
   }catch(e){}
 }
@@ -11668,7 +11680,9 @@ async function tombFlush(){
     try{ syncFlag('الحذف مش واصل للسحابة ('+failed+') — '+whyAr(firstErr)+' · هيفضل يحاول'); }catch(e){}
   } else if(sent) delStuckClear();
   if(retryable && !_syncRetryT) _syncRetryT=setTimeout(function(){ _syncRetryT=null; runSync(); },15000);
-  if(dropped){ try{ diagQueuedDeletes(); }catch(e){} }
+  if(dropped || sent){
+    try{ diagQueuedDeletes(); diagDeletesDone(dropped+sent); }catch(e){}
+  }
   return {sent:sent, failed:failed, error:firstErr, stuck:stuck, dropped:dropped};
 }
 function ensureIds(){
