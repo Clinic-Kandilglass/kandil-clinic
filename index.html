@@ -2832,8 +2832,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k47"></script>
-<script src="cloud.js?v=20261219k47"></script>
+<script src="medterms.js?v=20261219k48"></script>
+<script src="cloud.js?v=20261219k48"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -2856,8 +2856,13 @@ let reg='inj';
 const SEEDV='2026-12-12c';
 const SEEDSUB=[];
 function load(){
-  let raw=null; try{ raw=localStorage.getItem(KEY); }catch(e){}
+  let raw=null, rax=null;
+  try{ raw=localStorage.getItem(KEY); }catch(e){}
+  try{ rax=localStorage.getItem(AUX_KEY); }catch(e){}
   if(raw){ try{ const o=JSON.parse(raw); if(o&&o.p&&o.i){ DB=o; } }catch(e){} }
+  /* the other half: the directory, the names and the cloud bookkeeping live in their own key */
+  if(rax){ try{ const x=JSON.parse(rax); if(x&&typeof x==='object'){ for(var k in x){ if(DB[k]===undefined) DB[k]=x[k]; } } }catch(e){} }
+  _lastWrite.main=raw||null; _lastWrite.aux=rax||null;
   if(!DB.emps || !DB.emps.length){ DB.emps=SEED.emps.map(e=>e.slice()); }
   if(!DB.p.length && !DB.i.length){ const keep=DB.emps; DB={p:SEED.visits.slice(), i:SEED.injuries.slice(), emps:keep}; save(); }
   if((DB._v||'')!==SEEDV){
@@ -2883,7 +2888,49 @@ var PUSH_DIRTY=false, _cloudWrite=0, PUSHV_KEY='kandil_pushv_v1';
 function pushDirtySet(on){ PUSH_DIRTY=!!on; try{ if(on) localStorage.setItem('kandil_dirty_v1','1'); else localStorage.removeItem('kandil_dirty_v1'); }catch(e){} }
 try{ PUSH_DIRTY=(localStorage.getItem('kandil_dirty_v1')==='1'); }catch(e){}
 function cloudSave(){ _cloudWrite++; try{ save(); }finally{ _cloudWrite--; } }
-function save(){ if(!_cloudWrite) pushDirtySet(true); _dbv=(_dbv||0)+1; try{ localStorage.setItem(KEY,JSON.stringify(DB)); }catch(e){ toast('المساحة اتملت، نزّل نسخة احتياطية'); } try{ if(window.medNums) window.medNums(); }catch(e){} }
+/* ---------- what gets written, and when ----------
+   The register (the two case lists) is the part that changes when he records or edits a case; the
+   directory, the name dictionary and the cloud bookkeeping change far less often. They are kept in
+   two keys, and a part is only written when its text actually changed — so a save no longer rewrites
+   a megabyte every time, and a settings change costs a few kilobytes.
+   Writes are also gathered: several saves inside a quarter of a second become one write. The state
+   is in memory the whole time, and the pending write is flushed when the app is hidden or closed, so
+   nothing is left unwritten. */
+var AUX_KEY='clinic_db_aux_v1', SAVE_GAP=250;
+var _lastWrite={main:null, aux:null}, _saveT=null, _savePending=false;
+var AUX_FIELDS=['emps','en','lp','tombAt','seen','reconArch','exclPend','sub','_v','mt'];
+function dbParts(){
+  var main={p:DB.p||[], i:DB.i||[]};
+  var aux={};
+  AUX_FIELDS.forEach(function(k){ if(DB[k]!==undefined) aux[k]=DB[k]; });
+  return {main:main, aux:aux};
+}
+function save(){
+  if(!_cloudWrite) pushDirtySet(true);
+  _dbv=(_dbv||0)+1;
+  _savePending=true;
+  if(_saveT) return;
+  _saveT=setTimeout(function(){ _saveT=null; saveNow(); }, SAVE_GAP);
+}
+function saveNow(){
+  if(_saveT){ clearTimeout(_saveT); _saveT=null; }
+  if(!_savePending) return;
+  _savePending=false;
+  var t0=performance.now();
+  try{
+    var parts=dbParts();
+    var sm=JSON.stringify(parts.main), sa=JSON.stringify(parts.aux);
+    var ts=performance.now();
+    if(sm!==_lastWrite.main){ localStorage.setItem(KEY,sm); _lastWrite.main=sm; }
+    if(sa!==_lastWrite.aux){ localStorage.setItem(AUX_KEY,sa); _lastWrite.aux=sa; }
+    var tw=performance.now();
+    PERF.saveStr=Math.round((ts-t0)*10)/10;
+    PERF.saveWrite=Math.round((tw-ts)*10)/10;
+    PERF.saveBytes=sm.length+sa.length;
+  }catch(e){ toast('المساحة اتملت، نزّل نسخة احتياطية'); }
+  try{ if(window.medNums) window.medNums(); }catch(e){}
+}
+try{ window.addEventListener('pagehide', saveNow); window.addEventListener('beforeunload', saveNow); }catch(e){}
 function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),1900); }
 function rowsOf(r){ return r==='pat'?DB.p:DB.i; }
 /* a typed date becomes YYYY-MM-DD. Day first (12/12/2026) is what he writes; the year-first
@@ -4933,6 +4980,7 @@ function snapKeys(){
 }
 function snapTake(){
   try{
+    saveNow();                                   /* the copy carries the newest state */
     var k=SNAP_PREFIX+snapDay();
     if(localStorage.getItem(k)) return;
     var raw=JSON.stringify(DB||{});
@@ -4942,7 +4990,9 @@ function snapTake(){
       snapKeys().forEach(function(x){ try{ localStorage.removeItem(x); }catch(e2){} });
       localStorage.setItem(k,raw);
     }
-    snapKeys().slice(3).forEach(function(x){ try{ localStorage.removeItem(x); }catch(e3){} });
+    /* one copy, not three: three full copies of the register sat at the storage ceiling, and every
+       write up there is the slowest one a phone does */
+    snapKeys().slice(1).forEach(function(x){ try{ localStorage.removeItem(x); }catch(e3){} });
   }catch(e){}
   try{ snapRender(); }catch(e){}
 }
@@ -10530,7 +10580,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k47';
+var BUILD='20261219k48';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10660,8 +10710,8 @@ function applyCloudRows(rows, quiet, deleted){
   }catch(e){}
   if(deleted && deleted.length) dropDeleted(deleted);
   if(!rows || !rows.length) return null;
-  try{ if(!localStorage.getItem('clinic_db_precloud')) localStorage.setItem('clinic_db_precloud', localStorage.getItem(KEY)||''); }catch(e){}
-  var before=''; try{ before=localStorage.getItem(KEY)||''; }catch(e){}
+  try{ if(!localStorage.getItem('clinic_db_precloud')) localStorage.setItem('clinic_db_precloud', JSON.stringify(DB||{})); }catch(e){}
+  var before=''; try{ before=JSON.stringify(DB||{}); }catch(e){}
   tombPrune(rows, deleted);
   var recs=rows.filter(function(o){ return !tombHas(o.id); }).map(function(o){ return Cloud.toRecord(o); });
   var res=mergeCloud(recs);
@@ -11917,7 +11967,15 @@ function perfLine(){
   var p=PERF, parts=[];
   var L=function(k,label){ if(p[k]!=null) parts.push(label+' '+p[k]); };
   L('renderList','القائمة'); L('renderReports','التقارير'); L('dashRender','الرئيسية');
-  L('renderEmps','الموظفين'); L('save','الحفظ'); L('searchNames','البحث بالاسم'); L('updateCount','العد');
+  L('renderEmps','الموظفين'); L('save','جدولة الحفظ'); L('searchNames','البحث بالاسم'); L('updateCount','العد');
+  /* what the device is actually paying for: the size of what it stores, and the last write split
+     into turning the data into text and putting it away. The screen number is the whole story only
+     when these two are small. */
+  try{
+    var n=0; for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); n+=k.length+((localStorage.getItem(k)||'').length); }
+    parts.push('التخزين '+Math.round(n/1024)+' ك.ب');
+  }catch(e){}
+  if(p.saveStr!=null || p.saveWrite!=null){ parts.push('كتابة: نص '+(p.saveStr||0)+' + تخزين '+(p.saveWrite||0)); }
   if(!parts.length) return '';
   return 'آخر العمليات (مللي ثانية): '+parts.join(' · ');
 }
