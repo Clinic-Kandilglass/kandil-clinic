@@ -1009,7 +1009,7 @@ var I18N={
 "الإعداد ناقص": "Setup is incomplete",
 "التصدير محتاج تسجيل دخول": "Exporting needs a sign-in",
 "سجّل الدخول الأول": "Sign in first",
-"كلمة السر الجديدة قصيرة (6 حروف على الأقل)": "The new password is short (6 characters minimum)",
+"كلمة السر الجديدة قصيرة (8 حروف على الأقل)": "The new password is short (8 characters minimum)",
 "التأكيد مش مطابق لكلمة السر الجديدة": "The confirmation does not match the new password",
 "اكمل التلات خانات": "Fill in all three fields",
 "اكتب كلمة السر": "Type the password",
@@ -2832,8 +2832,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k45"></script>
-<script src="cloud.js?v=20261219k45"></script>
+<script src="medterms.js?v=20261219k46"></script>
+<script src="cloud.js?v=20261219k46"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -9544,7 +9544,7 @@ async function submitCP(){
   var er=document.getElementById('cp-err');
   var o=(document.getElementById('cp-old').value||''), n=(document.getElementById('cp-new').value||''), n2=(document.getElementById('cp-new2').value||'');
   if(!o||!n||!n2){ er.textContent='اكمل التلات خانات'; return; }
-  if(n.length<6){ er.textContent='كلمة السر الجديدة قصيرة (6 حروف على الأقل)'; return; }
+  if(n.length<8){ er.textContent='كلمة السر الجديدة قصيرة (8 حروف على الأقل)'; return; }
   if(n!==n2){ er.textContent='التأكيد مش مطابق لكلمة السر الجديدة'; return; }
   er.textContent='';
   try{
@@ -9769,7 +9769,7 @@ async function addUserAccount(btn){
   var pw=document.getElementById('u-pass').value;
   var role=document.getElementById('u-role').value;
   if(!n){ toast('اكتب اسم المستخدم'); return; }
-  if(!pw||pw.length<6){ toast('كلمة السر 6 حروف على الأقل'); return; }
+  if(!pw||pw.length<8){ toast('كلمة السر 8 حروف على الأقل'); return; }
   if(btn) btn.disabled=true;
   try{
     var id=await Cloud.createUser(unameToEmail(n), pw);
@@ -10530,7 +10530,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k45';
+var BUILD='20261219k46';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11042,14 +11042,64 @@ function unameToEmail(u){
   }
   return slug+'@users.kandilglass.app';
 }
+/* ---------- login rate limit (the screen's own copy) ----------
+   The real counter is on the server (public.login_attempt); this one is here so the screen still
+   holds when the server cannot answer, and so a wrong password costs nothing extra when it can.
+   Three failed tries for one username: one minute. Then five. Then fifteen. A correct password
+   clears it. Only failures count — a correct sign-in never touches this. */
+var LK_KEY='kandil_login_lock_v1';
+var LK_WAIT=[60,300,900];
+function lkAll(){ try{ var o=JSON.parse(localStorage.getItem(LK_KEY)||'{}'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
+function lkSave(o){ try{ localStorage.setItem(LK_KEY,JSON.stringify(o||{})); }catch(e){} }
+function lkOf(u){ var o=lkAll(), k=String(u||'').toLowerCase(); return o[k]||{n:0,strikes:0,until:0}; }
+function lkBlocked(u){
+  var r=lkOf(u);
+  if(r.until && r.until>Date.now()) return Math.ceil((r.until-Date.now())/1000);
+  return 0;
+}
+function lkFail(u){
+  var o=lkAll(), k=String(u||'').toLowerCase(), r=o[k]||{n:0,strikes:0,until:0};
+  r.n=(r.n||0)+1;
+  if(r.n>=3){
+    var w=LK_WAIT[Math.min(r.strikes||0, LK_WAIT.length-1)];
+    r.until=Date.now()+w*1000;
+    r.strikes=(r.strikes||0)+1;
+    r.n=0;
+  }
+  o[k]=r; lkSave(o);
+  return r.until&&r.until>Date.now()?Math.ceil((r.until-Date.now())/1000):0;
+}
+function lkClear(u){ var o=lkAll(); try{ delete o[String(u||'').toLowerCase()]; }catch(e){} lkSave(o); }
+function lkMsg(sec){ return 'محاولات كتير على الاسم ده — استنى '+sec+' ثانية وجرب تاني'; }
+
 async function doLogin(){
   var e=document.getElementById('lg-err'); e.textContent='';
   var raw=document.getElementById('lg-email').value;
   var em=unameToEmail(raw);
   var pw=document.getElementById('lg-pass').value;
   if(!unameNorm(raw)||!pw){ e.textContent='اكتب اسم المستخدم وكلمة السر'; return; }
+  /* locked here, before the password is even sent */
+  var _wait=lkBlocked(em);
+  if(_wait){ e.textContent=lkMsg(_wait); return; }
   try{
-    await Cloud.signIn(em, pw);
+    var _chk=null;
+    try{ _chk=await Cloud.loginCheck(em); }catch(e0){ _chk=null; }   /* no SQL yet / offline: the local counter still holds */
+    if(_chk && _chk.ok===false && _chk.wait>0){ e.textContent=lkMsg(Math.ceil(_chk.wait)); return; }
+  }catch(e0){}
+  try{
+    try{
+      await Cloud.signIn(em, pw);
+    }catch(eSign){
+      /* a wrong password costs one strike; the server is asked first, the local copy is the fallback */
+      var _w=0;
+      try{ var _f=await Cloud.loginFail(em); if(_f && _f.wait>0) _w=Math.ceil(_f.wait); }catch(e1){}
+      var _w2=lkFail(em);
+      _w=Math.max(_w||0,_w2||0);
+      if(_w){ e.textContent=lkMsg(_w); return; }
+      throw eSign;
+    }
+    try{ await Cloud.loginOk(em); }catch(e1){}
+    lkClear(em);
     document.getElementById('lg-pass').value='';
     /* the sign-in pulls the whole register and merges it before the first screen is drawn: that is
        a network wait plus a second of work on a phone, and it used to be a dead login button */

@@ -56,6 +56,25 @@ window.Cloud=(function(){
     });
     return S;
   }
+  /* ---- login rate limit ----
+     Three failed attempts for one username lock it for a minute, then five, then fifteen. The
+     counter lives on the server (public.login_attempt) and is reached without a session, because
+     the whole point is to be there before anyone is signed in. A missing function (the SQL has not
+     been run) is not a lock-out: it throws and the caller falls back to its own local counter. */
+  async function rpcAnon(fn, body){
+    if(!configured()) throw new Error('الإعداد ناقص');
+    var r=await fetch(CFG.url+'/rest/v1/rpc/'+fn,{
+      method:'POST', cache:'no-store',
+      headers:{'apikey':CFG.key,'Authorization':'Bearer '+CFG.key,'Content-Type':'application/json'},
+      body:JSON.stringify(body||{})
+    });
+    if(!r.ok){ var j={}; try{ j=await r.json(); }catch(e){} var raw=errText(j,r.status); var er=new Error(friendly(raw)); er.raw=raw; er.status=r.status; throw er; }
+    var t=await r.text(); return t?JSON.parse(t):null;
+  }
+  async function loginCheck(u){ return await rpcAnon('clinic_login_check',{u:String(u||'')}); }
+  async function loginFail(u){ return await rpcAnon('clinic_login_fail',{u:String(u||'')}); }
+  async function loginOk(u){ return await rpcAnon('clinic_login_ok',{u:String(u||'')}); }
+
   // Re-authentication for exports: proves the password again without touching the session.
   async function recheck(pass){
     if(!configured()) throw new Error('الإعداد ناقص');
@@ -1049,7 +1068,7 @@ window.Cloud=(function(){
 
   loadSession();
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
-          signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
+          signIn:signIn, loginCheck:loginCheck, loginFail:loginFail, loginOk:loginOk, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
   pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, deleteUser:deleteUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, listCasesSince:listCasesSince, deletedSince:deletedSince, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           medTerms:medTerms,
