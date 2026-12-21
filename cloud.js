@@ -998,6 +998,27 @@ window.Cloud=(function(){
     if(live.indexOf(sid)<0) return true;      /* gone from the live rows: the delete is done */
     throw (bad || new Error('السحابة ما أكدتش الحذف'));
   }
+  /* A permanent delete erases the row's contents up there and keeps only its id, its type and the
+     deleted mark: the data is gone, and the bare mark is what tells every other device that this
+     case is gone, so a copy still sitting on another phone cannot come back on a later sync.
+     The work is done by a definer function that checks clinic_is_writer itself. */
+  async function rpcHard(id){
+    try{
+      var n=await api('/rest/v1/rpc/clinic_hard_delete',{method:'POST',body:JSON.stringify({p_ids:[String(id)]})});
+      return {ok:true, n:(n==null?null:Number(n))};
+    }catch(e){
+      var raw=String((e&&e.raw)||(e&&e.message)||'');
+      if(/could not choose|ambiguous/i.test(raw)) throw new Error('دالة الحذف النهائي متكررة بأكثر من تعريف في السحابة — لازم تتشال النسخة القديمة');
+      if((e&&e.status)===404 || /could not find the function|does not exist|schema cache|PGRST202/i.test(raw)) return {ok:false, missing:true};
+      throw e;
+    }
+  }
+  async function hardDelete(id){
+    if(!id) return {ok:true, n:0};
+    var r=await rpcHard(id);
+    _liveCache={at:0,ids:null};
+    return r;
+  }
   /* brings a soft-deleted case back, so a merge can be undone on every device too */
   async function restoreRow(id){
     var sid=String(id), r=null, bad=null;
@@ -1083,7 +1104,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, loginCheck:loginCheck, loginFail:loginFail, loginOk:loginOk, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, deleteUser:deleteUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, listCasesSince:listCasesSince, deletedSince:deletedSince, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+  pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, deleteUser:deleteUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, hardDelete:hardDelete, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, listCasesSince:listCasesSince, deletedSince:deletedSince, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           medTerms:medTerms,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,

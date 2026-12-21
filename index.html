@@ -1828,6 +1828,17 @@ tbody tr{transition:background-color .15s ease}
     </div>
   </div>
 </div>
+<div id="purgedlg" class="langdlg noprint" onclick="if(event.target===this)purgeCancel()">
+  <div class="langbox">
+    <div class="langt">حذف نهائي</div>
+    <div class="langh" style="line-height:1.9">الحالة دي هتتمسح خالص — من الجهاز ومن السحابة — ومش هترجع لا من السلة ولا من السحب.<br><b id="purgewho" style="color:#1f3864;display:block;margin-top:6px"></b></div>
+    <div id="purgeinfo" class="muted" style="font-size:11.5px;line-height:1.8;margin-top:4px"></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button id="purgego" onclick="purgeGo()" style="flex:1;background:#a3170f;color:#fff;border-radius:3px;padding:12px;font-weight:700">حذف نهائي</button>
+      <button class="ghost" style="flex:1" onclick="purgeCancel()">رجّع</button>
+    </div>
+  </div>
+</div>
 <div id="selfdlg" class="langdlg noprint" onclick="if(event.target===this)selfCancel()">
   <div class="langbox">
     <div class="langt">الاسم ده اسمك انت</div>
@@ -2771,6 +2782,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
   <div class="card noprint" id="trashcard">
     <div class="setrow-t">سلة المحذوفات (على الجهاز)</div>
     <div class="muted" style="margin:5px 0 10px;font-size:12px;line-height:1.8">كل حالة بتتحذف بتتحفظ هنا كاملة قبل ما تتشال، حتى لو ما وصلتش السحابة. آخر 200 حالة / 30 يوم.</div>
+    <div id="trashres" style="font-size:12px;line-height:1.8;margin:2px 0 6px"></div>
     <div id="trashlist" style="font-size:12.5px"></div>
   </div>
   <div class="card noprint" id="snapcard">
@@ -2846,8 +2858,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k62"></script>
-<script src="cloud.js?v=20261219k62"></script>
+<script src="medterms.js?v=20261219k63"></script>
+<script src="cloud.js?v=20261219k63"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4888,20 +4900,152 @@ function trashPush(r, by){
   trashSave(a);
   try{ trashRender(); }catch(e){}
 }
+/* the permanent delete keeps its own state per row, keyed by the entry's own time, so a rerender
+   never moves a «بيتحذف…» or a failure line onto a different case */
+var PURGE_ST={};
+function trashKey(e){ return String((e&&e.at)||'')+'|'+String(((e&&e.row)||[])[13]||''); }
+function purgeStClear(k){ try{ delete PURGE_ST[k]; }catch(e){} }
 function trashRender(){
   var box=document.getElementById('trashlist'); if(!box) return;
   if(MY_ROLE==='manager'){ box.innerHTML=''; return; }
   var a=trashAll();
+  var res=document.getElementById('trashres');
+  if(res && res.getAttribute('data-keep')!=='1'){ res.innerHTML=''; res.removeAttribute('data-keep'); }
   if(!a.length){ box.innerHTML='<div class="muted">مفيش حالات محذوفة على الجهاز.</div>'; return; }
+  var mayPurge=canWrite();
   box.innerHTML=a.map(function(e,i){
     var r=e.row||[];
+    var k=trashKey(e), st=PURGE_ST[k]||null, busy=!!(st&&st.state==='busy');
     var dt=fmtDT(String(r[4]||'').replace('T',' '));
     var at=fmtDT(new Date(e.at).toISOString().replace('T',' ').slice(0,19));
-    return '<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:9px 0">'+
+    var line='';
+    if(st && st.msg) line='<div style="font-size:11px;line-height:1.75;margin-top:5px;color:'+(st.state==='err'?'#a3170f':'#1c7a3a')+'">'+esc(st.msg)+'</div>';
+    var btns='<div style="display:flex;gap:6px;flex:0 0 auto;align-items:center">'+
+      '<button class="ghost" style="padding:7px 12px;font-size:12px"'+(busy?' disabled':'')+' onclick="trashRestore('+i+',this)">رجّع</button>'+
+      (mayPurge?'<button class="del" style="padding:7px 12px;font-size:12px"'+(busy?' disabled':'')+' onclick="purgeAsk('+i+')">'+(busy?'بيتحذف…':'حذف نهائي')+'</button>':'')+
+      '</div>';
+    return '<div style="display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding:9px 0">'+
       '<div style="flex:1;min-width:0"><b style="display:block;font-size:13.5px;color:var(--ink)">'+esc(r[0]||'—')+'</b>'+
-      '<span class="muted" style="font-size:11px;line-height:1.7">'+(r[1]?esc(String(r[1]))+' · ':'')+'الحالة: <span dir="ltr">'+esc(dt)+'</span><br>اتشالت: <span dir="ltr">'+esc(at)+'</span>'+(e.by==='cloud'?' · اتحذفت من السحابة':'')+'</span></div>'+
-      '<button class="ghost" style="padding:7px 14px;font-size:12px;flex:0 0 auto" onclick="trashRestore('+i+',this)">رجّع</button></div>';
+      '<span class="muted" style="font-size:11px;line-height:1.7">'+(r[1]?esc(String(r[1]))+' · ':'')+'الحالة: <span dir="ltr">'+esc(dt)+'</span><br>اتشالت: <span dir="ltr">'+esc(at)+'</span>'+(e.by==='cloud'?' · اتحذفت من السحابة':'')+'</span>'+line+'</div>'+
+      btns+'</div>';
   }).join('');
+}
+/* ---------- الحذف النهائي ----------
+   A permanent delete is asked for, named, then done cloud first: the cloud row's contents are
+   erased, and only then is the copy on this device dropped. If the cloud refuses, nothing local is
+   touched and the row stays in the bin with the reason on it. A case the cloud never held has
+   nothing up there to erase, so it is removed here after checking that the cloud really has no row
+   for it. */
+var _purgeIdx=null;
+function purgeAsk(i){
+  if(!canWrite()){ toast('الحساب ده للعرض بس'); return; }
+  var a=trashAll(), e=a[i]; if(!e) return;
+  var r=e.row||[];
+  _purgeIdx=i;
+  var who=document.getElementById('purgewho');
+  if(who) who.textContent=String(r[0]||'—')+(r[1]?(' · كود '+String(r[1])):'')+(String(r[4]||'').trim()?(' · '+fmtDT(String(r[4]).replace('T',' '))):'');
+  var info=document.getElementById('purgeinfo');
+  if(info){
+    info.textContent='ده مش زي الحذف العادي: مفيش رجوع بعد كده. لو السحابة رفضت، الحالة هتفضل في السلة زي ما هي.';
+  }
+  var b=document.getElementById('purgego'); if(b) b.disabled=false;
+  var d=document.getElementById('purgedlg'); if(d) d.classList.add('on');
+}
+function purgeCancel(){ _purgeIdx=null; var d=document.getElementById('purgedlg'); if(d) d.classList.remove('on'); }
+function purgeMatch(list, r){
+  var want=''; try{ want=pairKeyOf(r); }catch(e){}
+  var nmk=nameKey(r[0]), cdk=codeKey(r[1]), mn=String(r[4]||'').slice(0,16);
+  var same=[];
+  for(var i=0;i<(list||[]).length;i++){
+    var o=list[i]; if(!o) continue;
+    var pr=null; try{ pr=Cloud.toRecord(o); }catch(e){}
+    if(!pr) continue;
+    var k=''; try{ k=pairKeyOf(pr); }catch(e){}
+    if(k && want && k===want) return o;
+    var oN=nameKey(pr[0]), oC=codeKey(pr[1]), oM=String(pr[4]||'').slice(0,16);
+    if(nmk && oN===nmk && cdk && oC===cdk) same.push(o);
+    else if(nmk && oN===nmk && !cdk && !oC && oM===mn) same.push(o);
+  }
+  return same.length===1?same[0]:null;
+}
+async function purgeOne(e){
+  var r=(e&&e.row)||[];
+  if(!hasSession()) throw new Error('محتاج تسجيل دخول للسحابة — الحذف النهائي بيمسح من السحابة الأول');
+  if(!canSync()) throw new Error('الحساب ده مش مسموح له يمسح');
+  if(!window.Cloud || !Cloud.hardDelete) throw new Error('السحابة مش متاحة في النسخة دي');
+  var id=String(r[13]||''), used='', n=0, list=null;
+  if(id){
+    var a=await Cloud.hardDelete(id);
+    if(a && a.missing) throw new Error('دالة الحذف النهائي مش موجودة في السحابة — الـSQL محتاج يتشغّل');
+    if(a && a.ok && a.n>0){ used=id; n=a.n; }
+  }
+  if(!n){
+    /* the row up there may carry another id: the same man, the same code, the same minute */
+    list=await Cloud.listDeleted(500).catch(function(){ return null; });
+    if(list===null) throw new Error('قايمة المحذوفات ما جتش من السحابة');
+    var hit=purgeMatch(list, r);
+    if(hit){
+      var b=await Cloud.hardDelete(hit.id);
+      if(b && b.missing) throw new Error('دالة الحذف النهائي مش موجودة في السحابة — الـSQL محتاج يتشغّل');
+      if(b && b.ok && b.n>0){ used=String(hit.id); n=b.n; }
+    }
+  }
+  if(!n){
+    /* nothing was erased: it is only safe to drop it here once the cloud is shown to have no row */
+    var live=await Cloud.liveIds(true);
+    if(id && live.indexOf(id)>=0) throw new Error('الحالة لسه ظاهرة في السحابة');
+    if(!list) list=await Cloud.listDeleted(500).catch(function(){ return null; });
+    if(list===null) throw new Error('قايمة المحذوفات ما جتش من السحابة');
+    if(purgeMatch(list, r)) throw new Error('فيه صف للحالة في السحابة ومااتمسحش');
+    return {inCloud:false, id:id};
+  }
+  var chk=await Cloud.listDeleted(500).catch(function(){ return null; });
+  if(chk){
+    var row=null;
+    for(var i=0;i<chk.length;i++){ if(chk[i] && String(chk[i].id)===String(used)){ row=chk[i]; break; } }
+    if(row && String(row.person_name||'').trim()!=='') throw new Error('السحابة مسحت بس الاسم لسه موجود');
+  }
+  return {inCloud:true, id:used};
+}
+async function purgeGo(){
+  var i=_purgeIdx; purgeCancel();
+  if(i===null) return;
+  if(!canWrite()){ toast('الحساب ده للعرض بس'); return; }
+  var a=trashAll(), e=a[i]; if(!e) return;
+  var r=e.row||[], k=trashKey(e), nm=String(r[0]||'—');
+  var b=document.getElementById('purgego'); if(b) b.disabled=true;
+  PURGE_ST[k]={state:'busy',msg:'بيتحذف من السحابة…'};
+  trashRender();
+  var res=null, err=null;
+  try{ res=await purgeOne(e); }catch(x){ err=x; }
+  if(err){
+    var why=(err&&err.raw)?whyAr(err.raw):String((err&&err.message)||'').trim();
+    if(err&&err.raw&&/42501|row-level security/i.test(String(err.raw))) why='السحابة رفضت — الحساب ده مش مسموح له يمسح نهائي (42501)';
+    if(!why) why='السحابة رفضت الطلب';
+    PURGE_ST[k]={state:'err',msg:'ما اتمسحتش — '+why+' · الحالة فضلت في السلة زي ما هي'};
+    try{ toast('ما اتمسحتش — الحالة فضلت زي ما هي'); }catch(x){}
+    try{ trashRender(); }catch(x){}
+    return;
+  }
+  /* the cloud let go of it: now the copy on this device */
+  try{
+    var a2=trashAll().filter(function(x){ return trashKey(x)!==k; });
+    trashSave(a2);
+    var cid=String((res&&res.id)||r[13]||'');
+    if(cid){
+      try{ tombTryForget(cid); }catch(x){}
+      try{ if(DB.undel && DB.undel[cid]){ delete DB.undel[cid]; save(); } }catch(x){}
+    }
+  }catch(x){}
+  purgeStClear(k);
+  var box=document.getElementById('trashres');
+  if(box){
+    box.setAttribute('data-keep','1');
+    box.innerHTML='<div style="color:#1c7a3a">اتشالت نهائي: <b>'+esc(nm)+'</b> ✓ — '+
+      (res&&res.inCloud?'مش موجودة في السحابة ولا هترجع من أي جهاز.':'مكنتش في السحابة أصلاً، واتشالت من الجهاز.')+'</div>';
+  }
+  try{ trashRender(); }catch(x){}
+  try{ toast('اتشالت نهائي ✓'); }catch(x){}
 }
 function trashRestore(i,btn){
   if(MY_ROLE==='manager') return;
@@ -10607,7 +10751,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k62';
+var BUILD='20261219k63';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
