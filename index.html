@@ -51,8 +51,8 @@ button{border:0;border-radius:11px;padding:13px;font-size:16px;font-weight:700;f
    Nothing inside the app uses it — tables and reports stay on a plain background. */
 #login{background:var(--paper)}
 #login::before{content:'';position:absolute;inset:-12px;background:url('login-bg.jpg') center -262px/auto 130% no-repeat;filter:blur(6px) saturate(.9);pointer-events:none;
-  -webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.30) 0%,rgba(0,0,0,.30) 34%,rgba(0,0,0,.24) 47%,rgba(0,0,0,.19) 60%,rgba(0,0,0,.19) 100%);
-  mask-image:linear-gradient(180deg,rgba(0,0,0,.30) 0%,rgba(0,0,0,.30) 34%,rgba(0,0,0,.24) 47%,rgba(0,0,0,.19) 60%,rgba(0,0,0,.19) 100%)}
+  -webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.30) 0%,rgba(0,0,0,.30) 34%,rgba(0,0,0,.31) 50%,rgba(0,0,0,.34) 62%,rgba(0,0,0,.34) 100%);
+  mask-image:linear-gradient(180deg,rgba(0,0,0,.30) 0%,rgba(0,0,0,.30) 34%,rgba(0,0,0,.31) 50%,rgba(0,0,0,.34) 62%,rgba(0,0,0,.34) 100%)}
 #login::after{content:'';position:absolute;inset:0;pointer-events:none;background:rgba(247,245,240,.12)}
 #login>.card{position:relative;z-index:2}
 .gate.hide{display:none!important}
@@ -283,6 +283,11 @@ table.det tr.wkrow.sep>td{background:#1f3864;color:#fff;font-size:12px}
 .syncflag.hide{display:none!important}
 .syncflag{position:fixed;top:0;left:0;right:0;z-index:80;background:#a0442a;color:#fff;display:flex;align-items:center;gap:10px;padding:9px 12px;font-size:12.5px;line-height:1.5;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .syncflag span{flex:1;min-width:0}
+/* two separate things can be wrong at once — a lapsed session and a delete that never went up — and
+   welding them into one sentence read as nonsense. Each gets its own line. */
+.sflines{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#syncflag-t2{font-size:11.5px;opacity:.95;border-top:1px solid rgba(255,255,255,.4);padding-top:4px}
+#syncflag-t2.hide{display:none!important}
 .syncflag button{background:#fff;color:#a0442a;border:none;border-radius:3px;padding:6px 12px;font-size:12px;font-weight:700;flex:0 0 auto}
 /* the browser's own pull-to-refresh reloads the page and lands him on الرئيسية. It is off here;
    pulling down at the top of a screen refreshes the data instead (see ptrInit). */
@@ -1843,7 +1848,7 @@ tbody tr{transition:background-color .15s ease}
   </div>
 </div>
 
-<div id="syncflag" class="syncflag hide"><span id="syncflag-t"></span><button id="syncflag-del" class="hide" onclick="dropUndated()">امسحها</button><button id="syncflag-retry" onclick="syncRetryNow()">حاول تاني</button></div>
+<div id="syncflag" class="syncflag hide"><div class="sflines"><span id="syncflag-t"></span><span id="syncflag-t2" class="hide"></span></div><button id="syncflag-del" class="hide" onclick="dropUndated()">امسحها</button><button id="syncflag-retry" onclick="syncRetryNow()">حاول تاني</button></div>
 <div id="ptrchip" class="ptrchip"></div>
 
 <div id="drawer" class="drawer noprint" onclick="if(event.target===this)closeDrawer()">
@@ -2841,8 +2846,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k56"></script>
-<script src="cloud.js?v=20261219k56"></script>
+<script src="medterms.js?v=20261219k57"></script>
+<script src="cloud.js?v=20261219k57"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4236,7 +4241,7 @@ async function runSync(){
     try{ await lpFlush(); }catch(e){}      /* periods go up after the case row they belong to exists */
     OFFLINE=false;
     if(UNDATED && UNDATED.length) undatedFlag();
-    else if(!TR.err) syncFlag(delStuckMsg()||'');
+    else if(!TR.err){ syncFlag(''); syncFlag2(delStuckMsg()||''); }
     syncTrace(TR);
     if(_needPush && !_pushFail && !TR.err){
       /* everything this device held has been confirmed by the cloud: the next sync is a small
@@ -4275,7 +4280,12 @@ function syncFlag(msg,force){
   if(!el||!t) return;
   var db=document.getElementById('syncflag-del'); if(db) db.classList.add('hide');
   if(SESS_FLAG){ SESS_FLAG=false; syncBtn('حاول تاني','syncRetryNow()'); }
-  if(!msg || (!force && !canSync())){ el.classList.add('hide'); t.textContent=''; return; }
+  if(!msg || (!force && !canSync())){
+    t.textContent='';
+    var t2=document.getElementById('syncflag-t2');
+    if(!(t2 && !t2.classList.contains('hide'))) el.classList.add('hide');   /* the other line still has something to say */
+    return;
+  }
   t.textContent=msg; el.classList.remove('hide');
 }
 /* ---------- the session ----------
@@ -4285,6 +4295,14 @@ function syncFlag(msg,force){
 var SESS_FLAG=false, _refT=null;
 /* the retry button is named. Relabelling «the first button in the bar» put «حاول تاني» on the
    delete button as well, so the bar showed the same button twice. */
+/* the second line: what happened to the delete, kept apart from the session notice above it */
+function syncFlag2(msg){
+  var el=document.getElementById('syncflag'), t2=document.getElementById('syncflag-t2');
+  if(!t2) return;
+  if(!msg){ t2.classList.add('hide'); t2.textContent=''; return; }
+  t2.textContent=msg; t2.classList.remove('hide');
+  if(el) el.classList.remove('hide');
+}
 function syncBtn(label, fn){
   try{
     var b=document.getElementById('syncflag-retry');
@@ -10589,7 +10607,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k56';
+var BUILD='20261219k57';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11340,12 +11358,18 @@ function tombTriesSet(o){ try{ localStorage.setItem(TOMB_TRY_KEY, JSON.stringify
 function tombTryForget(id){ var o=tombTries(); if(o[String(id)]){ delete o[String(id)]; tombTriesSet(o); } }
 function tombTryForgetAll(){ try{ localStorage.removeItem(TOMB_TRY_KEY); }catch(e){} }
 function delStuckFlag(errMsg){
-  var msg=whyAr(errMsg)+' · الحالة اتشالت من هنا، وجربت '+TOMB_MAX_TRY+' مرات ووقفت. دوس «حاول تاني» لو عايز أجرب من تاني.';
+  var why=whyAr(errMsg);
+  /* the session itself is said on the line above; repeating it here is what made one long sentence
+     out of two different problems */
+  var isSession=/انتهت الجلسة|سجّل الدخول/.test(String(why||''));
+  var msg='حذف حالة ما وصلش للسحابة بعد '+TOMB_MAX_TRY+' محاولات'+(isSession?'':(' ('+why+')'))+'. '
+    +'الحالة لسه موجودة في السحابة وعلى الأجهزة التانية، ومتشالة من الجهاز ده، ومحفوظة في سلة المحذوفات ٣٠ يوم. '
+    +'«حاول تاني» يعيد المحاولة.';
   try{ localStorage.setItem('kandil_del_stuck', JSON.stringify({at:Date.now(), msg:msg, err:String(errMsg||'')})); }catch(e){}
-  try{ syncFlag(msg,true); }catch(e){}
+  try{ syncFlag2(msg); }catch(e){}
 }
 function delStuckMsg(){ try{ var o=JSON.parse(localStorage.getItem('kandil_del_stuck')||'null'); return (o&&o.msg)||''; }catch(e){ return ''; } }
-function delStuckClear(){ try{ localStorage.removeItem('kandil_del_stuck'); }catch(e){} }
+function delStuckClear(){ try{ localStorage.removeItem('kandil_del_stuck'); }catch(e){} try{ syncFlag2(''); }catch(e){} }
 async function tombFlush(){
   var t=tombstones().filter(function(id){ return String(id).indexOf('k:')!==0; });
   if(!t.length) return {sent:0, failed:0, error:''};
