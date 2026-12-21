@@ -2823,8 +2823,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k40"></script>
-<script src="cloud.js?v=20261219k40"></script>
+<script src="medterms.js?v=20261219k41"></script>
+<script src="cloud.js?v=20261219k41"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -9588,13 +9588,13 @@ function permGridHtml(cur,key){
   var h='';
   PERM_SECS.forEach(function(sec){
     var v=(cur&&cur[sec[0]])||'none';
-    h+='<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)">'
+    h+='<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">'
       +'<div style="flex:1;min-width:0;font-size:13px;color:var(--ink)">'+sec[1]+'</div>'
-      +'<div style="display:flex;gap:4px">'
+      +'<select onchange="permPick(\''+key+'\',\''+sec[0]+'\',this.value,1)" style="width:126px;flex:0 0 auto;padding:7px 8px;font-size:12.5px;border-radius:8px">'
       +PERM_STATES.map(function(st){
-         return '<button class="pbtn'+(v===st[0]?' on':'')+'" onclick="permPick(\''+key+'\',\''+sec[0]+'\',\''+st[0]+'\')">'+st[1]+'</button>';
+         return '<option value="'+st[0]+'"'+(v===st[0]?' selected':'')+'>'+st[1]+'</option>';
        }).join('')
-      +'</div></div>';
+      +'</select></div>';
   });
   return h;
 }
@@ -9607,11 +9607,11 @@ function permRender(key){
     :'<div style="margin-top:8px;display:flex;gap:6px"><button class="primary" style="padding:6px 14px;font-size:12.5px" onclick="permSaveUser(\''+key+'\')">حفظ الصلاحيات</button>'
      +'<button class="ghost" style="padding:6px 12px;font-size:12.5px" onclick="permClose(\''+key+'\')">إلغاء</button></div>');
 }
-function permPick(key,sec,st){
+function permPick(key,sec,st,quiet){
   var cur=(key==='nu')?PERM_DRAFT.nu:(PERM_DRAFT.users[key]=PERM_DRAFT.users[key]||permDefaults('manager'));
   if(!cur) cur=PERM_DRAFT.nu=permDefaults('manager');
   cur[sec]=st;
-  permRender(key);
+  if(!quiet) permRender(key);
 }
 function permPreset(kind){
   if(kind==='all') PERM_DRAFT.nu={inj:'edit',pat:'edit',add:'edit',rep:'edit',set:'edit'};
@@ -10450,7 +10450,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k40';
+var BUILD='20261219k41';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
