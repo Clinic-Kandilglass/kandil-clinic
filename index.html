@@ -2830,8 +2830,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k42"></script>
-<script src="cloud.js?v=20261219k42"></script>
+<script src="medterms.js?v=20261219k43"></script>
+<script src="cloud.js?v=20261219k43"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -2872,7 +2872,16 @@ function load(){
   rebuildEmps();
   try{ clearGarbledOnce(); }catch(e){}
 }
-function save(){ _dbv=(_dbv||0)+1; try{ localStorage.setItem(KEY,JSON.stringify(DB)); }catch(e){ toast('المساحة اتملت، نزّل نسخة احتياطية'); } try{ if(window.medNums) window.medNums(); }catch(e){} }
+/* A local change that the cloud has not confirmed yet. The push needs the cloud's own list to
+   compare against (that is how a new row is told apart from a row the cloud already has), so a
+   sync only downloads that list when there is something local to push — the live reader stays
+   incremental. Anything saved while the app is writing cloud rows back down is not a local
+   change and must not set this. */
+var PUSH_DIRTY=false, _cloudWrite=0, PUSHV_KEY='kandil_pushv_v1';
+function pushDirtySet(on){ PUSH_DIRTY=!!on; try{ if(on) localStorage.setItem('kandil_dirty_v1','1'); else localStorage.removeItem('kandil_dirty_v1'); }catch(e){} }
+try{ PUSH_DIRTY=(localStorage.getItem('kandil_dirty_v1')==='1'); }catch(e){}
+function cloudSave(){ _cloudWrite++; try{ save(); }finally{ _cloudWrite--; } }
+function save(){ if(!_cloudWrite) pushDirtySet(true); _dbv=(_dbv||0)+1; try{ localStorage.setItem(KEY,JSON.stringify(DB)); }catch(e){ toast('المساحة اتملت، نزّل نسخة احتياطية'); } try{ if(window.medNums) window.medNums(); }catch(e){} }
 function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),1900); }
 function rowsOf(r){ return r==='pat'?DB.p:DB.i; }
 /* a typed date becomes YYYY-MM-DD. Day first (12/12/2026) is what he writes; the year-first
@@ -4007,6 +4016,7 @@ var _syncT=null, _syncing=false, _syncAgain=false, _syncRetryT=null, _syncAt=0;
 function hasSession(){ return (typeof Cloud!=='undefined' && Cloud.session && !!Cloud.session()); }
 function canSync(){ return hasSession() && canWrite(); }      /* uploads */
 function canPull(){ return hasSession() && canRead(); }        /* reads, every role */
+var _fullAt=0, FULL_GAP=45000;
 function scheduleSync(ms){
   if(!canSync()){
     if(!hasSession() && MY_ROLE) sessionFlag();   /* was signed in, session gone: say so */
@@ -4050,6 +4060,7 @@ async function runSync(){
   }
   _syncing=true; _syncAt=Date.now();
   var TR={at:Date.now(), cloud:0, local:(DB.i||[]).length+(DB.p||[]).length, missing:0, changed:0, new:0, upd:0, err:''};
+  var _pushFail=false;
   try{
     await tombFlush();
     var _t=tombstones();
@@ -4058,7 +4069,19 @@ async function runSync(){
     /* take what the cloud says before pushing anything: a stale local copy must never be
        the thing that overwrites a flag another device already set */
     try{
-      var pr0=await pullCloud({since:pullSince()});
+      /* Uploading needs the cloud's own list to compare against: that comparison is how a new row
+         is told apart from a row the cloud already has. The live reader does not need it, so the
+         full download happens only when this device has a local change waiting to go up — and
+         never more often than once every FULL_GAP, so a push that keeps failing cannot turn into a
+         download loop. */
+      var _pushv=null; try{ _pushv=localStorage.getItem(PUSHV_KEY); }catch(e){}
+      var _needPush=(PUSH_DIRTY || _pushv!=='2');
+      if(_needPush && _fullAt && Date.now()-_fullAt<FULL_GAP){
+        _needPush=false;
+        try{ setTimeout(function(){ scheduleSync(300); }, Math.max(1500,FULL_GAP-(Date.now()-_fullAt)+200)); }catch(e){}
+      }
+      if(_needPush) _fullAt=Date.now();
+      var pr0=await pullCloud({since:_needPush?null:pullSince()});
       /* a pull identical to the one already applied changes nothing: no merge, no write of the
          whole database, no redraw of the list and the report. The local row count is part of the
          signature, so a device that lost its copy still goes through the merge and gets it back. */
@@ -4078,7 +4101,7 @@ async function runSync(){
         if((pr0.deleted||[]).length){ dropDeleted(pr0.deleted); }
       }
     }catch(e){}
-    var d=(pr0 && pr0.incremental===false && pr0.rows)
+    var d=(_needPush && pr0 && pr0.rows)
       ? await Cloud.diff(DB, pr0.rows)
       : {cloud:0, missing:[], changed:[], deletedLocal:[], localOnly:[]};
     TR.cloud=d.cloud||0; TR.missing=(d.missing||[]).length; TR.changed=(d.changed||[]).length;
@@ -4131,7 +4154,7 @@ async function runSync(){
       } else {
         var pu=await Cloud.pushUpdates(d.changed);
         TR.upd=(pu&&pu.updated)||0;
-        if(pu && pu.failed && pu.failed.length){
+        if(pu && pu.failed && pu.failed.length){ _pushFail=true;
           /* a change the cloud did not confirm stays queued: the next sync offers it again, and he
              is told instead of seeing a counter that says everything went up */
           var _why=String((pu&&pu.error)||'');
@@ -4150,6 +4173,12 @@ async function runSync(){
     if(UNDATED && UNDATED.length) undatedFlag();
     else if(!TR.err) syncFlag(delStuckMsg()||'');
     syncTrace(TR);
+    if(_needPush && !_pushFail && !TR.err){
+      /* everything this device held has been confirmed by the cloud: the next sync is a small
+         incremental read again */
+      pushDirtySet(false);
+      try{ localStorage.setItem(PUSHV_KEY,'2'); }catch(e){}
+    }
     if(_syncRetryT){ clearTimeout(_syncRetryT); _syncRetryT=null; }
     var pv=document.getElementById('cl-preview');
     var expTab=document.getElementById('tab-exp');
@@ -10458,7 +10487,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k42';
+var BUILD='20261219k43';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10507,7 +10536,7 @@ function dropDeleted(deleted){
     return true;
   }
   DB.p=(DB.p||[]).filter(keep); DB.i=(DB.i||[]).filter(keep);
-  if(n) save();
+  if(n) cloudSave();
   return n;
 }
 /* ---------- what the cloud has confirmed, and what has since vanished ----------
@@ -10532,7 +10561,7 @@ function applyChangedRows(recs){
     else { box.unshift(rec); added++; }
   });
   if(added||upd){
-    save();
+    cloudSave();
     try{ rebuildEmps(); renderList(); renderReports(); homeFill(); }catch(e){}
   }
   return {added:added, upd:upd};
@@ -10566,7 +10595,7 @@ function dropVanished(rows){
   var cut=0;
   function take(r){ if(r && r[13] && g[r[13]]){ if(undelHas(r[13])) return true; trashPush(r,'cloud'); cut++; return false; } return true; }
   DB.i=(DB.i||[]).filter(take); DB.p=(DB.p||[]).filter(take);
-  if(cut){ save(); try{ toast('اتشالت '+cut+' حالة كانت اتحذفت من السحابة'); }catch(e){} }
+  if(cut){ cloudSave(); try{ toast('اتشالت '+cut+' حالة كانت اتحذفت من السحابة'); }catch(e){} }
   return cut;
 }
 function applyCloudRows(rows, quiet, deleted){
@@ -11321,7 +11350,7 @@ function mergeCloud(cloudRecs){
   out.forEach(function(r){ if(r[5]==='ادعاء اصابة عمل') inj.push(r); else pat.push(r); });
   DB.i=inj; DB.p=pat;
   var changed=(before!==JSON.stringify([inj,pat]));
-  if(changed) save();
+  if(changed) cloudSave();
   return {total:out.length, dropped:dropped, adopted:adopted, same:same,
           localOnly:localOnly.length, changed:changed};
 }
