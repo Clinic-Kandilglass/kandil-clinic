@@ -50,8 +50,8 @@ button{border:0;border-radius:11px;padding:13px;font-size:16px;font-weight:700;f
    The card stays solid, so the logo, the fields, the button and the red message keep full contrast.
    Nothing inside the app uses it — tables and reports stay on a plain background. */
 #login{background:var(--paper)}
-#login::before{content:'';position:absolute;inset:-12px;background:url('login-bg.jpg') center -140px/auto 125% no-repeat;filter:blur(9px) saturate(.85);opacity:.40;pointer-events:none}
-#login::after{content:'';position:absolute;inset:0;background:rgba(247,245,240,.60);pointer-events:none}
+#login::before{content:'';position:absolute;inset:-12px;background:url('login-bg.jpg') center -140px/auto 125% no-repeat;filter:blur(6px) saturate(.85);opacity:.50;pointer-events:none}
+#login::after{content:'';position:absolute;inset:0;background:rgba(247,245,240,.50);pointer-events:none}
 #login>.card{position:relative;z-index:2}
 .gate.hide{display:none!important}
 body.ro #t-add,body.ro #t-emp{display:none}
@@ -2839,8 +2839,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k51"></script>
-<script src="cloud.js?v=20261219k51"></script>
+<script src="medterms.js?v=20261219k52"></script>
+<script src="cloud.js?v=20261219k52"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10587,7 +10587,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k51';
+var BUILD='20261219k52';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
