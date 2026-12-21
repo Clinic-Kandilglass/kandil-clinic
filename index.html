@@ -2859,8 +2859,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k67"></script>
-<script src="cloud.js?v=20261219k67"></script>
+<script src="medterms.js?v=20261219k68"></script>
+<script src="cloud.js?v=20261219k68"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10831,7 +10831,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k67';
+var BUILD='20261219k68';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11681,6 +11681,7 @@ async function tombFlush(){
   } else if(sent) delStuckClear();
   if(retryable && !_syncRetryT) _syncRetryT=setTimeout(function(){ _syncRetryT=null; runSync(); },15000);
   if(dropped || sent){
+    try{ localStorage.setItem('kandil_del_done', JSON.stringify({n:dropped+sent, at:Date.now()})); }catch(e){}
     try{ diagQueuedDeletes(); diagDeletesDone(dropped+sent); }catch(e){}
   }
   return {sent:sent, failed:failed, error:firstErr, stuck:stuck, dropped:dropped};
@@ -11949,7 +11950,14 @@ async function diagRun(btn){
     line('على الجهاز: '+(DB.i||[]).length+' إصابة · '+(DB.p||[]).length+' مريض');
     try{
       var pend=tombstones().filter(function(id){ return String(id).indexOf('k:')!==0; });
-      line('حذف مستني الرفع للسحابة: '+pend.length+(pend.length?(' — '+pend.slice(0,3).join(' · ')):''));
+      var _tr=tombTries();
+      line('حذف مستني الرفع للسحابة: '+pend.length+(pend.length?(' — '+pend.slice(0,3).map(function(id){
+        var n=((_tr[String(id)]||{}).n)||0; return String(id).slice(0,8)+(n?(' ('+n+' محاولات)'):'');
+      }).join(' · ')):' ✓'));
+      /* the queue reaching zero is a thing that happened, not just an absence: it is recorded here
+         so he can open this screen and see that the deletes he made did land */
+      var _dn=null; try{ _dn=JSON.parse(localStorage.getItem('kandil_del_done')||'null'); }catch(e){}
+      if(!pend.length && _dn) line('آخر تأكيد حذف: '+_dn.n+' حالة اتأكدت في السحابة — '+new Date(Number(_dn.at)).toLocaleString('ar-EG-u-nu-latn'));
     }catch(e){}
     try{
       var te=JSON.parse(localStorage.getItem('kandil_trash_err')||'null');
