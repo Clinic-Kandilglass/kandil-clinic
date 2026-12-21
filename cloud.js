@@ -454,6 +454,13 @@ window.Cloud=(function(){
     await api('/rest/v1/app_user?user_id=eq.'+encodeURIComponent(id),{method:'PATCH',
       headers:{'Prefer':'return=minimal'},body:JSON.stringify(patch)});
   }
+  /* حذف الحساب بالكامل: دالة على السيرفر بتشيل صف الحساب وسجل الدخول بتاعه في خطوة واحدة.
+     الحساب المالك مرفوض فيها، وكذلك حسابك انت. */
+  async function deleteUser(id){
+    await api('/rest/v1/rpc/clinic_delete_user',{method:'POST',
+      headers:{'Prefer':'return=minimal'},body:JSON.stringify({uid:id})});
+    return true;
+  }
   async function listCases(){
     var out=[], from=0;
     for(;;){
@@ -1044,7 +1051,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, listCasesSince:listCasesSince, deletedSince:deletedSince, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+  pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, deleteUser:deleteUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, listCasesSince:listCasesSince, deletedSince:deletedSince, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           medTerms:medTerms,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,

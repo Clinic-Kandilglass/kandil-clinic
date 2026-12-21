@@ -135,6 +135,7 @@ th{background:#f5f8fd;color:#3b4a66;font-size:11.5px}
 .accpanel{display:none;padding:2px 2px 12px;border-bottom:1px solid var(--line);background:#fdfcfa;border-radius:0 0 10px 10px}
 .accpanel.on{display:block}
 .accbtn{padding:5px 10px;font-size:12px;border-radius:8px;border:1px solid #d8dbe2;background:#fff;color:#3d4f68;cursor:pointer;white-space:nowrap}
+.accbtn.danger{color:#a3170f;border-color:#e7c9c6}
 .tfbtn{padding:5px 12px;font-size:12px;border-radius:8px;border:1px solid #d8dbe2;background:#fff;color:#3d4f68;font-weight:700;cursor:pointer}
 .tfbtn.on{background:#1f3864;border-color:#1f3864;color:#fff}
 .csrow{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #f1e8d8}
@@ -2831,8 +2832,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k44"></script>
-<script src="cloud.js?v=20261219k44"></script>
+<script src="medterms.js?v=20261219k45"></script>
+<script src="cloud.js?v=20261219k45"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4019,8 +4020,11 @@ function submitWeek(){
 /* ---------- background sync: a saved case goes up by itself ---------- */
 var _syncT=null, _syncing=false, _syncAgain=false, _syncRetryT=null, _syncAt=0;
 function hasSession(){ return (typeof Cloud!=='undefined' && Cloud.session && !!Cloud.session()); }
-function canSync(){ return hasSession() && canWrite(); }      /* uploads */
-function canPull(){ return hasSession() && canRead(); }        /* reads, every role */
+/* a stopped or deleted account is signed out on the spot and the app stays shut behind the login
+   screen: no pull, no push, nothing drawn from the copy on the device */
+var STOPPED=false;
+function canSync(){ return !STOPPED && hasSession() && canWrite(); }      /* uploads */
+function canPull(){ return !STOPPED && hasSession() && canRead(); }        /* reads, every role */
 var _fullAt=0, FULL_GAP=45000;
 function scheduleSync(ms){
   if(!canSync()){
@@ -9751,6 +9755,7 @@ async function refreshUsers(){
         +'<span style="font-size:11.5px">'+roleLabel(u.role)+(on?'':' · موقوف')+'</span>'
         +'<span style="display:block;font-size:11px;color:#7a879e;margin-top:2px">'+sum+'</span></div>'
         +(owner?'':'<button class="accbtn" onclick="event.stopPropagation();toggleUser(\''+u.user_id+'\','+(on?'false':'true')+')">'+(on?'إيقاف':'تفعيل')+'</button>')
+        +(owner?'':'<button class="accbtn danger" onclick="event.stopPropagation();deleteUserAccount(\''+u.user_id+'\',this)">حذف</button>')
         +(owner?'':'<span class="accchev">▸</span>')
         +'</div>'
         +(owner?'':'<div class="accpanel" id="u-perm-'+u.user_id+'"></div>');
@@ -9798,6 +9803,31 @@ async function toggleUser(id, active){
     toast(active?'اتفعّل':'اتوقف — مش هيشوف حاجة');
     refreshUsers();
   }catch(e){ toast((e&&e.message)||'مش عارف أعدّل الحساب'); }
+}
+/* Deleting is not stopping: the account row and the login itself go, so the username can be used
+   again. Two taps: the first arms the button, the second deletes. The owner's own account has no
+   such button, and the server refuses it anyway. */
+async function deleteUserAccount(id, btn){
+  if(MY_ROLE!=='owner'){ toast('الحساب ده مش مالك'); return; }
+  if(!btn) return;
+  if(btn.getAttribute('data-armed')!=='1'){
+    btn.setAttribute('data-armed','1');
+    btn.textContent='متأكد؟';
+    setTimeout(function(){ try{ btn.removeAttribute('data-armed'); btn.textContent='حذف'; }catch(e){} },5000);
+    return;
+  }
+  btn.disabled=true; btn.textContent='بيحذف…';
+  try{
+    await Cloud.deleteUser(id);
+    toast('اتحذف الحساب خالص ✓');
+    refreshUsers();
+  }catch(e){
+    var m=String((e&&(e.raw||e.message))||'');
+    if(/PGRST202|does not exist|schema cache|function/i.test(m)){
+      toast('محتاج تشغّل ملف حذف الحساب في Supabase الأول');
+    } else toast((e&&e.message)||'مش عارف أحذف الحساب');
+    btn.disabled=false; btn.removeAttribute('data-armed'); btn.textContent='حذف';
+  }
 }
 /* ---------- management report for the CEO (English document) ---------- */
 function mgmtEsc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -10500,12 +10530,16 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k44';
+var BUILD='20261219k45';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
 function showLogin(){ var g=document.getElementById('login'); if(g){ g.classList.remove('hide'); document.body.style.overflow='hidden'; } }
-function hideLogin(){ var g=document.getElementById('login'); if(g){ g.classList.add('hide'); document.body.style.overflow=''; } }
+function hideLogin(){
+  /* the login screen cannot be dismissed for a stopped account, whatever called for it */
+  if(STOPPED){ showLogin(); return; }
+  var g=document.getElementById('login'); if(g){ g.classList.add('hide'); document.body.style.overflow=''; }
+}
 /* one pull = the live rows plus the ids the cloud has marked deleted, so a case deleted on
    another device leaves this one on its next read instead of lingering or being re-uploaded */
 /* The first pull on a device is the whole register — that is the only time it is downloaded. Every
@@ -10581,6 +10615,7 @@ function applyChangedRows(recs){
 }
 /* the one way the app takes records down from the cloud */
 async function takeCloud(){
+  if(STOPPED) return {full:false, rows:0, del:0};
   var since=pullSince();
   var pr=await pullCloud({since:since});
   if(!since){
@@ -10889,12 +10924,46 @@ function setRole(role,name,perms){
   stampBuild();
 }
 var ROLE_AR={owner:'المالك',staff:'يعدّل',manager:'يشوف بس'};
+var _noRowStrikes=0;
+/* the account was stopped or removed while this device was still signed in: the session ends here,
+   the app closes behind the login screen, and nothing on the device is shown — the register is not
+   drawn from the local copy at all. The cloud refuses every row to an inactive account anyway, so
+   this is the screen catching up with the server, not the only lock. */
+async function accountStopped(msg){
+  STOPPED=true;
+  try{ await Cloud.signOut(); }catch(e){}
+  try{ rtStop(); }catch(e){}
+  try{ if(_liveT){ clearTimeout(_liveT); _liveT=null; } }catch(e){}
+  SESS_FLAG=false;
+  try{ syncFlag(''); }catch(e){}
+  try{ setRole(''); }catch(e){}
+  try{ var e2=document.getElementById('lg-err'); if(e2) e2.textContent=msg||''; }catch(e){}
+  try{ var em=document.getElementById('lg-email'); if(em) em.value=''; }catch(e){}
+  try{ var ep=document.getElementById('lg-pass'); if(ep) ep.value=''; }catch(e){}
+  showLogin();
+  try{ clUI(); }catch(e){}
+}
 async function loadRole(){
-  try{ var r=await Cloud.self(); if(r){
+  var answered=false, r=null;
+  try{ r=await Cloud.self(); answered=true; }catch(e){ answered=false; }
+  if(answered && r){
+    _noRowStrikes=0;
+    if(r.active===false){
+      await accountStopped('الحساب ده متوقف — مش هتشوف أي بيانات. كلّم اللي بيدير الحسابات.');
+      return false;
+    }
     setRole(r.role, r.display_name, r.perms);
-    /* a switched-off account still reads, but every write is refused by the cloud */
-    if(r.active===false) syncFlag('الحساب ده متوقف في السحابة (active = false) — الحفظ والحذف مرفوضين · كلّم اللي بيدير الحسابات', true);
-    return true; } }catch(e){}
+    return true;
+  }
+  if(answered){
+    /* the read worked and there is no row for this login: the account was deleted. Two strikes,
+       so one odd answer cannot throw a working account out. A failed read is not an answer and
+       never counts — being offline must not sign anyone out. */
+    _noRowStrikes++;
+    if(_noRowStrikes<2){ setTimeout(function(){ try{ loadRole(); }catch(e){} },3000); return false; }
+    await accountStopped('الحساب ده مش موجود — اتشال. كلّم اللي بيدير الحسابات.');
+    return false;
+  }
   if(!MY_ROLE) syncFlag('مش قادر أتأكد من صلاحية الحساب — اقفل التطبيق وافتحه تاني، ومفيش حاجة هتترفع للسحابة لحد ما يتأكد', true);
   return false;
 }
@@ -10934,6 +11003,7 @@ async function bootCloud(){
     }
   }catch(e){}
   await loadRole();          /* who this session is decides what it may see and do, before anything else runs */
+  if(STOPPED) return;
   applyRoleUI();
   armRefresh();              /* renew the token before it lapses, not after the screen goes quiet */
   try{
@@ -10943,8 +11013,10 @@ async function bootCloud(){
     try{ await Cloud.checkExcl(); }catch(e){}
     ensureIds(); liftExcl(); try{ applyRecon(); renderRecon(); }catch(e){}
     OFFLINE=false;
+    STOPPED=false; _noRowStrikes=0;
     hideLogin();
     if(!MY_ROLE) await loadRole();
+    if(STOPPED) return;
     liveStart();
     try{ rtBoot(); }catch(e){}
     /* opening the app pulls, but nothing pushed: a row typed on another device, or one left
@@ -10983,6 +11055,7 @@ async function doLogin(){
        a network wait plus a second of work on a phone, and it used to be a dead login button */
     showBusy('\u0628\u0646\u062f\u062e\u0644 \u0648\u0628\u0646\u0646\u0632\u0651\u0644 \u0627\u0644\u0633\u062c\u0644\u2026','\u0623\u0648\u0644 \u062d\u0627\u062c\u0629 \u0628\u0639\u062f \u0627\u0644\u062f\u062e\u0648\u0644 \u2014 \u062b\u0648\u0627\u0646\u064a.');
     await loadRole();          /* who this session is, before anything is pulled or written */
+    if(STOPPED) return;
     applyRoleUI();
     await takeCloud();
     await syncEmployees();
