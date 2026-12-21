@@ -2822,7 +2822,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <label>كلمة السر</label>
     <input id="lg-pass" type="password" autocomplete="current-password" dir="ltr">
     <button class="primary" onclick="doLogin()">دخول</button>
-    <div class="err" id="lg-err" style="color:#c00000;font-size:13px;font-weight:700;margin-top:10px;min-height:18px;text-align:center"></div>
+    <div class="err" id="lg-err" style="color:#c00000;font-size:13px;font-weight:700;margin-top:10px;min-height:18px;text-align:center;white-space:pre-line"></div>
   </div>
 </div>
 <nav class="tabs">
@@ -2832,8 +2832,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k48"></script>
-<script src="cloud.js?v=20261219k48"></script>
+<script src="medterms.js?v=20261219k49"></script>
+<script src="cloud.js?v=20261219k49"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10580,7 +10580,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k48';
+var BUILD='20261219k49';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10999,7 +10999,7 @@ async function loadRole(){
   if(answered && r){
     _noRowStrikes=0;
     if(r.active===false){
-      await accountStopped('الحساب ده متوقف — مش هتشوف أي بيانات. كلّم اللي بيدير الحسابات.');
+      await accountStopped('الحساب ده متوقف — مش هتشوف أي بيانات.\nبرجاء التواصل مع مدير الحساب\nMR / Hamada Bebers');
       return false;
     }
     setRole(r.role, r.display_name, r.perms);
