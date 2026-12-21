@@ -2808,8 +2808,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k37"></script>
-<script src="cloud.js?v=20261219k37"></script>
+<script src="medterms.js?v=20261219k38"></script>
+<script src="cloud.js?v=20261219k38"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3688,8 +3688,13 @@ function repaintAfterDirectory(){
     if(l && !l.classList.contains('hide')) renderList();
   }catch(err){}
 }
-async function syncEmployees(){
+var EMP_TTL=6*3600*1000;   /* the directory is pulled at most four times a day per device */
+async function syncEmployees(force){
   if(typeof Cloud==='undefined' || !Cloud.listEmployees) return;
+  try{
+    if(!force && EMP_SYNC && EMP_SYNC.readOk && EMP_SYNC.at && (Date.now()-EMP_SYNC.at)<EMP_TTL
+       && (CLOUD_EMPS||[]).length){ return; }   /* still fresh: the copy on the device answers */
+  }catch(e){}
   if(!canPull()){
     saveEmpSync({at:Date.now(), readOk:false, readErr:'no-session', readMsg:'مش مسجل دخول', count:0, sent:0, pushOk:null, pushErr:''});
     return;
@@ -4030,18 +4035,29 @@ async function runSync(){
     /* take what the cloud says before pushing anything: a stale local copy must never be
        the thing that overwrites a flag another device already set */
     try{
-      var pr0=await pullCloud();
+      var pr0=await pullCloud({since:pullSince()});
       /* a pull identical to the one already applied changes nothing: no merge, no write of the
          whole database, no redraw of the list and the report. The local row count is part of the
          signature, so a device that lost its copy still goes through the merge and gets it back. */
       var _psig=pullSig(pr0.rows,pr0.deleted);
       if(!(_psig && _psig===_lastPullSig)){
         _lastPullSig=_psig;
-        if(pr0.rows&&pr0.rows.length){ applyCloudRows(pr0.rows,true,pr0.deleted); }
-        else if((pr0.deleted||[]).length){ dropDeleted(pr0.deleted); }
+        if(pr0.rows&&pr0.rows.length){
+          if(pr0.incremental===false && !pullSince()){
+            applyCloudRows(pr0.rows,true,pr0.deleted);     /* the one full download this device does */
+            pullSinceSet(pr0.rows);
+          } else {
+            var _recs2=pr0.rows.filter(function(o){ return !tombHas(o.id); }).map(function(o){ return Cloud.toRecord(o); });
+            applyChangedRows(_recs2);
+            pullSinceSet(pr0.rows);
+          }
+        }
+        if((pr0.deleted||[]).length){ dropDeleted(pr0.deleted); }
       }
     }catch(e){}
-    var d=await Cloud.diff(DB, (typeof pr0!=='undefined'&&pr0&&pr0.rows)?pr0.rows:null);
+    var d=(pr0 && pr0.incremental===false && pr0.rows)
+      ? await Cloud.diff(DB, pr0.rows)
+      : {cloud:0, missing:[], changed:[], deletedLocal:[], localOnly:[]};
     TR.cloud=d.cloud||0; TR.missing=(d.missing||[]).length; TR.changed=(d.changed||[]).length;
     /* a row the cloud confirmed and then stopped listing was deleted there: pushing it would
        bring it back for everyone, so it never leaves this device again */
@@ -4281,13 +4297,18 @@ async function liveTick(){
        differ for ever (a row deleted up there, a patient this device keeps locally), and comparing
        them made the app pull and re-merge the whole register every couple of seconds for as long as
        the difference lasted: a permanent stutter that felt like every screen hanging. */
-    var moved=(_liveN===null || n!==_liveN);
-    _liveN=n;
+    var moved=(_liveN===null || n!==_liveN || _liveForce);
+    _liveN=n; _liveForce=false;
     /* a local copy that is short of the cloud still gets one corrective pull, at most once a minute */
     if(!moved && local<n && Date.now()-_liveFixAt>60000){ _liveFixAt=Date.now(); moved=true; }
     if(moved){
-      var pr=await pullCloud();
-      if((pr.rows&&pr.rows.length)||pr.deleted.length) applyCloudRows(pr.rows, true, pr.deleted);
+      var pr=await pullCloud({since:pullSince()});
+      if(pr.rows&&pr.rows.length){
+        var _recs=pr.rows.filter(function(o){ return !tombHas(o.id); }).map(function(o){ return Cloud.toRecord(o); });
+        applyChangedRows(_recs);
+        pullSinceSet(pr.rows);
+      }
+      if(pr.deleted&&pr.deleted.length) dropDeleted(pr.deleted);
       _liveGap=LIVE_FAST;                           /* something changed: stay quick */
     }else{
       /* this device holding more than the cloud is a push problem, not a pull one: nudge the sync
@@ -4314,8 +4335,10 @@ function rtStateAr(){
          connecting:'بيتصل…','no-lib':'المكتبة ما نزلتش','no-session':'مفيش جلسة',off:'مقفول',error:'خطأ'};
   return m[RT_STATE]||RT_STATE||'مقفول';
 }
+var _liveForce=false;
 function rtPoke(){
   RT_LAST=Date.now(); RT_N++;
+  _liveForce=true;   /* a change the count cannot see — an edit to an old case — still pulls */
   if(RT_DEB) clearTimeout(RT_DEB);
   RT_DEB=setTimeout(function(){ RT_DEB=null; try{ liveSchedule(50); }catch(e){} }, 200);
 }
@@ -10388,7 +10411,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k37';
+var BUILD='20261219k38';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10396,10 +10419,22 @@ function showLogin(){ var g=document.getElementById('login'); if(g){ g.classList
 function hideLogin(){ var g=document.getElementById('login'); if(g){ g.classList.add('hide'); document.body.style.overflow=''; } }
 /* one pull = the live rows plus the ids the cloud has marked deleted, so a case deleted on
    another device leaves this one on its next read instead of lingering or being re-uploaded */
-async function pullCloud(){
-  var rows=await Cloud.listCases();
+/* The first pull on a device is the whole register — that is the only time it is downloaded. Every
+   pull after that asks for the rows whose updated_at moved past the last one this device saw, plus
+   the ids deleted since then. Same records, same merge, a fraction of the bytes. */
+var SINCE_KEY='clinic_since_v1';
+function pullSince(){ try{ return localStorage.getItem(SINCE_KEY)||''; }catch(e){ return ''; } }
+function pullSinceSet(rows){
+  var max='';
+  (rows||[]).forEach(function(o){ var t=String((o&&(o.updated_at||o.created_at))||''); if(t>max) max=t; });
+  if(max){ try{ localStorage.setItem(SINCE_KEY,max); }catch(e){} }
+}
+async function pullCloud(opts){
+  var since=(opts&&opts.since)||null;
+  var rows = since && Cloud.listCasesSince ? await Cloud.listCasesSince(since) : await Cloud.listCases();
   var del=[];
-  try{ del=await Cloud.deletedIds(); }catch(e){}
+  try{ del = since && Cloud.deletedSince ? await Cloud.deletedSince(since) : await Cloud.deletedIds(); }catch(e){}
+  del=(del||[]).map(function(x){ return (x&&typeof x==='object')?(x.id||x):x; });
   try{ await pullPeriods(); }catch(e){}   /* the leave periods travel with the cases */
   /* a row cannot be live and deleted at once: anything that comes back in both lists is live,
      so a filter that ever misbehaves can never take cases off his screen */
@@ -10437,6 +10472,40 @@ var SEEN_KEY='kandil_seen_v1', LAST_LIVE={};
 function seenAll(){ try{ var a=JSON.parse(localStorage.getItem(SEEN_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function seenSet(a){ try{ localStorage.setItem(SEEN_KEY,JSON.stringify((a||[]).slice(0,8000))); }catch(e){} }
 function seenMap(){ var m={}, a=seenAll(); for(var i=0;i<a.length;i++) m[a[i]]=1; return m; }
+/* an incremental pull is a slice, not the register: it is merged row by row and never used to prove
+   that anything is gone */
+function applyChangedRows(recs){
+  var added=0, upd=0;
+  (recs||[]).forEach(function(rec){
+    if(!rec||!rec[13]) return;
+    var box=(rec[5]==='ادعاء اصابة عمل')?DB.i:DB.p;
+    var cur=null;
+    for(var i=0;i<box.length;i++){ if(box[i] && box[i][13]===rec[13]){ cur=box[i]; break; } }
+    if(cur){ for(var j=0;j<19;j++){ if(rec[j]!==undefined && rec[j]!==null) cur[j]=rec[j]; } upd++; }
+    else { box.unshift(rec); added++; }
+  });
+  if(added||upd){
+    save();
+    try{ rebuildEmps(); renderList(); renderReports(); homeFill(); }catch(e){}
+  }
+  return {added:added, upd:upd};
+}
+/* the one way the app takes records down from the cloud */
+async function takeCloud(){
+  var since=pullSince();
+  var pr=await pullCloud({since:since});
+  if(!since){
+    /* the only full download a device does: the register as it stands */
+    if(pr.rows.length||pr.deleted.length){ applyCloudRows(pr.rows, false, pr.deleted); }
+    pullSinceSet(pr.rows);
+    return {full:true, rows:pr.rows.length, del:(pr.deleted||[]).length};
+  }
+  var recs=(pr.rows||[]).filter(function(o){ return !tombHas(o.id); }).map(function(o){ return Cloud.toRecord(o); });
+  var r=applyChangedRows(recs);
+  if((pr.deleted||[]).length) dropDeleted(pr.deleted);
+  pullSinceSet(pr.rows);
+  return {full:false, added:r.added, upd:r.upd, del:(pr.deleted||[]).length};
+}
 function dropVanished(rows){
   var live={}, liveN=0;
   (rows||[]).forEach(function(o){ if(o && o.id){ live[o.id]=1; liveN++; } });
@@ -10758,9 +10827,7 @@ async function bootCloud(){
   armRefresh();              /* renew the token before it lapses, not after the screen goes quiet */
   try{
     await tombFlush();
-    var pr=await pullCloud();
-    var rows=pr.rows;
-    if(rows.length||pr.deleted.length){ var r0=applyCloudRows(rows, false, pr.deleted); repairNote(r0); }
+    await takeCloud();
     await syncEmployees();
     try{ await Cloud.checkExcl(); }catch(e){}
     ensureIds(); liftExcl(); try{ applyRecon(); renderRecon(); }catch(e){}
@@ -10806,9 +10873,7 @@ async function doLogin(){
     showBusy('\u0628\u0646\u062f\u062e\u0644 \u0648\u0628\u0646\u0646\u0632\u0651\u0644 \u0627\u0644\u0633\u062c\u0644\u2026','\u0623\u0648\u0644 \u062d\u0627\u062c\u0629 \u0628\u0639\u062f \u0627\u0644\u062f\u062e\u0648\u0644 \u2014 \u062b\u0648\u0627\u0646\u064a.');
     await loadRole();          /* who this session is, before anything is pulled or written */
     applyRoleUI();
-    var pr=await pullCloud();
-    var rows=pr.rows;
-    if(rows.length||pr.deleted.length){ var r1=applyCloudRows(rows, false, pr.deleted); repairNote(r1); }
+    await takeCloud();
     await syncEmployees();
     try{ await Cloud.checkExcl(); }catch(e){}
     ensureIds(); liftExcl(); try{ applyRecon(); renderRecon(); }catch(e){}

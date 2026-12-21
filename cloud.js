@@ -467,6 +467,27 @@ window.Cloud=(function(){
     }
     return out;
   }
+  /* only the rows that moved since the last pull: the whole table is downloaded once per device,
+     and after that this is what comes down. updated_at is set by the database on every write. */
+  async function listCasesSince(sinceIso){
+    if(!sinceIso) return await listCases();
+    var out=[], from=0;
+    for(;;){
+      var chunk=await api('/rest/v1/clinic_case?select=*&deleted_at=is.null&updated_at=gt.'+encodeURIComponent(sinceIso)+'&order=updated_at.asc',{
+        headers:{'Range-Unit':'items','Range':from+'-'+(from+PAGE-1)}
+      });
+      if(!chunk||!chunk.length) break;
+      out=out.concat(chunk);
+      if(chunk.length<PAGE) break;
+      from+=PAGE;
+    }
+    return out;
+  }
+  /* the ids deleted since then: a few bytes instead of the whole bin every time */
+  async function deletedSince(sinceIso){
+    if(!sinceIso) return await deletedIds();
+    return await api('/rest/v1/clinic_case?select=id&deleted_at=gt.'+encodeURIComponent(sinceIso)+'&order=deleted_at.asc&limit=2000');
+  }
   /* one case's rows straight from the cloud — used by the matching check in الإعدادات.
      It reads the row even when deleted_at is set, so the check can say the case exists
      in the cloud but is marked deleted. */
@@ -1023,7 +1044,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+  pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, listCasesSince:listCasesSince, deletedSince:deletedSince, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           medTerms:medTerms,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
