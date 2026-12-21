@@ -125,6 +125,14 @@ th{background:#f5f8fd;color:#3b4a66;font-size:11.5px}
 .csbody input,.csbody textarea{width:100%;box-sizing:border-box}
 .pbtn{padding:4px 8px;font-size:11px;border-radius:7px;border:1px solid #d8dbe2;background:#fff;color:#3d4f68;cursor:pointer;white-space:nowrap}
 .pbtn.on{background:#1f3864;border-color:#1f3864;color:#fff}
+.accrow{display:flex;align-items:center;gap:8px;padding:11px 2px;border-bottom:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.accrow:active{background:#f7f5f0}
+.accrow .accmain{flex:1;min-width:0;text-align:right}
+.accchev{font-size:11px;color:#9aa6b8;flex:0 0 auto;transition:transform .18s}
+.accopen .accchev{transform:rotate(90deg);color:#1f3864}
+.accpanel{display:none;padding:2px 2px 12px;border-bottom:1px solid var(--line);background:#fdfcfa;border-radius:0 0 10px 10px}
+.accpanel.on{display:block}
+.accbtn{padding:5px 10px;font-size:12px;border-radius:8px;border:1px solid #d8dbe2;background:#fff;color:#3d4f68;cursor:pointer;white-space:nowrap}
 .tfbtn{padding:5px 12px;font-size:12px;border-radius:8px;border:1px solid #d8dbe2;background:#fff;color:#3d4f68;font-weight:700;cursor:pointer}
 .tfbtn.on{background:#1f3864;border-color:#1f3864;color:#fff}
 .csrow{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #f1e8d8}
@@ -2573,6 +2581,13 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
   <div class="card" id="userscard">
     <div style="font-weight:700;margin-bottom:6px">حسابات الدخول</div>
     <div class="muted" style="margin-bottom:10px">كل حساب بيدخل باسم المستخدم وكلمة السر. «يشوف بس» بيقرا السجل والتقارير ومش بيعدّل ولا بيمسح حاجة.</div>
+    <div id="users-list" class="muted"></div>
+    <div class="accrow" id="u-newrow" onclick="nuToggle()" style="margin-top:8px">
+      <div class="accmain"><b style="display:block;color:var(--ink);font-size:14px">حساب جديد</b>
+        <span style="display:block;font-size:11px;color:#7a879e;margin-top:2px">افتح، حدد الصلاحيات، وبعدين اعمل الحساب</span></div>
+      <span class="accchev">▸</span>
+    </div>
+    <div class="accpanel" id="u-newbody">
     <label>اسم المستخدم</label><input id="u-name" autocomplete="off" dir="auto" placeholder="اكتب اسم المستخدم">
     <div class="row">
       <div><label>كلمة السر</label><input id="u-pass" type="password" autocomplete="new-password" dir="ltr"></div>
@@ -2588,14 +2603,14 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
       </div>
       <div id="u-perms"></div>
     </div>
+    <button class="primary" style="margin-top:10px" onclick="addUserAccount(this)">إنشاء الحساب</button>
+    <div class="muted" style="margin-top:6px">انت اللي بتسلّم الاسم وكلمة السر لصاحب الحساب. مفيش إيميل ومفيش رسالة تفعيل.</div>
+    </div>
     <label>اسم العرض بتاعك</label>
     <div class="row">
       <div><input id="u-my-name" autocomplete="off" dir="auto" placeholder="اكتب اسمك زي ما تحب يظهر"></div>
       <div><button class="ghost" style="width:100%" onclick="saveMyName(this)">حفظ الاسم</button></div>
     </div>
-    <button class="primary" style="margin-top:10px" onclick="addUserAccount(this)">إنشاء الحساب</button>
-    <div class="muted" style="margin-top:6px">انت اللي بتسلّم الاسم وكلمة السر لصاحب الحساب. مفيش إيميل ومفيش رسالة تفعيل.</div>
-    <div id="users-list" class="muted" style="margin-top:12px"></div>
   </div>
   <div class="stat" id="empstats"></div>
   <div class="muted" id="empdirln" style="padding:0 2px 10px;line-height:1.7"></div>
@@ -2808,8 +2823,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k39"></script>
-<script src="cloud.js?v=20261219k39"></script>
+<script src="medterms.js?v=20261219k40"></script>
+<script src="cloud.js?v=20261219k40"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -9609,15 +9624,37 @@ function permRoleChanged(){
   PERM_DRAFT.nu=permDefaults(r);
   permRender('nu');
 }
-function permOpenUser(id, perms){
-  PERM_DRAFT.users[id]=perms&&typeof perms==='object'?perms:permDefaults('manager');
+var OPEN_PERM=null;
+function permOpenUser(id, perms){ permToggle(id, perms); }
+function permToggle(id, perms){
   var host=document.getElementById('u-perm-'+id);
-  if(host) host.style.display='';
+  if(!host) return;
+  if(OPEN_PERM===id){ permClose(id); return; }
+  if(OPEN_PERM) permClose(OPEN_PERM);
+  OPEN_PERM=id;
+  if(!PERM_DRAFT.users[id]) PERM_DRAFT.users[id]=perms&&typeof perms==='object'?perms:permDefaults('manager');
+  host.classList.add('on');
+  var row=host.previousElementSibling; if(row) row.classList.add('accopen');
   permRender(id);
 }
 function permClose(id){
   var host=document.getElementById('u-perm-'+id);
-  if(host){ host.innerHTML=''; host.style.display='none'; }
+  if(host){
+    host.innerHTML=''; host.classList.remove('on');
+    var row=host.previousElementSibling; if(row) row.classList.remove('accopen');
+  }
+  if(OPEN_PERM===id) OPEN_PERM=null;
+}
+function nuToggle(){
+  var b=document.getElementById('u-newbody'), r=document.getElementById('u-newrow');
+  if(!b) return;
+  var on=!b.classList.contains('on');
+  if(on){ b.classList.add('on'); if(r) r.classList.add('accopen'); }
+  else { b.classList.remove('on'); if(r) r.classList.remove('accopen'); }
+  if(on){
+    if(!PERM_DRAFT.nu) PERM_DRAFT.nu=permDefaults((document.getElementById('u-role')||{}).value||'manager');
+    permRender('nu');
+  }
 }
 async function permSaveUser(id){
   var p=PERM_DRAFT.users[id]; if(!p){ toast('مفيش تغيير'); return; }
@@ -9652,19 +9689,21 @@ async function refreshUsers(){
     us.forEach(function(u){ if(u.role==='owner') mine=u; });
     var nEl=document.getElementById('u-my-name');
     if(nEl && !nEl.value) nEl.value=(mine&&mine.display_name)||MY_NAME||'';
-    var h='<div style="font-weight:700;color:var(--ink);margin-bottom:6px">الحسابات ('+us.length+')</div>';
+    OPEN_PERM=null;
+    var h='<div style="font-weight:700;color:var(--ink);margin:0 0 2px">الحسابات ('+us.length+')</div>';
     us.forEach(function(u){
-      var on=(u.active!==false);
-      h+='<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)">'+
-         '<div style="flex:1;min-width:0;text-align:right"><b style="display:block;color:var(--ink);font-size:14px">'+esc(cleanName(u.display_name)||'—')+'</b>'+
-         '<span style="font-size:11.5px">'+roleLabel(u.role)+(on?'':' · موقوف')+'</span>'
-         +(u.role==='owner'?'<span style="display:block;font-size:11px;color:#7a879e;margin-top:2px">كل الأقسام — يعدل</span>'
-           :'<span style="display:block;font-size:11px;color:#7a879e;margin-top:2px">'+(permSummary(u.perms)||'الصلاحيات من الدور')+'</span>')+'</div>'+
-         (u.role==='owner'?'<span style="font-size:11.5px">—</span>':
-          '<div style="display:flex;gap:6px;align-items:center">'
-          +'<button class="ghost" style="padding:5px 10px;font-size:12px" onclick="permOpenUser(\''+u.user_id+'\','+JSON.stringify(u.perms||null).replace(/"/g,'&quot;')+')">صلاحيات</button>'
-          +'<button class="ghost" style="padding:5px 12px;font-size:12px" onclick="toggleUser(\''+u.user_id+'\','+(on?'false':'true')+')">'+(on?'إيقاف':'تفعيل')+'</button></div>')+
-         '</div><div id="u-perm-'+u.user_id+'" style="display:none"></div>';
+      var on=(u.active!==false), owner=(u.role==='owner');
+      var sum=owner?'كل الأقسام — يعدل':(permSummary(u.perms)||'الصلاحيات من الدور');
+      var arg=JSON.stringify(u.perms||null).replace(/"/g,'&quot;');
+      h+='<div class="accrow" '
+        +(owner?'':' onclick="permToggle(\''+u.user_id+'\','+arg+')"')+'>'
+        +'<div class="accmain"><b style="display:block;color:var(--ink);font-size:14px">'+esc(cleanName(u.display_name)||'—')+'</b>'
+        +'<span style="font-size:11.5px">'+roleLabel(u.role)+(on?'':' · موقوف')+'</span>'
+        +'<span style="display:block;font-size:11px;color:#7a879e;margin-top:2px">'+sum+'</span></div>'
+        +(owner?'':'<button class="accbtn" onclick="event.stopPropagation();toggleUser(\''+u.user_id+'\','+(on?'false':'true')+')">'+(on?'إيقاف':'تفعيل')+'</button>')
+        +(owner?'':'<span class="accchev">▸</span>')
+        +'</div>'
+        +(owner?'':'<div class="accpanel" id="u-perm-'+u.user_id+'"></div>');
     });
     box.innerHTML=h;
   }catch(e){ box.textContent=uiErr(e); }
@@ -10411,7 +10450,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k39';
+var BUILD='20261219k40';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
