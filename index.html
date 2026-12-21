@@ -55,6 +55,7 @@ body.ro #cl-importbox,body.ro #cl-out,body.ro #syncflag button{display:none!impo
 body.ro .ditem[data-staff]{display:none!important}
 body.no-set .ditem[data-staff],body.no-set .dgh[data-staff]{display:none!important}
 body:not(.own) .ditem[data-owner],body:not(.own) .dgh[data-owner]{display:none!important}
+body.no-cl .ditem[data-cloud],body.no-cl .dgh[data-cloud]{display:none!important}
 body.ro #userscard{display:none!important}
 body.ro #delcard,body.ro #trashcard,body.ro #snapcard,body.ro #clrecentcard{display:none!important}
 body.ro #tab-emp{display:none!important}
@@ -1853,13 +1854,13 @@ tbody tr{transition:background-color .15s ease}
     <div class="dgh" data-staff="1">الموظفون</div>
     <button class="ditem" data-staff="1" onclick="drawerGo('emp')"><span class="dic">&#9783;</span><span><b>الموظفون</b><i>القائمة وتحديثها</i></span></button>
 
-    <div class="dgh" data-staff="1">التصدير</div>
-    <button class="ditem" data-staff="1" onclick="drawerGo('io')"><span class="dic">&#8595;</span><span><b>تصدير البيانات</b><i>إكسل وCSV ونسخة احتياطية</i></span></button>
+    <div class="dgh" data-staff="1" data-cloud="1">التصدير</div>
+    <button class="ditem" data-staff="1" data-cloud="1" onclick="drawerGo('io')"><span class="dic">&#8595;</span><span><b>تصدير البيانات</b><i>إكسل وCSV ونسخة احتياطية</i></span></button>
 
-    <div class="dgh" data-staff="1">المزامنة السحابية</div>
-    <button class="ditem" data-staff="1" onclick="drawerGo('cloud')"><span class="dic">&#9729;</span><span><b>المزامنة السحابية</b><i>الحالة والأرقام</i></span></button>
-    <button class="ditem" data-staff="1" onclick="drawerJump('cloud','delcard')"><span class="dic">&#8635;</span><span><b>الحالات المحذوفة</b><i>رجّع حالة اتشالت في آخر 30 يوم</i></span></button>
-    <button class="ditem" data-staff="1" onclick="drawerJump('cloud','clrecentcard')"><span class="dic">&#9776;</span><span><b>آخر 20 صف في السحابة</b><i>قراءة بس</i></span></button>
+    <div class="dgh" data-staff="1" data-cloud="1">المزامنة السحابية</div>
+    <button class="ditem" data-staff="1" data-cloud="1" onclick="drawerGo('cloud')"><span class="dic">&#9729;</span><span><b>المزامنة السحابية</b><i>الحالة والأرقام</i></span></button>
+    <button class="ditem" data-staff="1" data-cloud="1" onclick="drawerJump('cloud','delcard')"><span class="dic">&#8635;</span><span><b>الحالات المحذوفة</b><i>رجّع حالة اتشالت في آخر 30 يوم</i></span></button>
+    <button class="ditem" data-staff="1" data-cloud="1" onclick="drawerJump('cloud','clrecentcard')"><span class="dic">&#9776;</span><span><b>آخر 20 صف في السحابة</b><i>قراءة بس</i></span></button>
 
     <div class="dgh">الحساب</div>
     <button class="ditem danger" onclick="closeDrawer(); clSignOut()"><span class="dic">&#9099;</span><span><b>تسجيل الخروج</b><i>خروج من الحساب على الجهاز ده</i></span></button>
@@ -2396,8 +2397,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 
 <section id="tab-list" class="hide">
   <div class="tiles" id="regland">
-    <button class="tile" onclick="openReg('pat')"><span class="tic">≡</span><b>سجل المرضى</b><i>بحث وتعديل</i></button>
-    <button class="tile" onclick="openReg('inj')"><span class="tic">✚</span><b>سجل إصابات العمل</b><i>بحث وتعديل</i></button>
+    <button class="tile" id="tile-pat" onclick="openReg('pat')"><span class="tic">≡</span><b>سجل المرضى</b><i>بحث وتعديل</i></button>
+    <button class="tile" id="tile-inj" onclick="openReg('inj')"><span class="tic">✚</span><b>سجل إصابات العمل</b><i>بحث وتعديل</i></button>
   </div>
   <div id="regview" class="hide">
   <button class="ghost noprint" style="width:100%;margin-bottom:10px" onclick="history.back()">↩ رجوع للسجل</button>
@@ -2830,8 +2831,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k43"></script>
-<script src="cloud.js?v=20261219k43"></script>
+<script src="medterms.js?v=20261219k44"></script>
+<script src="cloud.js?v=20261219k44"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3400,7 +3401,7 @@ function fadeOut(el, done){
 }
 function tab(name,silent){
   /* a screen the account may not see does not open, whatever called for it */
-  var need={add:'add',rep:'rep',emp:'set',exp:'set',cloud:'set',io:'set'};
+  var need={add:'add',rep:'rep',emp:'set',exp:'set',cloud:'cl',io:'cl'};
   if(need[name] && !canSee(need[name])) name='home';
   if(name==='users' && MY_ROLE!=='owner') name='home';
   if(name==='list' && !canSee('inj') && !canSee('pat')) name='home';
@@ -3477,6 +3478,10 @@ function regFresh(){
   try{ window.scrollTo(0,0); }catch(e){}
 }
 function setReg(r){
+  /* a section the account may not see is not opened by any route: the register falls back to the
+     one that is allowed, and to the empty one when neither is */
+  if(r==='pat' && !canSee('pat')) r=canSee('inj')?'inj':'pat';
+  if(r==='inj' && !canSee('inj')) r=canSee('pat')?'pat':'inj';
   reg=r;
   if(r!=='inj' && QTF){ QTF=''; var qs=document.getElementById('qtfseg'); if(qs) [].forEach.call(qs.children,function(b){ b.classList.toggle('on',!b.getAttribute('data-tf')); }); }
   ['segreg','segreg2'].forEach(id=>{ var el=document.getElementById(id); if(!el) return; [...el.children].forEach(b=>b.classList.toggle('on',(b.dataset.r||'')===r)); });
@@ -4199,7 +4204,12 @@ async function runSync(){
   }
 }
 try{ window.addEventListener('online',function(){ if(!MY_ROLE) loadRole(); if(canSync()) runSync(); }); }catch(e){}
-try{ document.addEventListener('visibilitychange',function(){ if(!document.hidden && !MY_ROLE) loadRole(); }); }catch(e){}
+try{ document.addEventListener('visibilitychange',function(){
+  if(document.hidden) return;
+  if(!MY_ROLE) loadRole();
+  /* coming back to the app is the moment a permission change should be visible */
+  else if(Date.now()-_permAt>60000){ _permAt=Date.now(); try{ loadRole(); }catch(e){} }
+}); }catch(e){}
 function syncFlag(msg,force){
   var el=document.getElementById('syncflag'), t=document.getElementById('syncflag-t');
   if(!el||!t) return;
@@ -4333,7 +4343,7 @@ var LIVE_FAST=2500, LIVE_SLOW=5000;
 var _liveT=null,_liveBusy=false,_liveGap=LIVE_FAST;
 /* the last count the cloud reported, and the last time this device asked for a corrective pull
    or nudged a push: the live reader compares the cloud with itself, never with the local total */
-var _liveN=null,_liveFixAt=0,_livePushAt=0;
+var _liveN=null,_liveFixAt=0,_livePushAt=0,_permAt=0;
 function liveSchedule(ms){ if(_liveT) clearTimeout(_liveT); _liveT=setTimeout(liveTick,ms); }
 function liveStart(){ if(!canPull()) return; if(!_liveT) liveSchedule(700); }
 async function liveTick(){
@@ -4342,6 +4352,9 @@ async function liveTick(){
   if(!canPull()||_liveBusy){ liveSchedule(_liveGap); return; }
   _liveBusy=true;
   try{
+    /* permissions are the owner's to change at any moment: the account re-reads its own row every
+       few minutes, so a section taken away closes here without signing out and back in */
+    if(Date.now()-_permAt>300000){ _permAt=Date.now(); try{ loadRole(); }catch(e){} }
     var n=await Cloud.countCases();                 /* cheap: a count, not the rows */
     var local=DB.i.length+DB.p.length;
     /* The question here is "did anything move up there", so the cloud is compared with the last
@@ -10487,7 +10500,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k43';
+var BUILD='20261219k44';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10653,19 +10666,22 @@ var MY_ROLE=(function(){ try{ return localStorage.getItem('kandil_role')||''; }c
    a database without the perms column yet falls back to the role, so nothing changes for an account
    created before this build. The same table is read by the server policies (clinic_perm), so hiding
    a button here and refusing the write there are the same rule written twice. */
-var PERM_SECS=[['inj','سجل إصابات العمل'],['pat','سجل المرضى والمترددين'],['add','تسجيل حالات جديدة'],['rep','التقارير والطبع'],['set','الإعدادات والحسابات']];
+var PERM_SECS=[['inj','سجل إصابات العمل'],['pat','سجل المرضى والمترددين'],['add','تسجيل حالات جديدة'],['rep','التقارير والطبع'],['set','الإعدادات والحسابات'],['cl','السحابة والنسخة الاحتياطية']];
 var PERM_STATES=[['none','مش شايفه'],['view','شايف بس'],['edit','شايف ويعدل']];
 function permDefaults(role){
-  if(role==='owner') return {inj:'edit',pat:'edit',add:'edit',rep:'edit',set:'edit'};
-  if(role==='staff') return {inj:'edit',pat:'edit',add:'edit',rep:'edit',set:'none'};
-  if(role==='manager') return {inj:'view',pat:'view',add:'none',rep:'view',set:'none'};
-  return {inj:'none',pat:'none',add:'none',rep:'none',set:'none'};
+  if(role==='owner') return {inj:'edit',pat:'edit',add:'edit',rep:'edit',set:'edit',cl:'edit'};
+  if(role==='staff') return {inj:'edit',pat:'edit',add:'edit',rep:'edit',set:'none',cl:'edit'};
+  if(role==='manager') return {inj:'view',pat:'view',add:'none',rep:'view',set:'none',cl:'none'};
+  return {inj:'none',pat:'none',add:'none',rep:'none',set:'none',cl:'none'};
 }
 var MY_PERMS=null;
 function permOf(sec){
   if(MY_ROLE==='owner') return 'edit';
   var p=MY_PERMS||permDefaults(MY_ROLE);
   var v=p&&p[sec];
+  /* a saved row from before a section existed has no key for it: that account keeps the answer
+     its role always gave, instead of losing a screen because the key is new */
+  if(v!=='view'&&v!=='edit'&&v!=='none') v=(permDefaults(MY_ROLE)||{})[sec];
   return (v==='view'||v==='edit')?v:'none';
 }
 function canSee(sec){ return permOf(sec)!=='none'; }
@@ -10817,9 +10833,10 @@ function applyRoleUI(){
   document.body.classList.toggle('ro', !canWrite());
   document.body.classList.toggle('no-set', !canSee('set'));
   document.body.classList.toggle('own', MY_ROLE==='owner');
+  document.body.classList.toggle('no-cl', !canSee('cl'));
   gateUsersCard();
   /* the five sections decide which screens exist for this account at all */
-  var secOf={add:'add',rep:'rep',emp:'set',exp:'set',cloud:'set',io:'set'};
+  var secOf={add:'add',rep:'rep',emp:'set',exp:'set',cloud:'cl',io:'cl'};
   ['add','rep','emp','exp','cloud','io'].forEach(function(t){
     var sec=secOf[t]; var on=canSee(sec);
     var b=document.getElementById('t-'+t); if(b) b.style.display=on?'':'none';
@@ -10828,6 +10845,22 @@ function applyRoleUI(){
       if(s2 && !s2.classList.contains('hide')) tab('home');
     }
   });
+  /* the register's two switches follow the two sections: no button for a section this account
+     cannot see, and the register itself is already on the allowed one */
+  ['segreg','segreg2'].forEach(function(id){
+    var el=document.getElementById(id); if(!el) return;
+    [].forEach.call(el.children,function(b){
+      var r=b.getAttribute('data-r')||'';
+      var ok=(r==='inj')?canSee('inj'):(r==='pat'?canSee('pat'):true);
+      b.style.display=ok?'':'none';
+    });
+  });
+  if(reg==='pat' && !canSee('pat')) setReg(canSee('inj')?'inj':'pat');
+  else if(reg==='inj' && !canSee('inj')) setReg(canSee('pat')?'pat':'inj');
+  /* the two register tiles on the home screen are the way in, so a section that is not allowed
+     has no tile at all */
+  var tp=document.getElementById('tile-pat'); if(tp) tp.style.display=canSee('pat')?'':'none';
+  var ti=document.getElementById('tile-inj'); if(ti) ti.style.display=canSee('inj')?'':'none';
   var listOn=canSee('inj')||canSee('pat');
   var tl=document.getElementById('t-list'); if(tl) tl.style.display=listOn?'':'none';
   if(!listOn){ var sl=document.getElementById('tab-list'); if(sl && !sl.classList.contains('hide')) tab('home'); }
