@@ -122,6 +122,8 @@ th{background:#f5f8fd;color:#3b4a66;font-size:11.5px}
 .csbody{padding:10px 14px 14px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;flex:1 1 auto;min-height:0;overscroll-behavior:contain}
 .csbody label{display:block;margin-top:10px}
 .csbody input,.csbody textarea{width:100%;box-sizing:border-box}
+.pbtn{padding:4px 8px;font-size:11px;border-radius:7px;border:1px solid #d8dbe2;background:#fff;color:#3d4f68;cursor:pointer;white-space:nowrap}
+.pbtn.on{background:#1f3864;border-color:#1f3864;color:#fff}
 .tfbtn{padding:5px 12px;font-size:12px;border-radius:8px;border:1px solid #d8dbe2;background:#fff;color:#3d4f68;font-weight:700;cursor:pointer}
 .tfbtn.on{background:#1f3864;border-color:#1f3864;color:#fff}
 .csrow{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #f1e8d8}
@@ -2573,7 +2575,17 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <label>اسم المستخدم</label><input id="u-name" autocomplete="off" dir="auto" placeholder="اكتب اسم المستخدم">
     <div class="row">
       <div><label>كلمة السر</label><input id="u-pass" type="password" autocomplete="new-password" dir="ltr"></div>
-      <div><label>الصلاحية</label><select id="u-role"><option value="manager">يشوف بس</option><option value="staff">يعدّل</option></select></div>
+      <div><label>الصلاحية</label><select id="u-role" onchange="permRoleChanged()"><option value="manager">يشوف بس</option><option value="staff">يعدّل</option></select></div>
+    </div>
+    <div style="margin-top:12px">
+      <div style="font-weight:700;margin-bottom:4px">صلاحيات الحساب</div>
+      <div class="muted" style="margin-bottom:8px;line-height:1.6">لكل قسم: مش شايفه · شايف بس · شايف ويعدل. الحجب على السيرفر كمان، مش في الشاشة بس.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="ghost" style="padding:5px 10px;font-size:12px" onclick="permPreset('all')">كل حاجة</button>
+        <button class="ghost" style="padding:5px 10px;font-size:12px" onclick="permPreset('inj')">إصابات بس</button>
+        <button class="ghost" style="padding:5px 10px;font-size:12px" onclick="permPreset('add')">تسجيل بس</button>
+      </div>
+      <div id="u-perms"></div>
     </div>
     <label>اسم العرض بتاعك</label>
     <div class="row">
@@ -2795,8 +2807,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k35"></script>
-<script src="cloud.js?v=20261219k35"></script>
+<script src="medterms.js?v=20261219k36"></script>
+<script src="cloud.js?v=20261219k36"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3355,6 +3367,10 @@ function fadeOut(el, done){
   }catch(e){ if(done) done(); return false; }
 }
 function tab(name,silent){
+  /* a screen the account may not see does not open, whatever called for it */
+  var need={add:'add',rep:'rep',emp:'set',exp:'set',cloud:'set',io:'set'};
+  if(need[name] && !canSee(need[name])) name='home';
+  if(name==='list' && !canSee('inj') && !canSee('pat')) name='home';
   /* the screen he leaves is remembered before the swap, then faded out over the new one */
   var prevSec=null;
   ['home','add','list','rep','emp','exp','cloud','io'].forEach(function(n){
@@ -4525,7 +4541,7 @@ function toggleContractor(){
   }
 }
 function saveVisit(force,forceCode){
-  if(MY_ROLE==='manager'){ toast('الحساب ده للعرض بس'); return; }
+  if(!canEdit('add')){ toast('الحساب ده مش مسموح له يسجل حالات'); return; }
   const g=id=>{ var el=document.getElementById(id); return el?(el.value||'').trim():''; };
   if(g('f-ct')==='ادعاء اصابة عمل' && !g('f-tf')){ tfManual=false; autoTF(); }
   /* registration carries only what the clinic records at the moment of the injury. The hospital
@@ -4908,7 +4924,7 @@ async function cloudRecent(btn){
    same id. Both delete marks are cleared: the one by id, and the one by code|name|date — a row saved
    with no code still has that key, so it has to go too or the row would be hidden again. */
 async function cloudBring(id,btn){
-  if(MY_ROLE==='manager' || !id) return;
+  if(!canWrite() || !id) return;
   if(typeof Cloud==='undefined' || !Cloud.caseById){ toast('مفيش اتصال بالسحابة'); return; }
   if(!confirm('ترجّع الحالة دي على الجهاز؟\nهتنزل بنفس بياناتها من السحابة، ومن غير ما تتغير في السحابة.')) return;
   if(btn){ btn.disabled=true; btn.textContent='بترجع…'; }
@@ -9528,11 +9544,82 @@ function saveReview(){
 
 /* ---------- login accounts (username + password, owner creates and revokes) ---------- */
 function roleLabel(r){ return ROLE_AR[r]||r||''; }
+var PERM_DRAFT={nu:null, users:{}};
+function permGridHtml(cur,key){
+  var h='';
+  PERM_SECS.forEach(function(sec){
+    var v=(cur&&cur[sec[0]])||'none';
+    h+='<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)">'
+      +'<div style="flex:1;min-width:0;font-size:13px;color:var(--ink)">'+sec[1]+'</div>'
+      +'<div style="display:flex;gap:4px">'
+      +PERM_STATES.map(function(st){
+         return '<button class="pbtn'+(v===st[0]?' on':'')+'" onclick="permPick(\''+key+'\',\''+sec[0]+'\',\''+st[0]+'\')">'+st[1]+'</button>';
+       }).join('')
+      +'</div></div>';
+  });
+  return h;
+}
+function permHostId(key){ return key==='nu'?'u-perms':('u-perm-'+key); }
+function permRender(key){
+  var cur=(key==='nu')?PERM_DRAFT.nu:PERM_DRAFT.users[key];
+  var host=document.getElementById(permHostId(key));
+  if(!host) return;
+  host.innerHTML=permGridHtml(cur,key)+(key==='nu'?''
+    :'<div style="margin-top:8px;display:flex;gap:6px"><button class="primary" style="padding:6px 14px;font-size:12.5px" onclick="permSaveUser(\''+key+'\')">حفظ الصلاحيات</button>'
+     +'<button class="ghost" style="padding:6px 12px;font-size:12.5px" onclick="permClose(\''+key+'\')">إلغاء</button></div>');
+}
+function permPick(key,sec,st){
+  var cur=(key==='nu')?PERM_DRAFT.nu:(PERM_DRAFT.users[key]=PERM_DRAFT.users[key]||permDefaults('manager'));
+  if(!cur) cur=PERM_DRAFT.nu=permDefaults('manager');
+  cur[sec]=st;
+  permRender(key);
+}
+function permPreset(kind){
+  if(kind==='all') PERM_DRAFT.nu={inj:'edit',pat:'edit',add:'edit',rep:'edit',set:'edit'};
+  else if(kind==='inj') PERM_DRAFT.nu={inj:'view',pat:'view',add:'none',rep:'view',set:'none'};
+  else PERM_DRAFT.nu={inj:'none',pat:'none',add:'edit',rep:'none',set:'none'};
+  permRender('nu');
+}
+function permRoleChanged(){
+  var r=(document.getElementById('u-role')||{}).value||'manager';
+  PERM_DRAFT.nu=permDefaults(r);
+  permRender('nu');
+}
+function permOpenUser(id, perms){
+  PERM_DRAFT.users[id]=perms&&typeof perms==='object'?perms:permDefaults('manager');
+  var host=document.getElementById('u-perm-'+id);
+  if(host) host.style.display='';
+  permRender(id);
+}
+function permClose(id){
+  var host=document.getElementById('u-perm-'+id);
+  if(host){ host.innerHTML=''; host.style.display='none'; }
+}
+async function permSaveUser(id){
+  var p=PERM_DRAFT.users[id]; if(!p){ toast('مفيش تغيير'); return; }
+  try{
+    await Cloud.updateUser(id,{perms:p});
+    toast('الصلاحيات اتحفظت ✓');
+    permClose(id);
+    refreshUsers();
+  }catch(e){ toast((e&&e.message)||'مش عارف أحفظ الصلاحيات'); }
+}
+function permSummary(p){
+  if(!p||typeof p!=='object') return '';
+  var out=[];
+  PERM_SECS.forEach(function(sec){
+    var v=p[sec[0]]||'none';
+    if(v!=='none') out.push(sec[1].replace('سجل ','').replace('التقارير والطبع','تقارير')+' '+(v==='edit'?'يعدل':'يشوف'));
+  });
+  return out.join(' · ');
+}
 async function refreshUsers(){
   var box=document.getElementById('users-list'), card=document.getElementById('userscard');
   if(!box) return;
   if(MY_ROLE!=='owner'){ if(card) card.classList.add('hide'); return; }
   if(card) card.classList.remove('hide');
+  if(!PERM_DRAFT.nu){ PERM_DRAFT.nu=permDefaults((document.getElementById('u-role')||{}).value||'manager'); }
+  permRender('nu');
   if(typeof Cloud==='undefined' || !Cloud.listUsers){ box.textContent=''; return; }
   try{
     var us=await Cloud.listUsers();
@@ -9546,10 +9633,14 @@ async function refreshUsers(){
       var on=(u.active!==false);
       h+='<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)">'+
          '<div style="flex:1;min-width:0;text-align:right"><b style="display:block;color:var(--ink);font-size:14px">'+esc(cleanName(u.display_name)||'—')+'</b>'+
-         '<span style="font-size:11.5px">'+roleLabel(u.role)+(on?'':' · موقوف')+'</span></div>'+
+         '<span style="font-size:11.5px">'+roleLabel(u.role)+(on?'':' · موقوف')+'</span>'
+         +(u.role==='owner'?'<span style="display:block;font-size:11px;color:#7a879e;margin-top:2px">كل الأقسام — يعدل</span>'
+           :'<span style="display:block;font-size:11px;color:#7a879e;margin-top:2px">'+(permSummary(u.perms)||'الصلاحيات من الدور')+'</span>')+'</div>'+
          (u.role==='owner'?'<span style="font-size:11.5px">—</span>':
-          '<button class="ghost" style="padding:5px 12px;font-size:12px" onclick="toggleUser(\''+u.user_id+'\','+(on?'false':'true')+')">'+(on?'إيقاف':'تفعيل')+'</button>')+
-         '</div>';
+          '<div style="display:flex;gap:6px;align-items:center">'
+          +'<button class="ghost" style="padding:5px 10px;font-size:12px" onclick="permOpenUser(\''+u.user_id+'\','+JSON.stringify(u.perms||null).replace(/"/g,'&quot;')+')">صلاحيات</button>'
+          +'<button class="ghost" style="padding:5px 12px;font-size:12px" onclick="toggleUser(\''+u.user_id+'\','+(on?'false':'true')+')">'+(on?'إيقاف':'تفعيل')+'</button></div>')+
+         '</div><div id="u-perm-'+u.user_id+'" style="display:none"></div>';
     });
     box.innerHTML=h;
   }catch(e){ box.textContent=uiErr(e); }
@@ -9564,8 +9655,9 @@ async function addUserAccount(btn){
   if(btn) btn.disabled=true;
   try{
     var id=await Cloud.createUser(unameToEmail(n), pw);
-    await Cloud.addUserRow(id, role, n);
+    await Cloud.addUserRow(id, role, n, PERM_DRAFT.nu||permDefaults(role));
     document.getElementById('u-name').value=''; document.getElementById('u-pass').value='';
+    PERM_DRAFT.nu=permDefaults(role); permRender('nu');
     toast('اتعمل الحساب ✓ — سلّمه الاسم وكلمة السر');
     refreshUsers();
   }catch(e){ toast((e&&e.message)||'مش عارف أعمل الحساب'); }
@@ -10295,7 +10387,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k35';
+var BUILD='20261219k36';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10410,9 +10502,31 @@ function repairNote(res){
   if(res.adopted) toast('اتربطت '+res.adopted+' حالة معدّلة بالسحابة');
 }
 var MY_ROLE=(function(){ try{ return localStorage.getItem('kandil_role')||''; }catch(e){ return ''; } })(), OFFLINE=false;
-/* nothing writes until the role says it may: an unknown role is treated as read-only */
-function canWrite(){ return MY_ROLE==='owner' || MY_ROLE==='staff'; }
-function canRead(){ return MY_ROLE==='owner' || MY_ROLE==='staff' || MY_ROLE==='manager'; }
+/* ---------- what an account may see and do ----------
+   Five sections, three states each: none / view / edit. The owner's own account is always edit, and
+   a database without the perms column yet falls back to the role, so nothing changes for an account
+   created before this build. The same table is read by the server policies (clinic_perm), so hiding
+   a button here and refusing the write there are the same rule written twice. */
+var PERM_SECS=[['inj','سجل إصابات العمل'],['pat','سجل المرضى والمترددين'],['add','تسجيل حالات جديدة'],['rep','التقارير والطبع'],['set','الإعدادات والحسابات']];
+var PERM_STATES=[['none','مش شايفه'],['view','شايف بس'],['edit','شايف ويعدل']];
+function permDefaults(role){
+  if(role==='owner') return {inj:'edit',pat:'edit',add:'edit',rep:'edit',set:'edit'};
+  if(role==='staff') return {inj:'edit',pat:'edit',add:'edit',rep:'edit',set:'none'};
+  if(role==='manager') return {inj:'view',pat:'view',add:'none',rep:'view',set:'none'};
+  return {inj:'none',pat:'none',add:'none',rep:'none',set:'none'};
+}
+var MY_PERMS=null;
+function permOf(sec){
+  if(MY_ROLE==='owner') return 'edit';
+  var p=MY_PERMS||permDefaults(MY_ROLE);
+  var v=p&&p[sec];
+  return (v==='view'||v==='edit')?v:'none';
+}
+function canSee(sec){ return permOf(sec)!=='none'; }
+function canEdit(sec){ return permOf(sec)==='edit'; }
+/* nothing writes until the account says it may: an unknown account is treated as read-only */
+function canWrite(){ return !!MY_ROLE && (canEdit('inj')||canEdit('pat')||canEdit('add')||canEdit('set')); }
+function canRead(){ return !!MY_ROLE && (canSee('inj')||canSee('pat')||canSee('add')||canSee('rep')||canSee('set')); }
 var USERS_CARD_HTML=null;
 /* the login-accounts card is an owner tool. For every other role the element leaves the page
    altogether, so no route, no style and no scroll can reach it. */
@@ -10554,22 +10668,37 @@ function mtPrefill(){
 }
 function applyRoleUI(){
   /* read-only: the record-a-visit screen and its button are not shown at all */
-  document.body.classList.toggle('ro', MY_ROLE==='manager');
+  document.body.classList.toggle('ro', !canWrite());
   gateUsersCard();
-  if(MY_ROLE==='manager'){
-    if(!document.getElementById('tab-add').classList.contains('hide')) tab('home');
-    /* a phone number is not part of the read-only screen, so a list drawn before the role was known
-       is emptied instead of being left in the page behind a hidden tab */
+  /* the five sections decide which screens exist for this account at all */
+  var secOf={add:'add',rep:'rep',emp:'set',exp:'set',cloud:'set',io:'set'};
+  ['add','rep','emp','exp','cloud','io'].forEach(function(t){
+    var sec=secOf[t]; var on=canSee(sec);
+    var b=document.getElementById('t-'+t); if(b) b.style.display=on?'':'none';
+    if(!on){
+      var s2=document.getElementById('tab-'+t);
+      if(s2 && !s2.classList.contains('hide')) tab('home');
+    }
+  });
+  var listOn=canSee('inj')||canSee('pat');
+  var tl=document.getElementById('t-list'); if(tl) tl.style.display=listOn?'':'none';
+  if(!listOn){ var sl=document.getElementById('tab-list'); if(sl && !sl.classList.contains('hide')) tab('home'); }
+  if(!canSee('rep') && document.getElementById('tab-rep') && !document.getElementById('tab-rep').classList.contains('hide')) tab('home');
+  if(!canSee('add') && document.getElementById('tab-add') && !document.getElementById('tab-add').classList.contains('hide')) tab('home');
+  if(!canSee('set') && document.getElementById('tab-emp') && !document.getElementById('tab-emp').classList.contains('hide')) tab('home');
+  /* the phone number is not part of a read-only screen */
+  if(!canEdit('set')){
     try{
-      var el=document.getElementById('emplist'); if(el) el.innerHTML='';
+      var el=document.getElementById('emplist'); if(el && !canEdit('set')) el.innerHTML='';
       ['f-phone','e-phone'].forEach(function(id){ var i=document.getElementById(id); if(i) i.value=''; });
     }catch(e){}
   }
 }
 var MY_NAME='';
 function cleanName(n){ return String(n||'').replace(/^\s*(dr\.?|doctor|الدكتور|دكتور|د\.)\s+/i,'').trim(); }
-function setRole(role,name){
+function setRole(role,name,perms){
   MY_ROLE=role||'';
+  MY_PERMS=(perms&&typeof perms==='object')?perms:permDefaults(MY_ROLE);
   if(name!==undefined) MY_NAME=cleanName(name);
   var w=document.getElementById('dwho');
   if(w) w.textContent=(MY_NAME||'')+(MY_ROLE?(' · '+(ROLE_AR[MY_ROLE]||MY_ROLE)):'');
@@ -10580,7 +10709,7 @@ function setRole(role,name){
 var ROLE_AR={owner:'المالك',staff:'يعدّل',manager:'يشوف بس'};
 async function loadRole(){
   try{ var r=await Cloud.self(); if(r){
-    setRole(r.role, r.display_name);
+    setRole(r.role, r.display_name, r.perms);
     /* a switched-off account still reads, but every write is refused by the cloud */
     if(r.active===false) syncFlag('الحساب ده متوقف في السحابة (active = false) — الحفظ والحذف مرفوضين · كلّم اللي بيدير الحسابات', true);
     return true; } }catch(e){}

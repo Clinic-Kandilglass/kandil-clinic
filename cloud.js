@@ -128,11 +128,24 @@ window.Cloud=(function(){
     return opts.wantHeaders?{body:body,headers:r.headers,status:r.status}:body;
   }
 
+  /* the per-section permissions live in app_user.perms. A database that has not had the v6 script
+     run yet has no such column, and asking for it would fail the whole sign-in check and leave every
+     account read-only — so the first read tries with it and falls back without it. */
+  var PERMS_COL=null;
   async function self(){
     if(!S) return null;
-    var r=await api('/rest/v1/app_user?select=role,display_name,active&user_id=eq.'+encodeURIComponent(S.uid)+'&limit=1');
-    return (r&&r[0])||null;
+    var base='/rest/v1/app_user?user_id=eq.'+encodeURIComponent(S.uid)+'&limit=1';
+    if(PERMS_COL!==false){
+      try{
+        var r=await api('/rest/v1/app_user?select=role,display_name,active,perms'+'&user_id=eq.'+encodeURIComponent(S.uid)+'&limit=1');
+        PERMS_COL=true;
+        return (r&&r[0])||null;
+      }catch(e){ PERMS_COL=false; }
+    }
+    var r2=await api('/rest/v1/app_user?select=role,display_name,active'+'&user_id=eq.'+encodeURIComponent(S.uid)+'&limit=1');
+    return (r2&&r2[0])||null;
   }
+  function hasPermsCol(){ return PERMS_COL!==false; }
 
   /* ---------- case type variants ---------- */
   // The register column is generated from case_type, so an unrecognised spelling
@@ -419,11 +432,23 @@ window.Cloud=(function(){
     return id;
   }
   async function listUsers(){
+    if(hasPermsCol()){
+      try{ return await api('/rest/v1/app_user?select=user_id,role,display_name,active,perms&order=display_name.asc'); }
+      catch(e){ PERMS_COL=false; }
+    }
     return await api('/rest/v1/app_user?select=user_id,role,display_name,active&order=display_name.asc');
   }
-  async function addUserRow(id, role, name){
-    await api('/rest/v1/app_user',{method:'POST',headers:{'Prefer':'return=minimal'},
-      body:JSON.stringify({user_id:id,role:role,display_name:name,active:true})});
+  async function addUserRow(id, role, name, perms){
+    var row={user_id:id,role:role,display_name:name,active:true};
+    if(perms && hasPermsCol()) row.perms=perms;
+    try{
+      await api('/rest/v1/app_user',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(row)});
+    }catch(e){
+      if(!perms) throw e;
+      delete row.perms;   /* the column is not there yet: the account is still created, the role decides */
+      PERMS_COL=false;
+      await api('/rest/v1/app_user',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(row)});
+    }
   }
   async function updateUser(id, patch){
     await api('/rest/v1/app_user?user_id=eq.'+encodeURIComponent(id),{method:'PATCH',

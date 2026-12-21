@@ -1,5 +1,5 @@
-const CACHE='kandil-clinic-v320';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./medterms.js?v=20261219k35','./cloud.js?v=20261219k35','./xlsx.full.min.js',
+const CACHE='kandil-clinic-v321';
+const ASSETS=['./','./index.html','./manifest.webmanifest','./medterms.js?v=20261219k36','./cloud.js?v=20261219k36','./xlsx.full.min.js',
   './icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/icon-180.png','./icons/icon-32.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(a,{cache:'reload'})))).then(()=>self.skipWaiting()));
