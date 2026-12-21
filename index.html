@@ -2846,8 +2846,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k58"></script>
-<script src="cloud.js?v=20261219k58"></script>
+<script src="medterms.js?v=20261219k59"></script>
+<script src="cloud.js?v=20261219k59"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -10607,7 +10607,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k58';
+var BUILD='20261219k59';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11205,22 +11205,43 @@ async function doLogin(){
     try{ await Cloud.loginOk(); }catch(e1){}
     lkClear(); lkStopCountdown();
     document.getElementById('lg-pass').value='';
-    /* the sign-in pulls the whole register and merges it before the first screen is drawn: that is
-       a network wait plus a second of work on a phone, and it used to be a dead login button */
+    /* Signed in. From here nothing may keep him out of the app: the register on this device is whole,
+       so a download that fails or crawls is said on the bar and retried — it is never turned into a
+       door that will not open. The whole load is raced against a clock for the same reason. */
     showBusy('\u0628\u0646\u062f\u062e\u0644 \u0648\u0628\u0646\u0646\u0632\u0651\u0644 \u0627\u0644\u0633\u062c\u0644\u2026','\u0623\u0648\u0644 \u062d\u0627\u062c\u0629 \u0628\u0639\u062f \u0627\u0644\u062f\u062e\u0648\u0644 \u2014 \u062b\u0648\u0627\u0646\u064a.');
-    await loadRole();          /* who this session is, before anything is pulled or written */
+    var _postErr='';
+    try{
+      await Promise.race([
+        (async function(){
+          await loadRole();
+          if(STOPPED) throw new Error('STOPPED');
+          applyRoleUI();
+          await takeCloud();
+          await syncEmployees();
+          try{ await Cloud.checkExcl(); }catch(e){}
+          ensureIds(); liftExcl(); try{ applyRecon(); renderRecon(); }catch(e){}
+        })(),
+        new Promise(function(_,rej){ setTimeout(function(){ rej(new Error('التنزيل واخد وقت طويل')); }, 25000); })
+      ]);
+    }catch(errP){
+      if(STOPPED || String((errP&&errP.message)||'')==='STOPPED'){ hideBusy(); return; }
+      _postErr=String((errP&&errP.message)||errP||'');
+    }
+    hideBusy();
     if(STOPPED) return;
-    applyRoleUI();
-    await takeCloud();
-    await syncEmployees();
-    try{ await Cloud.checkExcl(); }catch(e){}
-    ensureIds(); liftExcl(); try{ applyRecon(); renderRecon(); }catch(e){}
-    OFFLINE=false; hideLogin(); liveStart(); clUI(); toast('تم الدخول ✓');
+    OFFLINE=!!_postErr;
+    hideLogin(); liveStart(); clUI();
     try{ RT_TRIES=0; rtStop(); rtBoot(); }catch(e){}
-    SESS_FLAG=false; syncBtn('حاول تاني','syncRetryNow()'); syncFlag(''); armRefresh(); scheduleSync(300);
+    SESS_FLAG=false; syncBtn('حاول تاني','syncRetryNow()'); armRefresh(); scheduleSync(300);
+    if(_postErr){
+      syncFlag('دخلت، لكن التنزيل ما كملش ('+_postErr+'). السجل اللي على الجهاز ظاهر زي ما هو، و«حاول تاني» يكمّل.', true);
+      try{ diagSync('دخول ناقص', _postErr); }catch(e){}
+    } else {
+      syncFlag('');
+      toast('تم الدخول ✓');
+    }
     try{ termSync(); }catch(e){}
     try{ setTimeout(termBackground, 2500); }catch(e){}
-    hideBusy();
   }catch(err){ hideBusy(); e.textContent=err.message||'تعذر الدخول'; }
 }
 async function clSignOut(){
