@@ -2859,8 +2859,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k65"></script>
-<script src="cloud.js?v=20261219k65"></script>
+<script src="medterms.js?v=20261219k66"></script>
+<script src="cloud.js?v=20261219k66"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5044,7 +5044,12 @@ async function purgeGo(){
     trashSave(a2);
     var cid=String((res&&res.id)||r[13]||'');
     if(cid){
+      /* nothing left to publish for this case: drop the queued delete, its retry count, and the
+         identity key as well, so the queue cannot hold a delete for a row that no longer exists */
+      try{ tombClear(cid); }catch(x){}
       try{ tombTryForget(cid); }catch(x){}
+      try{ var _tk=tombKey(r); if(_tk) tombClear(_tk); }catch(x){}
+      try{ if(DB.tombAt && DB.tombAt[cid]){ delete DB.tombAt[cid]; save(); } }catch(x){}
       try{ if(DB.undel && DB.undel[cid]){ delete DB.undel[cid]; save(); } }catch(x){}
     }
   }catch(x){}
@@ -5091,8 +5096,12 @@ async function purgeCloudGo(cl){
     return;
   }
   purgeClClear(id);
-  try{ tombTryForget(String((res&&res.id)||id)); }catch(e){}
-  try{ trashDropId(String((res&&res.id)||id)); }catch(e){}
+  try{
+    var _pid=String((res&&res.id)||id);
+    tombClear(_pid); tombTryForget(_pid);
+    if(DB.tombAt && DB.tombAt[_pid]){ delete DB.tombAt[_pid]; save(); }
+    trashDropId(_pid);
+  }catch(e){}
   var box=document.getElementById('delres');
   if(box){
     box.innerHTML='<div style="color:#1c7a3a">اتشالت نهائي: <b>'+esc(nm)+'</b> ✓ — '+
@@ -10822,7 +10831,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k65';
+var BUILD='20261219k66';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10862,7 +10871,11 @@ function dropDeleted(deleted){
   if(!deleted || !deleted.length) return 0;
   var del={}, n=0;
   var undel=(DB && DB.undel)||{};
-  deleted.forEach(function(id){ del[id]=1; if(!undel[id]) tombAdd(id); });   /* a case restored here is not deleted */
+  /* No tombstone is added here any more. This list IS the cloud saying the row is deleted up
+     there, so there is nothing left to publish for it, and the row is removed from the register
+     two lines below. Adding one made every pull refill the delete queue with cases that were
+     already deleted, and the diagnostics line counted them as work waiting to go up. */
+  deleted.forEach(function(id){ del[id]=1; });
   /* a case he restored on this device is not deleted, whatever the cloud still says: it stays in
      the register until the un-delete lands, and the entry clears itself once the row is live again */
   var undel=(DB && DB.undel)||{};
@@ -11615,15 +11628,16 @@ async function tombFlush(){
      edited) somewhere after it — and publishing it would wipe the restore on every device. The
      tombstone is dropped instead. A fresh delete is newer than anything in the cloud and is still
      published. */
-  var liveUpd={};
+  var liveUpd={}, liveKnown=false;
   try{
     if(window.Cloud && Cloud.listCases){
       var _rows=await Cloud.listCases();
       (_rows||[]).forEach(function(o){ if(o && o.id) liveUpd[String(o.id)]=Date.parse(o.updated_at||o.created_at||'')||0; });
+      liveKnown=true;                    /* the whole live list came back: an id missing from it is not up there */
     }
-  }catch(e){ liveUpd={}; }
+  }catch(e){ liveUpd={}; liveKnown=false; }
   var tombAt=(DB&&DB.tombAt)||{};
-  var tries=tombTries(), sent=0, failed=0, stuck=0, retryable=0, firstErr='', stuckErr='';
+  var tries=tombTries(), sent=0, failed=0, stuck=0, retryable=0, dropped=0, firstErr='', stuckErr='';
   for(var i=0;i<t.length;i++){
     var id=String(t[i]), rec=tries[id]||{n:0};
     if(liveUpd[id] && tombAt[id] && liveUpd[id]>Number(tombAt[id])){
@@ -11631,6 +11645,14 @@ async function tombFlush(){
       tombClear(id); tombTryForget(id); try{ delete DB.tombAt[id]; save(); }catch(e){}
       try{ diagSync(''); }catch(e){}
       continue;
+    }
+    /* A queued delete only has work to do while the row is still live in the cloud. If the row is
+       already deleted up there, or never reached the cloud at all, there is nothing to publish: the
+       entry is dropped instead of being retried. This is also what clears an entry that had already
+       used up its tries — it is not stuck, it is finished. */
+    if(liveKnown && !liveUpd[id]){
+      tombClear(id); tombTryForget(id); try{ delete DB.tombAt[id]; }catch(e){}
+      dropped++; continue;
     }
     if((rec.n||0)>=TOMB_MAX_TRY){ stuck++; if(!stuckErr) stuckErr=rec.err||''; continue; }
     try{ await Cloud.deleteRow(id); tombClear(id); tombTryForget(id); sent++; }
@@ -11646,7 +11668,8 @@ async function tombFlush(){
     try{ syncFlag('الحذف مش واصل للسحابة ('+failed+') — '+whyAr(firstErr)+' · هيفضل يحاول'); }catch(e){}
   } else if(sent) delStuckClear();
   if(retryable && !_syncRetryT) _syncRetryT=setTimeout(function(){ _syncRetryT=null; runSync(); },15000);
-  return {sent:sent, failed:failed, error:firstErr, stuck:stuck};
+  if(dropped){ try{ diagQueuedDeletes(); }catch(e){} }
+  return {sent:sent, failed:failed, error:firstErr, stuck:stuck, dropped:dropped};
 }
 function ensureIds(){
   if(!window.Cloud || typeof Cloud.uuid!=='function') return;
