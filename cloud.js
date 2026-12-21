@@ -473,7 +473,7 @@ window.Cloud=(function(){
     if(!sinceIso) return await listCases();
     var out=[], from=0;
     for(;;){
-      var chunk=await api('/rest/v1/clinic_case?select=*&deleted_at=is.null&updated_at=gt.'+encodeURIComponent(sinceIso)+'&order=updated_at.asc',{
+      var chunk=await api('/rest/v1/clinic_case?select=*&deleted_at=is.null&or=(updated_at.gt.'+encodeURIComponent(sinceIso)+',created_at.gt.'+encodeURIComponent(sinceIso)+')&order=updated_at.asc',{
         headers:{'Range-Unit':'items','Range':from+'-'+(from+PAGE-1)}
       });
       if(!chunk||!chunk.length) break;
