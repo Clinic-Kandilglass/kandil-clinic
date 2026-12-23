@@ -2919,8 +2919,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k115"></script>
-<script src="cloud.js?v=20261223k115"></script>
+<script src="medterms.js?v=20261223k116"></script>
+<script src="cloud.js?v=20261223k116"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6403,11 +6403,14 @@ function tfslSeries(fromK,toK){
     /* الحالات الجسيمة بنفس البنود الأربعة اللي في الهرم وبنفس دالة الحساب، عشان الشريحتين
        ما يختلفوش في رقم */
     if(sevHitRow(r,on)){
-      var hits=sevWhich(r,on), he=hits.map(function(t){
-        if(t.indexOf('بتر')===0) return 'amputation';
-        if(t.indexOf('حرق')===0) return '3rd-degree burn';
-        if(t.indexOf('أكتر من عامل')===0) return 'multi-worker';
-        if(t.indexOf('عجز')===0) return 'disability '+t.replace(/[^\d.]/g,'')+'%';
+      var hits=sevWhich(r,on).map(function(t){
+        /* نفس لفظ مفتاح الألوان بالظبط: «حرق من الدرجة التالتة» مش «حرق درجة تالتة» */
+        return t.indexOf('حرق')===0?'حرق من الدرجة التالتة':t;
+      }), he=hits.map(function(t){
+        if(t.indexOf('بتر')===0) return TFSL_SEVCAT[0].en;
+        if(t.indexOf('حرق')===0) return TFSL_SEVCAT[1].en;
+        if(t.indexOf('أكتر من عامل')===0) return TFSL_SEVCAT[2].en;
+        if(t.indexOf('عجز')===0) return t.replace(/[^\d.]/g,'')+'% disability';
         return t;
       });
       /* كل حالة بتتحسب تحت بند واحد بس — أول بند طابقها — عشان عمود «جسيمة» يتقسم من غير
@@ -6456,8 +6459,8 @@ var SEV_LABEL={amput:'أي بتر',burn3:'حرق من الدرجة التالت�
 /* بنود الحالة الجسيمة وألوانها: نفس التقسيم ونفس الألوان في شريحة المقارنة وفي الرسم اللي
    جوه التطبيق، عشان اللي يشوف الشريحة يلاقي نفس الحاجة على الشاشة */
 var TFSL_SEVCAT=[{k:'amp',ar:'بتر',en:'Amputation',c:'8C2B2B'},
-                 {k:'burn',ar:'حرق درجة تالتة',en:'3rd-degree burn',c:'C1642E'},
-                 {k:'multi',ar:'حادث جماعي',en:'Multi-worker',c:'6B3F6B'},
+                 {k:'burn',ar:'حرق من الدرجة التالتة',en:'3rd-degree burn',c:'C1642E'},
+                 {k:'multi',ar:'أكتر من عامل',en:'Multi-worker',c:'6B3F6B'},
                  {k:'dis',ar:'عجز ٪35 أو أكتر',en:'35%+ disability',c:'2E6A6A'},
                  {k:'man',ar:'يدوي',en:'Manual',c:'5A6670'}];
 function sevNorm(s){
@@ -6544,7 +6547,7 @@ function sevWhich(r,on){
   var t=sevNorm(String(r[6]==null?'':r[6])+' | '+String(r[10]==null?'':r[10])+' | '+String(r[7]==null?'':r[7]));
   if(on.amput && (/بتر/.test(t)||/amputat/.test(t))) out.push('بتر');
   if(on.burn3 && ((SEV_BURN_AR.test(t)&&SEV_BURN_AR3.test(t))||(SEV_BURN_EN.test(t)&&SEV_BURN_EN3.test(t)))) out.push('حرق درجة تالتة');
-  if(on.disab){ var p=sevPct(r); if(p!=null && p>=35) out.push('عجز '+p+'%'); }
+  if(on.disab){ var p=sevPct(r); if(p!=null && p>=35) out.push('عجز '+p+'٪'); }
   if(on.multi && sevMulti(r)) out.push('أكتر من عامل');
   return out;
 }
@@ -7049,9 +7052,9 @@ function tfslBuild(ser,en){
          :('إصابات العمل '+fromK.slice(0,4)+' · '+tfslMName(fromK,false)))
     : sameYear
     ? (en?('Work Injuries '+fromK.slice(0,4)+' · '+tfslMName(fromK,true)+' to '+tfslMName(toK,true))
-         :('إصابات العمل '+fromK.slice(0,4)+' · '+tfslMName(fromK,false)+' إلى '+tfslMName(toK,false)))
+         :('إصابات العمل '+fromK.slice(0,4)+' · من '+tfslMName(fromK,false)+' إلى '+tfslMName(toK,false)))
     : (en?('Work Injuries · '+range):('إصابات العمل · '+range));
-  var subtitle=en?'Monthly case counts by classification: TF1 · TF2 · TF3':'أعداد الحالات شهرياً حسب التصنيف TF1 · TF2 · TF3';
+  var subtitle=en?'Monthly case counts by classification: TF1 · TF2 · TF3 · Serious':'أعداد الحالات شهرياً حسب التصنيف TF1 · TF2 · TF3 · جسيمة';
   s.addText([{text:title,options:{fontSize:33,bold:true,color:NAVY,fontFace:'Segoe UI'}}],
     {x:0.75,y:0.4,w:11.833,h:0.62,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
   s.addText([{text:subtitle,options:{fontSize:15,color:INK,fontFace:'Segoe UI'}}],
@@ -7066,7 +7069,7 @@ function tfslBuild(ser,en){
     {text:'   ·   TF2 '+tot2,options:{fontSize:14,bold:true,color:TF2C,fontFace:'Segoe UI'}},
     {text:'   ·   TF3 '+tot3,options:{fontSize:14,bold:true,color:TF3C,fontFace:'Segoe UI'}}];
   if(totO>0) totRuns.push({text:'   ·   '+(en?'other ':'أخرى ')+totO,options:{fontSize:13,color:MUTED,fontFace:'Segoe UI'}});
-  if(sevTot>0) totRuns.push({text:'   ·   '+(en?'serious ':'جسيمة ')+sevTot,options:{fontSize:14,bold:true,color:SEVC,fontFace:'Segoe UI'}});
+  if(sevTot>0) totRuns.push({text:'   ·   '+(en?'Serious ':'جسيمة ')+sevTot,options:{fontSize:14,bold:true,color:SEVC,fontFace:'Segoe UI'}});
   s.addText(totRuns,{x:en?8.0:0.75,y:1.04,w:4.583,h:0.32,align:en?'right':'left',rtlMode:!en,margin:0,valign:'middle',fit:'shrink'});
   s.addShape(pptx.ShapeType.rect,{x:0.75,y:1.47,w:11.833,h:0.008,fill:{color:CREAM},line:{color:CREAM,width:0}});
   s.addShape(pptx.ShapeType.rect,{x:en?0.75:10.983,y:1.458,w:1.6,h:0.032,fill:{color:GOLD},line:{color:GOLD,width:0}});
@@ -7087,7 +7090,7 @@ function tfslBuild(ser,en){
     s.addShape(pptx.ShapeType.rect,{x:L.tl,y:1.668,w:0.46,h:0.024,fill:{color:NAVY},line:{color:NAVY,width:0}});
   }
   if(ser.length>1){
-    chip(L.tr,en?'Trend line':'خط الترند',en?0.99:1.076);
+    chip(L.tr,en?'Trend line':'خط الاتجاه',en?0.99:1.076);
     [0,0.165,0.33].forEach(function(dx){
       s.addShape(pptx.ShapeType.rect,{x:L.d+dx,y:1.668,w:0.11,h:0.024,fill:{color:GOLD},line:{color:GOLD,width:0}});
     });
@@ -7256,10 +7259,10 @@ function tfslBuild(ser,en){
      the average only, instead of «حوالي 0.0 حالة نقصان كل شهر» */
   var tailAr=(dir==='flat')
     ? '   ·   المتوسط '+Math.round(fit.mean)+' حالة شهرياً'
-    : '   ·   حوالي '+Math.abs(fit.slope).toFixed(1)+' حالة '+(fit.slope<0?'نقصان':'زيادة')+' كل شهر · المتوسط '+Math.round(fit.mean)+' حالة شهرياً';
+    : '   ·   '+(fit.slope<0?'نقصان':'زيادة')+' حوالي '+Math.abs(fit.slope).toFixed(1)+' حالة كل شهر · المتوسط '+Math.round(fit.mean)+' حالة شهرياً';
   var tailEn=(dir==='flat')
-    ? '   ·   average '+Math.round(fit.mean)+' a month'
-    : '   ·   about '+Math.abs(fit.slope).toFixed(1)+' cases '+(fit.slope<0?'fewer':'more')+' a month · average '+Math.round(fit.mean)+' a month';
+    ? '   ·   an average of '+Math.round(fit.mean)+' cases a month'
+    : '   ·   about '+Math.abs(fit.slope).toFixed(1)+' cases '+(fit.slope<0?'fewer':'more')+' each month · an average of '+Math.round(fit.mean)+' cases a month';
   var bandTxt=(en?headEn:headAr)+(en?tailEn:tailAr);
   if(oneM){
     /* one month has no direction to report: the band names the month and gives its own figure */
@@ -7271,7 +7274,7 @@ function tfslBuild(ser,en){
   if(sevTot){
     var half=Math.ceil(sevTot/2), blocks=[det.slice(0,half),det.slice(half)];
     var hdr=en?['Month','Name','Code','Criterion','TF']:['الشهر','الاسم','الكود','البند','TF'];
-    var cwBase=[0.58,3.00,0.88,1.15,0.29], bw=5.90, bgap=0.03, ty=5.00;
+    var cwBase=[0.58,2.86,0.86,1.31,0.29], bw=5.90, bgap=0.03, ty=5.00;
     s.addText([{text:(en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل'),
       options:{fontSize:11,bold:true,color:SEVC,fontFace:'Segoe UI',rtlMode:!en}}],
       {x:en?0.75:6.583,y:4.76,w:6.0,h:0.20,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
@@ -7312,7 +7315,7 @@ function tfslBuild(ser,en){
        {text:en?tailEn:tailAr,options:{fontSize:13,bold:false,color:CREAM,fontFace:'Segoe UI'}}],
     {x:bandX+0.12,y:6.50,w:bandW-0.24,h:0.44,align:'center',rtlMode:!en,margin:0,valign:'middle'});
   var srcAr='المصدر: سجل إصابات العمل · عيادة قنديل · '+range;
-  var srcEn='Source: work-injury register · Kandil Clinic · '+range;
+  var srcEn='Source: Work Injuries Register · Kandil Glass Clinic · '+range;
   s.addText([{text:en?srcEn:srcAr,options:{fontSize:10,color:MUTED,fontFace:'Segoe UI'}}],
     {x:0.75,y:7.05,w:11.833,h:0.22,align:en?'right':'left',rtlMode:!en,margin:0,valign:'middle'});
   return {pptx:pptx, series:ser, fit:fit, dir:dir, patchXml:patchChart};
@@ -12271,7 +12274,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k115';
+var BUILD='20261223k116';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
