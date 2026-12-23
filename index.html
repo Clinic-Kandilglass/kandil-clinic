@@ -2918,8 +2918,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k109"></script>
-<script src="cloud.js?v=20261223k109"></script>
+<script src="medterms.js?v=20261223k110"></script>
+<script src="cloud.js?v=20261223k110"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5863,7 +5863,6 @@ function csRender(){
     h+=csLine('التشخيص بتاعنا',r[6]?esc(r[6]):'');
     h+=csLine('الإجراء المتخذ',r[7]?esc(r[7]):'');
     h+=csLine('تفاصيل الإصابة',r[10]?esc(r[10]):'');
-    h+=csLine('تفاصيل المستشفى والتشخيص',r[8]?esc(r[8]):'');
     h+=csLine('تشخيص المستشفى',r[16]?esc(r[16]):'');
     h+=csLine('إجراء المستشفى',r[17]?esc(r[17]):'');
     h+=csLine('أول يوم انقطاع',r[18]?'<span dir="ltr">'+esc(isoD(r[18]))+'</span>':'');
@@ -7954,7 +7953,6 @@ function newestCard(r,no){
     +'<div class="nctop"><span class="ncno">'+no+'</span><span class="ncname nmraw">'+esc((typeof LANG!=='undefined'&&LANG==='en')?latinName(displayName(r)):displayName(r))+'</span>'+pill+'</div>'
     +'<div class="ncmeta"><span dir="ltr">'+esc(isoD(r[4]))+'</span>'+((r[4]&&hasRealTime(r[4]))?' <span dir="ltr">'+esc(fmt12(r[4]))+'</span>':'')+(r[1]?' · <span dir="ltr">'+esc(String(r[1]))+'</span>':'')+'</div>'
     +line(cl('القسم','Dept'),dm.dept,'trm')+line(cl('المصنع','Factory'),r[3],'trm')+line(cl('نوع الحالة','Case type'),r[5],'trm')+line(cl('التشخيص','Diagnosis'),r[6],'trm')+line(cl('الإجراء','Procedure'),r[7],'trm')
-    +line(cl('تفاصيل المستشفى والتشخيص','Hospital details'),freeCellHtml(r[8]),'raw')
     +line(cl('تشخيص المستشفى','Hosp. diagnosis'),r[16]||'—','trm')+line(cl('إجراء المستشفى','Hosp. procedure'),r[17]||'—','trm')
     +line(cl('أول مدة انقطاع','First spell of absence'),(function(){ var f=leaveFacts(r);
         if(!f.days) return '<b>0</b> '+(LEN()?'days':'يوم');
@@ -8326,7 +8324,8 @@ function renderReportsAll(){
       t=(typeof medNorm==='function')?medNorm(t):t;
       return t.replace(/\s+/g,' ').trim();
     };
-    if(String(r[8]||'').trim()){ _hSeen[_hKey(r[8])]=1; hospParts.push(freeCell(r[8])); }
+    /* «تفاصيل المستشفى والتشخيص» (slot 8) مبقتش تتعرض في الحالة ولا في التقارير. الخلية بتاخد
+       تشخيص المستشفى وإجراءه بس، والقيمة المخزنة زي ما هي مكانها. */
     if(String(r[16]||'').trim() && !_hSeen[_hKey(r[16])]){ _hSeen[_hKey(r[16])]=1; hospParts.push('<div class="muted lspd">'+esc(enFree(r[16]))+'</div>'); }
     if(String(r[17]||'').trim() && !_hSeen[_hKey(r[17])]){ _hSeen[_hKey(r[17])]=1; hospParts.push('<div class="muted lspd">'+esc(enFree(r[17]))+'</div>'); }
     const hospCell=hospParts.length?hospParts.join(''):'—';
@@ -12029,7 +12028,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k109';
+var BUILD='20261223k110';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
