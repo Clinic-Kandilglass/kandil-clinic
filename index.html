@@ -2929,8 +2929,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k122"></script>
-<script src="cloud.js?v=20261223k122"></script>
+<script src="medterms.js?v=20261223k123"></script>
+<script src="cloud.js?v=20261223k123"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7375,55 +7375,62 @@ function tfslBuild(ser,en){
         oneEn=months[0]+' total · '+vt[0]+(vt[0]===1?' case':' cases');
     bandTxt=en?oneEn:oneAr;
   }
-  /* الحالات الجسيمة بالتفصيل: تحت الرسم في نفس الشريحة، سطر لكل حالة، بلوكين جنب بعض */
+  /* الحالات الجسيمة بالتفصيل: ملخّص أعداد بدل الأسماء.
+     التصنيف الأول (Fatality ← TF1 ← TF2 ← TF3)، وتحت كل تصنيف عدد كل نوع حادث جسيم موجود.
+     الأسماء اتشالت من الجدول بطلب حمادة، وفضلت كاملة في ملاحظات الشريحة. */
   if(sevTot){
-    var half=Math.ceil(sevTot/2), blocks=[det.slice(0,half),det.slice(half)];
-    /* السطر بقى أربع خانات بس: الشهر · الاسم (والكود جواه) · TF · البند. الكود في خانة الاسم
-       عشان ما يبقاش فيه عمود رفيع فاضي في نص السطر، والـTF جنب الاسم مش في آخر طرف لوحده. */
-    var hdr=en?['Month','Name','Code','TF','Criterion']:['الشهر','الاسم','الكود','TF','البند'];
-    var cwBase=[0.52,2.50,0.90,0.36,1.62], bw=5.90, bgap=0.03, ty=5.00;
+    var cnt={}, totBy={}, fatN=0;
+    det.forEach(function(c){
+      var k=String(c.ck||'man'); cnt[k]=(cnt[k]||0)+1; totBy[k]=(totBy[k]||0)+1;
+      if(String(c.tf||'').toUpperCase()==='FAT') fatN++;
+    });
+    var cats=TFSL_SEVCAT.filter(function(cat){ return (cnt[cat.k]||0)>0; });
+    var classes=[{key:'FAT',label:(en?'Fatality':'وفاة'),color:'1B2A4A',n:fatN}];
+    ['TF1','TF2','TF3'].forEach(function(t){
+      var n=0; det.forEach(function(c){ if(String(c.tf||'')===t) n++; });
+      if(n) classes.push({key:t,label:t,color:(t==='TF1'?'C00000':(t==='TF2'?'ED7D31':'70AD47')),n:n});
+    });
+    var bx=0.75, bw=11.833, cw0=1.55, cwT=0.95;
+    var cwRest=cats.length?((bw-cw0-cwT)/cats.length):0;
+    var cw=[cw0].concat(cats.map(function(){ return cwRest; })).concat([cwT]);
+    var HDR='1B2A4A', B1='FDFAF3', B2='EFE6D3', TOT='E9E1CE';
+    var cell=function(t,o){
+      return {text:String(t==null?'':t),options:Object.assign({fontSize:9,color:INK,fontFace:'Segoe UI',
+        valign:'middle',margin:[0,0.04,0,0.04],align:'center'},o||{})};
+    };
+    var head=[cell(en?'Classification':'التصنيف',{bold:true,fontSize:9.5,color:'FFFFFF',fill:{color:HDR},align:'center'})];
+    cats.forEach(function(cat){
+      head.push(cell(en?cat.en:cat.ar,{bold:true,fontSize:8,color:'FFFFFF',fill:{color:cat.c}}));
+    });
+    head.push(cell(en?'Total':'الإجمالي',{bold:true,fontSize:9.5,color:'FFFFFF',fill:{color:HDR}}));
+    var rows=[en?head:head.slice().reverse()];
+    classes.forEach(function(cl,ci){
+      var bg=(ci%2)?B2:B1;
+      var r=[cell(cl.label,{bold:true,fontSize:10,color:'FFFFFF',fill:{color:cl.color}})];
+      cats.forEach(function(cat){
+        var v=(cl.key==='FAT')?(cat.k==='fat'?cl.n:0):0;
+        if(cl.key!=='FAT'){
+          v=0; det.forEach(function(c){ if(String(c.tf||'')===cl.key && String(c.ck||'man')===cat.k) v++; });
+        }
+        r.push(cell(v?v:'·',{bold:!!v,fontSize:10,color:v?INK:'A79C82',fill:{color:bg}}));
+      });
+      r.push(cell(cl.n,{bold:true,fontSize:10.5,color:cl.color===HDR?HDR:cl.color,fill:{color:bg}}));
+      rows.push(en?r:r.slice().reverse());
+    });
+    var tr=[cell(en?'Total':'الإجمالي',{bold:true,fontSize:9.5,color:NAVY,fill:{color:TOT},align:'center'})];
+    cats.forEach(function(cat){
+      tr.push(cell(totBy[cat.k]||0,{bold:true,fontSize:10.5,color:cat.c,fill:{color:TOT}}));
+    });
+    tr.push(cell(sevTot,{bold:true,fontSize:11,color:NAVY,fill:{color:TOT}}));
+    rows.push(en?tr:tr.slice().reverse());
     s.addText([{text:(en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل'),
       options:{fontSize:11,bold:true,color:SEVC,fontFace:'Segoe UI',rtlMode:!en}}],
-      {x:en?0.75:6.583,y:4.76,w:6.0,h:0.20,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
-    blocks.forEach(function(list,bi){
-      if(!list.length) return;
-      var bx=en?(0.75+bi*(bw+bgap)):(0.75+(1-bi)*(bw+bgap));
-      var cw=en?cwBase:cwBase.slice().reverse();
-      var rows=[], hc=hdr.map(function(t,i){
-        return {text:t,options:{bold:true,fontSize:7.5,color:NAVY,align:i===3?'center':(en?'left':'right'),
-          valign:'middle',margin:0}};
-      });
-      rows.push(en?hc:hc.slice().reverse());
-      /* سطر بلون وسطر بلون: العين تمسك السطر قبل ما تقرا الرقم */
-      var BAND1='FDFAF3', BAND2='EFE6D3', prevTF='';
-      list.forEach(function(c,j){
-        var nfo=tfslNameFor(c);
-        var nm=en?nfo.en:nfo.ar;
-        var tfv=String(c.tf==null||c.tf===''?'—':c.tf);
-        /* التصنيف مكتوب في كل سطر لوحده. لو نفس تصنيف السطر اللي فوقه بيتكتب بخط عادي
-           عشان ما يزحمش، وأول مرة يظهر فيها التصنيف بيتكتب بولد */
-        var tfBold=(tfv!==prevTF); prevTF=tfv;
-        var cells=[tfslMName(c.k,en),String(nm==null?'':nm),String(c.code==null?'':c.code),tfv,en?c.whyEn:c.why];
-        var bg=(j%2)?BAND2:BAND1;
-        var cr=cells.map(function(t,i){
-          return {text:String(t==null?'':t),options:{fontSize:7,
-            color:i===3?({TF1:TF1C,TF2:TF2C,TF3:TF3C}[String(t)]||SEVC):INK,bold:i===3&&tfBold,
-            align:i===3?'center':(en?'left':'right'),valign:'middle',margin:[0,0.03,0,0.03],
-            fill:{color:bg}}};
-        });
-        rows.push(en?cr:cr.reverse());
-      });
-      /* ارتفاع السطر بيقصر لو الحالات كتير، عشان آخر سطر ما يدخلش تحت شريط الاتجاه */
-      var rh=(list.length>=9)?0.132:0.148;
-      s.addTable(rows,{x:bx,y:ty,w:bw,colW:cw,rowH:[0.18].concat(list.map(function(){ return rh; })),
-        border:{type:'none'},fontFace:'Segoe UI',valign:'middle',margin:0,autoPage:false});
-      s.addShape(pptx.ShapeType.line,{x:bx,y:ty+0.18,w:bw,h:0,line:{color:'A79C82',width:1.25}});
-      /* خط فاصل رقيق تحت كل سطر، عشان ما يبقاش فيه صفين متداخلين */
-      list.forEach(function(c,j){
-        s.addShape(pptx.ShapeType.line,{x:bx,y:ty+0.18+rh*(j+1),w:bw,h:0,
-          line:{color:'B9AE93',width:1}});
-      });
-    });
+      {x:en?0.75:6.583,y:4.72,w:6.0,h:0.20,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
+    var ty2=4.96, rh2=0.215;
+    s.addTable(rows,{x:bx,y:ty2,w:bw,colW:cw,rowH:[0.28].concat(classes.map(function(){ return rh2; })).concat([rh2]),
+      border:{type:'none'},fontFace:'Segoe UI',valign:'middle',margin:0,autoPage:false});
+    s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+0.28,w:bw,h:0,line:{color:'A79C82',width:1.25}});
+    s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+0.28+rh2*classes.length,w:bw,h:0,line:{color:'A79C82',width:1.25}});
     /* الهافر مش موجود في بوربوينت: نفس التفاصيل بتتكتب كمان في ملاحظات الشريحة */
     try{
       s.addNotes((en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل')+':\n'+det.map(function(c){
@@ -12445,7 +12452,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k122';
+var BUILD='20261223k123';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12679,7 +12686,7 @@ function gateUsersCard(){
 function stampBuild(){
   var el=document.getElementById('buildtag');
   if(el) el.textContent=String(typeof BUILD!=='undefined'?BUILD:'—');
-  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k122 ← v122) */
+  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k123 ← v123) */
   try{
     var hb=document.getElementById('hbuild');
     if(hb){ var b=String(typeof BUILD!=='undefined'?BUILD:''); var m=b.match(/k(\d+)$/); hb.textContent=m?('v'+m[1]):b; }
