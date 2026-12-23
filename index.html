@@ -2918,8 +2918,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k112"></script>
-<script src="cloud.js?v=20261223k112"></script>
+<script src="medterms.js?v=20261223k113"></script>
+<script src="cloud.js?v=20261223k113"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6672,17 +6672,23 @@ function pyrBuild(st,opt){
     s.addText(runs,{x:8.30,y:2.48,w:4.55,h:3.95,align:A,rtlMode:RT,margin:0,valign:'top',
       lineSpacingMultiple:1.45,paraSpaceBefore:10,paraSpaceAfter:0});
   }
-  /* ملخص البنود في اللوحة الجانبية، تحت النقط وفوق سطر المصدر: نفس أرقام الشريط، بشكل قايمة صغيرة */
+  /* «تلخيص Fatality» في اللوحة الجانبية: كل بند وأمامه عدده، من نفس أرقام pyrStats */
   function sevPanel(s,st){
     var A=en?'left':'right', RT=!en;
-    s.addShape(pptx.ShapeType.line,{x:8.30,y:5.52,w:4.55,h:0,line:{color:GOLD,width:0.5}});
-    s.addText([{text:(en?'Serious-case criteria':'بنود الحالات الجسيمة')+' ('+st.sev+')',
-      options:{fontSize:9.5,bold:true,color:GOLD,fontFace:'Arial',rtlMode:RT}}],
-      {x:8.30,y:5.60,w:4.55,h:0.24,align:A,rtlMode:RT,margin:0,valign:'top'});
-    var L=sevLines(st);
-    s.addText([{text:L[0],options:{fontSize:9,color:NAVY,fontFace:'Arial',rtlMode:RT,breakLine:true}},
-               {text:L[1],options:{fontSize:9,color:NAVY,fontFace:'Arial',rtlMode:RT}}],
-      {x:8.30,y:5.86,w:4.55,h:0.54,align:A,rtlMode:RT,margin:0,valign:'top',lineSpacingMultiple:1.3});
+    s.addShape(pptx.ShapeType.line,{x:8.30,y:5.42,w:4.55,h:0,line:{color:GOLD,width:0.5}});
+    s.addText([{text:(en?'Fatality summary':'تلخيص Fatality'),
+      options:{fontSize:10,bold:true,color:GOLD,fontFace:'Arial',rtlMode:RT}}],
+      {x:8.30,y:5.50,w:4.55,h:0.24,align:A,rtlMode:RT,margin:0,valign:'top'});
+    var rows=[
+      (en?'Amputation':'بتر')+' — '+st.amput,
+      (en?'3rd-degree+ burns':'حرق درجة التالتة أو أعلى')+' — '+st.burn3,
+      (en?'Multi-worker incident':'حادث فيه أكتر من عامل')+' — '+st.multi,
+      (en?'Permanent disability 35%+':'عجز مستديم 35 بالمئة أو أكتر')+' — '+st.disab
+    ];
+    var runs=rows.map(function(t,i){
+      return {text:t,options:{fontSize:9,color:NAVY,fontFace:'Arial',rtlMode:RT,breakLine:i<rows.length-1}};
+    });
+    s.addText(runs,{x:8.30,y:5.78,w:4.55,h:0.86,align:A,rtlMode:RT,margin:0,valign:'top',lineSpacingMultiple:1.3});
   }
   function foot(s){
     s.addShape(pptx.ShapeType.line,{x:0.55,y:6.72,w:12.30,h:0,line:{color:GOLD,width:0.75}});
@@ -6734,7 +6740,7 @@ function pyrBuild(st,opt){
   slideAdjs.push([]);
   var s1=pptx.addSlide();
   panel(s1,T.title1,T.gold1,T.bullets1);
-  apexBand(s1,Y0+0*H,W5[0],NAVY,st.sev+'',T.sev+' · TF1',sevLines(st),false);
+  band(s1,Y0+0*H,W5[0],NAVY,st.sev+'',33,GOLD2,T.sev,13,CREAM,sevSub,CREAM,false);
   sevPanel(s1,st);
   band(s1,Y0+1*H,W5[1],MID,st.tf1+'',33,CREAM,T.lti,13,CREAM,T.ltiSub,CREAM,false);
   band(s1,Y0+2*H,W5[2],BLUE,st.minor+'',33,CREAM,T.minor,13,CREAM,T.minorSub,CREAM,false);
@@ -6748,7 +6754,7 @@ function pyrBuild(st,opt){
   band(s2,Y0+1*H,W5[3],FAINT,T.noData,14,MUTED,T.near,12.5,MUTED,'',MUTED,true);
   band(s2,Y0+2*H,W5[2],BLUE,st.minor+'',33,CREAM,T.minor,13,CREAM,T.minorSub,CREAM,true);
   band(s2,Y0+3*H,W5[1],MID,st.tf1+'',33,CREAM,T.lti,13,CREAM,T.ltiSub,CREAM,true);
-  apexBand(s2,Y0+4*H,W5[0],NAVY,st.sev+'',T.sev+' · TF1',sevLines(st),true);
+  band(s2,Y0+4*H,W5[0],NAVY,st.sev+'',33,GOLD2,T.sev,13,CREAM,sevSub,CREAM,true);
   sevPanel(s2,st);
   foot(s2);
   function patch(xml,slideIdx){
@@ -12070,7 +12076,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k112';
+var BUILD='20261223k113';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
