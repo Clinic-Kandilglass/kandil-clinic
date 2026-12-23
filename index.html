@@ -2889,8 +2889,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k85"></script>
-<script src="cloud.js?v=20261223k85"></script>
+<script src="medterms.js?v=20261223k86"></script>
+<script src="cloud.js?v=20261223k86"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6123,6 +6123,14 @@ function tfslBuild(ser,en){
   var NAVY='1B2A4A', INK='45536E', GOLD='B99A55', CREAM='DCC99A', PAGE='F8F4EB', MUTED='7A7365';
   var TF1C='1B2A4A', TF2C='B99A55', TF3C='8CA0B8';
   var months=ser.map(function(x){ return tfslMName(x.key,en); });
+  /* A one-month range is drawn on a padded category axis: the same chart, with the month in the
+     middle and an empty category on either side. A chart whose category range is a single cell is
+     rejected by some viewers — they fall back to Office's default colours and drop the numbers and
+     the month's name — and the empty sides keep the one group of columns where it belongs. */
+  var oneM=(ser.length===1);
+  var catL=oneM?['',months[0],'']:months;
+  var at=function(i){ return oneM?1:i; };
+  var padV=function(a){ return oneM?[null,a[0],null]:a; };
   var v1=ser.map(function(x){ return x.tf1; }), v2=ser.map(function(x){ return x.tf2; }), v3=ser.map(function(x){ return x.tf3; });
   var vt=ser.map(function(x){ return x.total; });
   var fit=tfslFit(vt);
@@ -6164,10 +6172,12 @@ function tfslBuild(ser,en){
   chip(L.t3,'TF3',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s3,y:1.63,w:0.15,h:0.15,fill:{color:TF3C},line:{color:TF3C,width:0}});
   chip(L.tt,en?'Total':'الإجمالي',en?0.6:0.978);
   s.addShape(pptx.ShapeType.rect,{x:L.tl,y:1.688,w:0.46,h:0.024,fill:{color:NAVY},line:{color:NAVY,width:0}});
-  chip(L.tr,en?'Trend line':'خط الترند',en?0.99:1.076);
-  [0,0.165,0.33].forEach(function(dx){
-    s.addShape(pptx.ShapeType.rect,{x:L.d+dx,y:1.688,w:0.11,h:0.024,fill:{color:GOLD},line:{color:GOLD,width:0}});
-  });
+  if(ser.length>1){
+    chip(L.tr,en?'Trend line':'خط الترند',en?0.99:1.076);
+    [0,0.165,0.33].forEach(function(dx){
+      s.addShape(pptx.ShapeType.rect,{x:L.d+dx,y:1.688,w:0.11,h:0.024,fill:{color:GOLD},line:{color:GOLD,width:0}});
+    });
+  }
   /* the chart: three columns plus the total line, one plot area so the bars and the line sit on the
      same grid; the trend line is a third element so it can stay dashed with no markers */
   var maxV=Math.max.apply(null,vt.concat([1]));
@@ -6186,19 +6196,19 @@ function tfslBuild(ser,en){
   var dotIn=0.042;                         /* half the marker */
   var labelIn=0.16;                        /* an 11pt number */
   var barLabelIn=0.05+0.11;                /* the column's number: its gap above the bar and its height */
-  var vtTop=vt.map(function(){ return null; });
+  var vtTop=catL.map(function(){ return null; });
   var vtBotSeries=[];
   vt.forEach(function(t,i){
     var g=vtGap[i];
-    if(g>=4){ vtTop[i]=t; return; }
+    if(g>=4){ vtTop[at(i)]=t; return; }
     if(g<2) return;                        /* the column's number wins: two numbers at one height */
     var gapIn=g*unitIn;
     var roomIn=gapIn-barLabelIn-labelIn;   /* how far the number can drop and still clear the column's number */
     if(roomIn<0.03) return;                /* no room under the point at all: the column's number wins */
     var dropIn=Math.min(roomIn, Math.max(dotIn+0.02, gapIn*0.25));
-    var vals=months.map(function(){ return null; });
-    vals[i]=t-dropIn/unitIn;
-    vtBotSeries.push({type:'line',data:[{name:'',labels:months,values:vals}],
+    var vals=catL.map(function(){ return null; });
+    vals[at(i)]=t-dropIn/unitIn;
+    vtBotSeries.push({type:'line',data:[{name:'',labels:catL,values:vals}],
       options:{chartColors:[NAVY],lineSize:0,lineDataSymbol:'none',showValue:true,
         dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'b',
         dataLabelFormatCode:'"'+t+'"'}});
@@ -6212,28 +6222,28 @@ function tfslBuild(ser,en){
     catAxisLineShow:false,valAxisLineShow:false};
   var chSeries=[
     {type:'bar',data:[
-      {name:'TF1',labels:months,values:v1},
-      {name:'TF2',labels:months,values:v2},
-      {name:'TF3',labels:months,values:v3}],
+      {name:'TF1',labels:catL,values:padV(v1)},
+      {name:'TF2',labels:catL,values:padV(v2)},
+      {name:'TF3',labels:catL,values:padV(v3)}],
      /* a number on every column of every classification: small, just above its own bar, and a
         zero prints nothing so the slide does not fill with 0s. The empty third section of the
         format is what hides the zero. */
      options:{barGrouping:'clustered',chartColors:[TF1C,TF2C,TF3C],barGapWidthPct:55,showValue:true,
        dataLabelPosition:'outEnd',dataLabelFontSize:8,dataLabelFontFace:'Segoe UI',
        dataLabelColor:'2B3A55',dataLabelFormatCode:'#,##0;-#,##0;;'}},
-    {type:'line',data:[{name:en?'Total':'الإجمالي',labels:months,values:vt}],
+    {type:'line',data:[{name:en?'Total':'الإجمالي',labels:catL,values:padV(vt)}],
      options:{chartColors:[NAVY],lineSize:2,lineDataSymbol:'circle',lineDataSymbolSize:6,
        lineDataSymbolLineColor:NAVY,lineDataSymbolFillColor:PAGE,showValue:false}},
     /* the total's own number, drawn by a line that has no line and no marker: it carries a label
        only in the months where the total stands clear of the tallest column. Where the total is
        within 2 of the tallest column the column's number wins and this one stays blank, so no two
        numbers ever sit on top of each other. */
-    {type:'line',data:[{name:'',labels:months,values:vtTop}],
+    {type:'line',data:[{name:'',labels:catL,values:vtTop}],
      options:{chartColors:[NAVY],lineSize:0,lineDataSymbol:'none',showValue:true,
        dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'t'}}
   ].concat(vtBotSeries);
-  chSeries.push(
-    {type:'line',data:[{name:en?'Trend line':'خط الترند',labels:months,values:fit.line}],
+  if(!oneM) chSeries.push(
+    {type:'line',data:[{name:en?'Trend line':'خط الترند',labels:catL,values:fit.line}],
      options:{chartColors:[GOLD],lineSize:2,lineDash:'dash',lineDataSymbol:'none',showValue:false}}
   );
   s.addChart(chSeries, outer);
@@ -6250,13 +6260,19 @@ function tfslBuild(ser,en){
     ? '   ·   average '+Math.round(fit.mean)+' a month'
     : '   ·   about '+Math.abs(fit.slope).toFixed(1)+' cases '+(fit.slope<0?'fewer':'more')+' a month · average '+Math.round(fit.mean)+' a month';
   var bandTxt=(en?headEn:headAr)+(en?tailEn:tailAr);
+  if(oneM){
+    /* one month has no direction to report: the band says the month's own figure instead */
+    var oneAr='شهر واحد · '+vt[0]+' حالة', oneEn='One month · '+vt[0]+(vt[0]===1?' case':' cases');
+    bandTxt=en?oneEn:oneAr;
+  }
   var bandW=Math.min(11.833,Math.max(5.6,1.7+bandTxt.length*0.098));
   var bandX=en?0.75:(12.583-bandW);
   s.addShape(pptx.ShapeType.roundRect,{x:bandX,y:6.38,w:bandW,h:0.54,rectRadius:0.08,fill:{color:NAVY},line:{color:NAVY,width:0}});
-  s.addText([
-    {text:en?headEn:headAr,options:{fontSize:15,bold:true,color:PAGE,fontFace:'Segoe UI'}},
-    {text:en?tailEn:tailAr,options:{fontSize:13,bold:false,color:CREAM,fontFace:'Segoe UI'}}
-  ],{x:bandX+0.12,y:6.38,w:bandW-0.24,h:0.54,align:'center',rtlMode:!en,margin:0,valign:'middle'});
+  s.addText(oneM
+    ? [{text:bandTxt,options:{fontSize:15,bold:true,color:PAGE,fontFace:'Segoe UI'}}]
+    : [{text:en?headEn:headAr,options:{fontSize:15,bold:true,color:PAGE,fontFace:'Segoe UI'}},
+       {text:en?tailEn:tailAr,options:{fontSize:13,bold:false,color:CREAM,fontFace:'Segoe UI'}}],
+    {x:bandX+0.12,y:6.38,w:bandW-0.24,h:0.54,align:'center',rtlMode:!en,margin:0,valign:'middle'});
   var srcAr='المصدر: سجل إصابات العمل · عيادة قنديل · '+range;
   var srcEn='Source: work-injury register · Kandil Clinic · '+range;
   s.addText([{text:en?srcEn:srcAr,options:{fontSize:10,color:MUTED,fontFace:'Segoe UI'}}],
@@ -11192,7 +11208,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k85';
+var BUILD='20261223k86';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
