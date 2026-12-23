@@ -447,9 +447,10 @@ html,body{overscroll-behavior-y:contain}
   .det th{overflow-wrap:normal;word-break:normal}
   table.rep-tbl{table-layout:fixed}
 }
-.langdlg{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(16,32,64,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:18px}
+.langdlg{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(16,32,64,.45);display:none;align-items:center;justify-content:center;z-index:10000;padding:18px}
 .langdlg.on{display:flex}
-.langbox{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:330px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.langbox{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:330px;max-height:84vh;overflow:auto;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+body.dlgopen{overflow:hidden}
 .langt{font-weight:700;color:#1f3864;margin-bottom:4px;text-align:center;font-size:16px}
 .langh{font-size:12px;color:#7a879e;text-align:center;margin-bottom:10px}
 .langbox .primary{margin-top:8px}
@@ -2929,8 +2930,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k140"></script>
-<script src="cloud.js?v=20261223k140"></script>
+<script src="medterms.js?v=20261223k141"></script>
+<script src="cloud.js?v=20261223k141"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3028,6 +3029,33 @@ function saveNow(){
   try{ if(window.medNums) window.medNums(); }catch(e){}
 }
 try{ window.addEventListener('pagehide', saveNow); window.addEventListener('beforeunload', saveNow); }catch(e){}
+/* أي نافذة سؤال/تأكيد لازم تطلع في المقدمة وفوق أي نافذة تانية: أول ما تتفتح بننقلها
+   لآخر <body> فتبقى هي اللي فوق، وبنقفل تمرير الصفحة اللي وراها لحد ما تتقفل. */
+function dlgSync(){
+  try{
+    var any=document.querySelector('.langdlg.on');
+    if(any) document.body.classList.add('dlgopen');
+    else document.body.classList.remove('dlgopen');
+  }catch(e){}
+}
+function dlgWatch(){
+  try{
+    if(!window.MutationObserver) return;
+    var mo=new MutationObserver(function(ms){
+      for(var i=0;i<ms.length;i++){
+        var t=ms[i].target;
+        if(t && t.classList && t.classList.contains('langdlg') && t.classList.contains('on')){
+          try{ if(document.body.lastElementChild!==t) document.body.appendChild(t); }catch(e){}
+        }
+      }
+      dlgSync();
+    });
+    [].slice.call(document.querySelectorAll('.langdlg')).forEach(function(el){
+      mo.observe(el,{attributes:true,attributeFilter:['class']});
+    });
+  }catch(e){}
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',dlgWatch); else dlgWatch();
 function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('on'); setTimeout(()=>t.classList.remove('on'),1900); }
 function rowsOf(r){ return r==='pat'?DB.p:DB.i; }
 /* a typed date becomes YYYY-MM-DD. Day first (12/12/2026) is what he writes; the year-first
@@ -6488,6 +6516,7 @@ var SEV_LABEL={amput:'أي بتر',burn3:'حرق من الدرجة التالت�
 /* التهجئة الإنجليزية للأسماء في شريحة المقارنة: قاموس ثابت راجعه حمادة بنفسه.
    البحث بالكود أولاً، وبعدين بالاسم العربي، وبعدها بالاسم المخزَّن — مفيش أي تهجئة آلية. */
 var TFSL_NAMES=[
+  {code:'', ar:'احمد سمير عبد العزيز', en:'Ahmed Samir Abdel Aziz'},
   {code:'525617898', ar:'محمد محسوب عبدالسميع محمد فرفور', en:'Mohamed Mahsoub Abdelsamie Mohamed Farfour'},
   {code:'176622',    ar:'احمد جمال صديق', en:'Ahmed Gamal Sadiq'},
   {code:'360876',    ar:'أحمد محمد محمد علي', en:'Ahmed Mohamed Ali', was:'Ahmed Mohamed Mohamed Ali'},
@@ -12561,7 +12590,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k140';
+var BUILD='20261223k141';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
