@@ -2904,8 +2904,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k96"></script>
-<script src="cloud.js?v=20261223k96"></script>
+<script src="medterms.js?v=20261223k97"></script>
+<script src="cloud.js?v=20261223k97"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5737,6 +5737,9 @@ function csRender(){
     h+=csLine('أول يوم انقطاع',r[18]?'<span dir="ltr">'+esc(isoD(r[18]))+'</span>':'');
     h+=csLine('الإجازة',csLeaveHtml(per));
     (function(){ var sp=spanOf(per); if(sp!=null) h+=csLine('إجمالي الانقطاع','<b>'+sp+'</b>'+(LEN()?' days':' يوم')); })();
+    h+=csLine('عجز مستديم', String(r[21])==='1'
+      ? ('نعم'+(sevPct(r)!=null?(' — '+sevPct(r)+'%'):' (النسبة لسه)'))
+      : 'لا');
     if(r[5]==='ادعاء اصابة عمل') h+=csLine('تصنيف TF',(r[11]?esc(r[11]):'—')+'<div class="muted" style="font-size:11px;line-height:1.3">'+esc(tfWhy(r,r[11]))+'</div>');
     else if(r[11]) h+=csLine('تصنيف TF',esc(r[11]));
     if(r[14]) h+=csLine('الإجراء',esc(r[14]));
@@ -5767,6 +5770,15 @@ function csRender(){
         +esc(String(r[16]||''))+'</div>';
     }
     h+='<label>إجراء المستشفى</label><input id="cs-hproc" value="'+esc(r[17]||'')+'" placeholder="اللي اتعمل في المستشفى">';
+    /* بند العجز: الخانة بتظهر بس لما العمودين يكونوا موجودين في السحابة، زي باقي خانات المستشفى */
+    if(!window.Cloud || !Cloud.disabCols || Cloud.disabCols()){
+      h+='<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cs-dis"'+(String(r[21])==='1'?' checked':'')+' style="width:auto;margin:0" onchange="csDisToggle()"> <span>هل حصل عجز؟</span></label>'
+        +'<div id="cs-diswrap"'+(String(r[21])==='1'?'':' style="display:none"')+'>'
+        +'<label>نسبة العجز %</label><input id="cs-dispct" type="number" inputmode="numeric" min="0" max="100" step="1" value="'+esc(r[22]==null?'':r[22])+'" placeholder="مثال: 40">'
+        +'<div class="muted" style="font-size:11px;line-height:1.35;margin-top:3px">من 35% وطالع الحالة بتتحسب جسيمة في هرم السلامة.</div></div>';
+    }else{
+      h+='<div class="muted" style="font-size:12px;margin-top:6px">خانة العجز محتاجة عمودين في السحابة (disability, disability_pct) — هتظهر لوحدها بعد ما يتعملوا.</div>';
+    }
     /* the classification is his to correct: the rule reads the facts, and when the facts are not
        what he means he picks it here instead of leaving a dressing filed as a referral */
     if(r[5]==='ادعاء اصابة عمل'){
@@ -5803,6 +5815,14 @@ function caseEdit(){
   var b=document.getElementById('cs-body'); if(b) b.scrollTop=0;
 }
 function caseCancel(){ CS.editing=false; csRender(); }
+/* «هل حصل عجز؟» — النسبة بتظهر بس لو الجواب أيوه، وبتتفرغ لو رجع «لأ» عشان ما يبقى فيه رقم
+   معلق على حالة من غير عجز */
+function csDisToggle(){
+  var c=document.getElementById('cs-dis'), w=document.getElementById('cs-diswrap'), p=document.getElementById('cs-dispct');
+  var on=!!(c&&c.checked);
+  if(w) w.style.display=on?'':'none';
+  if(!on && p) p.value='';
+}
 async function saveCaseEdits(){
   if(CS.busy || !CS.row) return;
   if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
@@ -5826,6 +5846,14 @@ async function saveCaseEdits(){
   var nhs=hs?hs.value.trim():String(r[8]||'');
   var nh=hd?hd.value.trim():String(r[16]||'');
   var np=hp?hp.value.trim():String(r[17]||'');
+  var disEl=document.getElementById('cs-dis'), dpEl=document.getElementById('cs-dispct');
+  var disNow=disEl?!!disEl.checked:(String(r[21])==='1');
+  var pctNow=disNow?String(dpEl?String(dpEl.value||'').trim():''):'';
+  if(pctNow!==''){
+    var pv=Number(pctNow);
+    if(isNaN(pv)||pv<0||pv>100){ toast('نسبة العجز لازم رقم من 0 لـ 100'); return; }
+    pctNow=String(pv);
+  }
   var old=periodsOf(r);
   var sameList= old.length===list.length && old.every(function(p,i){
     return String(p.start||'')===String(list[i].start||'') && (Number(p.days||0)||0)===(Number(list[i].days||0)||0);
@@ -5838,7 +5866,8 @@ async function saveCaseEdits(){
   if(!contNow && nrm(deptWas)===CONTRACTOR) newDept='';
   var sameDept=(newDept===deptWas);
   var same = sameDept && nd===String(r[6]||'').trim() && nhs===String(r[8]||'').trim() && nh===String(r[16]||'').trim() && np===String(r[17]||'').trim()
-    && first===String(r[18]||'') && String(tot)===String(Number(String(r[9]==null?'':r[9]).trim()||0)) && sameList;
+    && first===String(r[18]||'') && String(tot)===String(Number(String(r[9]==null?'':r[9]).trim()||0)) && sameList
+    && disNow===(String(r[21])==='1') && pctNow===String(r[22]==null?'':r[22]);
   /* A save with nothing new writes nothing — except for a pending case: pressing save on it with no
      hospital and no leave is his answer («مفيش تحويل ومفيش إجازة»), and it must close as TF3 instead
      of being told nothing changed. */
@@ -5848,6 +5877,7 @@ async function saveCaseEdits(){
   if(gotDate){ r[4]=String(wIso).replace('T',' '); UNDATED=(UNDATED||[]).filter(function(u){ return String(u.id||'')!==String(r[13]||''); }); }
   r[2]=newDept;
   r[6]=nd; r[8]=nhs; r[16]=nh; r[17]=np; r[18]=first;
+  r[21]=disNow?'1':''; r[22]=pctNow;
   r[9]= tot>0 ? String(tot) : '';
   /* TF follows the facts on every save: leave, transfer, clinic. A case he classified by hand
      keeps his choice (DB.tfm) and the record says so */
@@ -6094,16 +6124,13 @@ function tfslFit(vals){
 /* ---------- safety pyramid: the «serious case» rule and the two-slide deck ---------- */
 /* ---------- safety pyramid: the «serious case» rule and the two-slide deck ---------- */
 /* ---------- safety pyramid: the «serious case» rule and the two-slide deck ---------- */
-var SEV_KEY='knd_sev';
-var SEV_RULES={
-  fracture:{ar:/(كسر|كسور)/,en:/fractur/,guard:/(مج|زجاج|زجاجه|كوب|كاس|cup)/,extra:/اعوجاج/},
-  amputation:{ar:/بتر/,en:/amputat/},
-  burn:{ar:/(حرق|حروق)/,deg:/(ثانيه|تانيه|ثالثه|تالته|درجه 2|درجه 3|ال2|ال3)/,en:/(burn|scald)/,endeg:/(second|third|2nd|3rd)[ -]?degree/},
-  surgery:{ar:/(عمليه|عمليات|جراحه|جراحي|جراحى)/,guard:/(غيار جراحي|غيار جراحى|غيار جراح)/,en:/(operation|surgery|surgical|operative)/,enguard:/(surgical (stitches|dressing)|stitches)/},
-  eyehead:{ar:/(عين|راس)/,need:/(حجز|عمليه|جراحه)/,en:/(eye|head)/,enneed:/(operation|surgery|surgical)/},
-  fall:{ar:/(سقوط|سقط)/,mech:/(مرتفع|سلم)/,bruise:/(كدمه|التواء|تورم)/,en:/(fall|fell)/,enmech:/(height|elevated|ladder)/,enbruise:/(bruise|sprain|swelling)/}
-};
-var SEV_LABEL={fracture:'كسور',amputation:'بتر',burn:'حروق درجة تانية أو تالتة',surgery:'عمليات جراحية',eyehead:'إصابة عين أو راس (حجز أو عملية)',fall:'سقوط من مرتفع'};
+var SEV_KEY='knd_sev_v2';
+/* «الحالة الجسيمة» — أربع بنود بس، زي ما اتفق عليها: أي بتر · حرق من الدرجة التالتة أو أعلى ·
+   حادثة فيها أكتر من عامل · عجز مستديم 35% أو أكتر.
+   البندين الأولين من نص التشخيص، والتالت من تاريخ الحادثة ونص «تفاصيل الإصابة» لما يتكرر حرفياً
+   في نفس اليوم، والرابع من نسبة العجز اللي بتتكتب على الحالة نفسها. */
+var SEV_RULES={amput:{},burn3:{},multi:{},disab:{}};
+var SEV_LABEL={amput:'أي بتر',burn3:'حرق من الدرجة التالتة أو أعلى',multi:'حادثة فيها أكتر من عامل',disab:'عجز مستديم 35% أو أكتر'};
 function sevNorm(s){
   return String(s==null?'':s).toLowerCase()
     .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
@@ -6112,7 +6139,7 @@ function sevNorm(s){
     .replace(/\s+/g,' ');
 }
 function sevState(){
-  var d={fracture:1,amputation:1,burn:1,surgery:1,eyehead:1,fall:1};
+  var d={amput:1,burn3:1,multi:1,disab:1};
   try{
     var s=JSON.parse(localStorage.getItem(SEV_KEY)||'null');
     if(s&&typeof s==='object'){ Object.keys(d).forEach(function(k){ if(s[k]!=null) d[k]=s[k]?1:0; }); }
@@ -6120,36 +6147,49 @@ function sevState(){
   return d;
 }
 function sevSave(st){ try{ localStorage.setItem(SEV_KEY,JSON.stringify(st)); }catch(e){} }
-function sevHit(o,rule,on){
-  if(!on) return false;
-  var t=sevNorm(o.dx+' | '+o.det+' | '+o.tx);
-  var R=SEV_RULES[rule]; if(!R) return false;
-  if(rule==='fracture'){
-    if((R.ar.test(t)&&!R.guard.test(t))||(R.en.test(t)&&!/cup/.test(t))) return true;
-    return R.extra.test(t);
-  }
-  if(rule==='amputation') return R.ar.test(t)||R.en.test(t);
-  if(rule==='burn'){
-    if(R.ar.test(t)&&R.deg.test(t)) return true;
-    return R.en.test(t)&&R.endeg.test(t);
-  }
-  if(rule==='surgery'){
-    if((R.ar.test(t)&&!R.guard.test(t))||(R.en.test(t)&&!R.enguard.test(t))) return true;
-    return false;
-  }
-  if(rule==='eyehead') return ((R.ar.test(t)&&R.need.test(t))||(R.en.test(t)&&R.enneed.test(t)));
-  if(rule==='fall'){
-    var mech=(R.ar.test(t)&&R.mech.test(t))||(R.en.test(t)&&R.enmech.test(t));
-    if(!mech) return false;
-    var dx=sevNorm(o.dx);
-    var minor=R.bruise.test(dx)||R.enbruise.test(dx);
-    return !minor;
-  }
-  return false;
+/* الحروق: الدرجة لازم تكون مكتوبة في النص. حرق من غير درجة مكتوبة مش بند تلقائي — بيتحدد
+   بالمراجعة، ومش بيتحسب جسيم لوحده. */
+var SEV_BURN_AR=/(حرق|حروق)/, SEV_BURN_AR3=/(ثالثه|تالته|درجه 3|ال3)/;
+var SEV_BURN_EN=/(burn|scald)/, SEV_BURN_EN3=/(third|3rd)[ -]?degree/;
+/* نسبة العجز: خانة رقم على الحالة (slot 22) — «هل حصل عجز؟» في slot 21 */
+function sevPct(r){
+  var v=String((r&&r[22])==null?'':r[22]).replace(/[^\d.]/g,'');
+  if(v==='') return null;
+  var n=parseFloat(v); return isNaN(n)?null:n;
+}
+function sevDay(r){
+  var s=String((r&&r[4])==null?'':r[4]);
+  var m=s.match(/(\d{4})-(\d{2})-(\d{2})/); if(m) return m[0];
+  try{ var d=dtOf(s); if(d&&!isNaN(d.getTime())) return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }catch(e){}
+  return s.slice(0,10);
+}
+/* «أكتر من عامل في نفس الحادث»: مفيش رقم حادث في السجل، فالحادثة بتتعرف من نص «تفاصيل الإصابة»
+   لما يتكرر بالحرف في نفس اليوم — ده اللي بيطلّع حادثة الفرن وحادثة البالتة. النص الأقصر من
+   15 حرف بعد التنضيف بيتجاهل، لأن عبارات زي «أثناء العمل» مش حادثة. */
+var _sevInc={key:'',set:{}};
+function sevIncidentSet(){
+  var rows=(typeof DB!=='undefined'&&DB&&DB.i)?DB.i:[];
+  var k=rows.length+'|'+String((rows[0]&&rows[0][13])||'')+'|'+String((rows[rows.length-1]&&rows[rows.length-1][13])||'');
+  if(_sevInc.key===k) return _sevInc.set;
+  var cnt={}, set={};
+  rows.forEach(function(r){ var d=sevNorm(String((r&&r[10])==null?'':r[10])); if(d.length<15) return; var kk=sevDay(r)+'|'+d; cnt[kk]=(cnt[kk]||0)+1; });
+  Object.keys(cnt).forEach(function(kk){ if(cnt[kk]>1) set[kk]=1; });
+  _sevInc={key:k,set:set};
+  return set;
+}
+function sevMulti(r){
+  var d=sevNorm(String((r&&r[10])==null?'':r[10])); if(d.length<15) return false;
+  return !!sevIncidentSet()[sevDay(r)+'|'+d];
 }
 function sevHitRow(r,on){
-  var o={dx:String(r[6]==null?'':r[6]),tx:String(r[7]==null?'':r[7]),det:String(r[10]==null?'':r[10])};
-  return Object.keys(SEV_RULES).some(function(k){ return sevHit(o,k,on[k]); });
+  if(!r) return false;
+  on=on||sevState();
+  var t=sevNorm(String(r[6]==null?'':r[6])+' | '+String(r[10]==null?'':r[10])+' | '+String(r[7]==null?'':r[7]));
+  if(on.amput && (/بتر/.test(t)||/amputat/.test(t))) return true;
+  if(on.burn3 && ((SEV_BURN_AR.test(t)&&SEV_BURN_AR3.test(t))||(SEV_BURN_EN.test(t)&&SEV_BURN_EN3.test(t)))) return true;
+  if(on.disab){ var p=sevPct(r); if(p!=null && p>=35) return true; }
+  if(on.multi && sevMulti(r)) return true;
+  return false;
 }
 function sevPaint(){
   var on=sevState();
@@ -11651,7 +11691,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k96';
+var BUILD='20261223k97';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12119,6 +12159,9 @@ async function bootCloud(){
       var b=document.getElementById('hospblock');
       if(b){ if(ok) b.classList.remove('hide'); else b.classList.add('hide'); }
     });
+    if(Cloud.probeDisabCols) Cloud.probeDisabCols().then(function(){
+      try{ if(typeof CS!=='undefined' && CS && CS.row) csRender(); }catch(e){}
+    }, function(){});
   }catch(e){}
   Cloud.loadSession();
   var lg=document.getElementById('lg-logo'); if(lg) lg.src=LOGO;

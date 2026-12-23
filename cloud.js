@@ -255,6 +255,18 @@ window.Cloud=(function(){
   function noProcCol(){ try{ return localStorage.getItem('kandil_no_proc_col')==='1'; }catch(e){ return false; } }
   /* the three hospital columns are optional: the app asks the table once, and hides the fields
      when they are not there yet, so nothing is typed into a field that cannot be saved */
+  /* the disability columns are optional like the hospital ones: the case asks the table once and
+     hides «هل حصل عجز؟» until the columns exist, so nothing is typed into a field that cannot save */
+  var _disCols=null;
+  function disabCols(){ return _disCols===true; }
+  async function probeDisabCols(){
+    if(_disCols!==null) return _disCols;
+    try{
+      await api('/rest/v1/clinic_case?select=disability,disability_pct&limit=0',{cache:'no-store'});
+      _disCols=true;
+    }catch(e){ _disCols=false; }
+    return _disCols;
+  }
   var _hospCols=null;
   function hospCols(){ return _hospCols===true; }
   async function probeHospCols(){
@@ -353,6 +365,10 @@ window.Cloud=(function(){
       o.hospital_procedure = (r[17]==null||String(r[17]).trim()==='')?null:String(r[17]);
       o.absence_start = (r[18]==null||String(r[18]).trim()==='')?null:String(r[18]);
     }
+    if(disabCols()){
+      o.disability = !!r[21];
+      o.disability_pct = (r[22]==null||String(r[22]).trim()==='')?null:num(r[22]);
+    }
     if(exclCol()) o.excluded_from_report = !!r[15];
     if(pendingCol()) o.pending = !!r[20];
     if(r[13]) o.id=r[13];
@@ -370,6 +386,8 @@ window.Cloud=(function(){
     rec[16]=o.hospital_diagnosis||'';
     rec[17]=o.hospital_procedure||'';
     rec[18]=o.absence_start||'';
+    rec[21]=o.disability?'1':'';
+    rec[22]=(o.disability_pct==null||o.disability_pct==='')?'':String(o.disability_pct);
     /* slot 19 is when the case was recorded, not when it happened: the report numbers cases by
        this, so the number of a case never depends on its injury date */
     rec[19]=o.created_at||'';
@@ -1110,5 +1128,6 @@ window.Cloud=(function(){
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,
           probeHospCols:probeHospCols, hospCols:hospCols,
+          probeDisabCols:probeDisabCols, disabCols:disabCols,
           probeLeavePeriods:probeLeavePeriods, lpCols:lpCols, listLeavePeriods:listLeavePeriods, saveLeavePeriods:saveLeavePeriods};
 })();
