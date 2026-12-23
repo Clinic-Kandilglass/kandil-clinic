@@ -257,6 +257,17 @@ window.Cloud=(function(){
      when they are not there yet, so nothing is typed into a field that cannot be saved */
   /* the disability columns are optional like the hospital ones: the case asks the table once and
      hides «هل حصل عجز؟» until the columns exist, so nothing is typed into a field that cannot save */
+  /* «حادث جسيم»: اختياره بالإيد بيغلب البنود، فبيتحفظ كعمودين على الحالة نفسها */
+  var _serCols=null;
+  function seriousCols(){ return _serCols===true; }
+  async function probeSeriousCols(){
+    if(_serCols!==null) return _serCols;
+    try{
+      await api('/rest/v1/clinic_case?select=serious_override,serious_note&limit=0',{cache:'no-store'});
+      _serCols=true;
+    }catch(e){ _serCols=false; }
+    return _serCols;
+  }
   var _disCols=null;
   function disabCols(){ return _disCols===true; }
   async function probeDisabCols(){
@@ -365,6 +376,10 @@ window.Cloud=(function(){
       o.hospital_procedure = (r[17]==null||String(r[17]).trim()==='')?null:String(r[17]);
       o.absence_start = (r[18]==null||String(r[18]).trim()==='')?null:String(r[18]);
     }
+    if(seriousCols()){
+      o.serious_override = (r[23]==='1'||r[23]==='0')?String(r[23]):null;
+      o.serious_note = (r[24]==null||String(r[24]).trim()==='')?null:String(r[24]);
+    }
     if(disabCols()){
       o.disability = !!r[21];
       o.disability_pct = (r[22]==null||String(r[22]).trim()==='')?null:num(r[22]);
@@ -386,6 +401,8 @@ window.Cloud=(function(){
     rec[16]=o.hospital_diagnosis||'';
     rec[17]=o.hospital_procedure||'';
     rec[18]=o.absence_start||'';
+    rec[23]=(o.serious_override==='1'||o.serious_override==='0')?String(o.serious_override):'';
+    rec[24]=o.serious_note||'';
     rec[21]=o.disability?'1':'';
     rec[22]=(o.disability_pct==null||o.disability_pct==='')?'':String(o.disability_pct);
     /* slot 19 is when the case was recorded, not when it happened: the report numbers cases by
@@ -1129,5 +1146,6 @@ window.Cloud=(function(){
           toRow:toRow, toRecord:toRecord, friendly:friendly,
           probeHospCols:probeHospCols, hospCols:hospCols,
           probeDisabCols:probeDisabCols, disabCols:disabCols,
+          probeSeriousCols:probeSeriousCols, seriousCols:seriousCols,
           probeLeavePeriods:probeLeavePeriods, lpCols:lpCols, listLeavePeriods:listLeavePeriods, saveLeavePeriods:saveLeavePeriods};
 })();

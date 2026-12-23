@@ -2399,6 +2399,19 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     </div>
     <label>التشخيص المبدئي</label><input id="f-diag" placeholder="مثال: اعراض نزلة برد">
     <label>الإجراء المتخذ أو العلاج</label><input id="f-act" placeholder="مثال: علاج دوائى">
+    <div id="sevwrap" class="hide">
+      <label>حادث جسيم</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="tfbtn on" id="sev-auto" onclick="sevPick('')">تلقائي</button>
+        <button type="button" class="tfbtn" id="sev-yes" onclick="sevPick('1')">جسيم</button>
+        <button type="button" class="tfbtn" id="sev-no" onclick="sevPick('0')">مش جسيم</button>
+      </div>
+      <div class="muted" id="sev-hint" style="font-size:11.5px;line-height:1.4;margin-top:4px">«تلقائي» يعني البنود الأربعة هي اللي تقرر. لو علّمتها جسيمة بنفسك، بتتحسب جسيمة على طول؛ ولو قفلتها، مش بتتحسب حتى لو بند طابقها.</div>
+      <div id="sev-notewrap" style="display:none">
+        <label>تفاصيل الجسيم</label>
+        <textarea id="f-sevnote" rows="2" placeholder="اكتب اللي حصل زي ما تحب يتسجل"></textarea>
+      </div>
+    </div>
     <div id="injblock" class="hide">
       <label>تفاصيل الإصابة بشكل مبدئي</label><textarea id="f-inj"></textarea>
     </div>
@@ -2904,8 +2917,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k97"></script>
-<script src="cloud.js?v=20261223k97"></script>
+<script src="medterms.js?v=20261223k98"></script>
+<script src="cloud.js?v=20261223k98"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3632,6 +3645,7 @@ function toggleInj(){
   const inj=document.getElementById('f-ct').value==='ادعاء اصابة عمل';
   document.getElementById('injblock').classList.toggle('hide',!inj);
   document.getElementById('tfwrap').classList.toggle('hide',!inj);
+  var sw=document.getElementById('sevwrap'); if(sw) sw.classList.toggle('hide',!inj);
   autoTF();
 }
 /* تصنيف TF أوتوماتيك: إجازة ← TF1 · مستشفى/تحويل ← TF2 · علاج في العيادة ← TF3 */
@@ -4705,6 +4719,7 @@ function lvClear(){
 }
 function lvRender(list){
   lvClear();
+  sevPickReset();
   list=list||[];
   var f=document.getElementById('f-absstart'), d=document.getElementById('f-leave');
   if(f) f.value=dmyOf((list[0]&&list[0].start)||'');
@@ -4813,6 +4828,8 @@ function saveVisit(force,forceCode){
   if(isCont) rec[2]=CONTRACTOR;   /* the mark, whatever the box was left holding */
   rec[14]=g('f-proc');   /* slot 13 is the cloud row id, never the form */
   rec[16]=''; rec[17]=''; rec[18]='';
+  rec[23]=SEVPICK;   /* '' تلقائي · '1' جسيم بالإيد · '0' مش جسيم بالإيد */
+  rec[24]=(SEVPICK==='1')?g('f-sevnote'):'';
   rec[19]=new Date().toISOString();   /* when it was recorded, not when it happened */
   if(!rec[0]&&(!rec[1]||isCont)){ toast(isCont?'اكتب اسم العامل':'اكتب الكود أو الاسم'); return; }
   /* the case is for a patient, not for the doctor holding the phone: if the name in the box is
@@ -5737,6 +5754,9 @@ function csRender(){
     h+=csLine('أول يوم انقطاع',r[18]?'<span dir="ltr">'+esc(isoD(r[18]))+'</span>':'');
     h+=csLine('الإجازة',csLeaveHtml(per));
     (function(){ var sp=spanOf(per); if(sp!=null) h+=csLine('إجمالي الانقطاع','<b>'+sp+'</b>'+(LEN()?' days':' يوم')); })();
+    h+=csLine('حادث جسيم', (sevHitRow(r)?'<b>نعم</b>':'لا')
+      +'<div class="muted" style="font-size:11px;line-height:1.3">'+esc(sevWhy(r))+'</div>'
+      +(String(r[24]||'').trim()?'<div class="muted" style="font-size:11.5px;line-height:1.35;margin-top:2px">'+esc(String(r[24]))+'</div>':''));
     h+=csLine('عجز مستديم', String(r[21])==='1'
       ? ('نعم'+(sevPct(r)!=null?(' — '+sevPct(r)+'%'):' (النسبة لسه)'))
       : 'لا');
@@ -5779,6 +5799,17 @@ function csRender(){
     }else{
       h+='<div class="muted" style="font-size:12px;margin-top:6px">خانة العجز محتاجة عمودين في السحابة (disability, disability_pct) — هتظهر لوحدها بعد ما يتعملوا.</div>';
     }
+    /* «حادث جسيم» — اختياره بالإيد بيغلب البنود، و«تلقائي» بيرجّعها للبنود */
+    var _man=sevManual(r);
+    h+='<label>حادث جسيم</label><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+      +'<button class="tfbtn'+(_man===''?' on':'')+'" onclick="csSetSev(\'\')">تلقائي</button>'
+      +'<button class="tfbtn'+(_man==='yes'?' on':'')+'" onclick="csSetSev(\'1\')">جسيم</button>'
+      +'<button class="tfbtn'+(_man==='no'?' on':'')+'" onclick="csSetSev(\'0\')">مش جسيم</button>'
+      +'</div><div class="muted" style="font-size:11px;line-height:1.35;margin-top:4px">'+esc(sevWhy(r))+'</div>'
+      +((window.Cloud && Cloud.seriousCols && !Cloud.seriousCols())?'<div class="muted" style="font-size:11.5px;color:#a0442a;margin-top:4px">الاختيار ده محتاج عمودين في السحابة (serious_override, serious_note) — هيتحفظ على الجهاز لحد ما يتعملوا.</div>':'');
+    if(_man==='yes'){
+      h+='<label>تفاصيل الجسيم</label><textarea id="cs-sevnote" rows="2" placeholder="اكتب اللي حصل زي ما تحب يتسجل">'+esc(r[24]||'')+'</textarea>';
+    }
     /* the classification is his to correct: the rule reads the facts, and when the facts are not
        what he means he picks it here instead of leaving a dressing filed as a referral */
     if(r[5]==='ادعاء اصابة عمل'){
@@ -5817,6 +5848,32 @@ function caseEdit(){
 function caseCancel(){ CS.editing=false; csRender(); }
 /* «هل حصل عجز؟» — النسبة بتظهر بس لو الجواب أيوه، وبتتفرغ لو رجع «لأ» عشان ما يبقى فيه رقم
    معلق على حالة من غير عجز */
+/* «حادث جسيم» في التسجيل: تلقائي / جسيم / مش جسيم */
+var SEVPICK='';
+function sevPick(v){
+  SEVPICK=String(v||'');
+  var map={'':'sev-auto','1':'sev-yes','0':'sev-no'};
+  Object.keys(map).forEach(function(k){ var el=document.getElementById(map[k]); if(el) el.classList.toggle('on',k===SEVPICK); });
+  var w=document.getElementById('sev-notewrap'); if(w) w.style.display=SEVPICK==='1'?'':'none';
+  if(SEVPICK!=='1'){ var t=document.getElementById('f-sevnote'); if(t) t.value=''; }
+}
+function sevPickReset(){ sevPick(''); }
+/* تغيير «حادث جسيم» من داخل الحالة: بيتحفظ على طول وبيتزامن، زي أي تعديل في الحالة */
+function csSetSev(v){
+  var r=CS.row; if(!r) return;
+  if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
+  var want=String(v||'');
+  var noteEl=document.getElementById('cs-sevnote');
+  var note=noteEl?String(noteEl.value||'').trim():String(r[24]||'');
+  if(want!=='1') note='';
+  if(String(r[23]||'')===want && String(r[24]||'')===note){ CS.editing=true; csRender(); return; }
+  r[23]=want; r[24]=note;
+  save();
+  try{ scheduleSync(200); }catch(e){}
+  CS.editing=true; csRender();
+  try{ renderList(); renderReports(); homeFill(); }catch(e){}
+  toast(want==='1'?'اتحسبت جسيمة ✓':(want==='0'?'اتشالت من الجسيم ✓':'رجعت للبنود التلقائية ✓'));
+}
 function csDisToggle(){
   var c=document.getElementById('cs-dis'), w=document.getElementById('cs-diswrap'), p=document.getElementById('cs-dispct');
   var on=!!(c&&c.checked);
@@ -5846,6 +5903,9 @@ async function saveCaseEdits(){
   var nhs=hs?hs.value.trim():String(r[8]||'');
   var nh=hd?hd.value.trim():String(r[16]||'');
   var np=hp?hp.value.trim():String(r[17]||'');
+  var svEl=document.getElementById('cs-sevnote');
+  var sevNoteNow=(sevManual(r)==='yes')?(svEl?String(svEl.value||'').trim():String(r[24]||'')):'';
+  if(sevNoteNow!==String(r[24]||'')){ r[24]=sevNoteNow; }
   var disEl=document.getElementById('cs-dis'), dpEl=document.getElementById('cs-dispct');
   var disNow=disEl?!!disEl.checked:(String(r[21])==='1');
   var pctNow=disNow?String(dpEl?String(dpEl.value||'').trim():''):'';
@@ -6183,6 +6243,9 @@ function sevMulti(r){
 }
 function sevHitRow(r,on){
   if(!r) return false;
+  var man=sevManual(r);
+  if(man==='yes') return true;      /* اختياره بالإيد بيغلب البنود */
+  if(man==='no') return false;
   on=on||sevState();
   var t=sevNorm(String(r[6]==null?'':r[6])+' | '+String(r[10]==null?'':r[10])+' | '+String(r[7]==null?'':r[7]));
   if(on.amput && (/بتر/.test(t)||/amputat/.test(t))) return true;
@@ -6190,6 +6253,31 @@ function sevHitRow(r,on){
   if(on.disab){ var p=sevPct(r); if(p!=null && p>=35) return true; }
   if(on.multi && sevMulti(r)) return true;
   return false;
+}
+/* اختياره بالإيد بيغلب البنود: slot 23 = '1' جسيم · '0' مش جسيم · '' تلقائي.
+   slot 24 = التفاصيل اللي بيكتبها بنفسه لما يعلّمها جسيمة. */
+function sevManual(r){ var v=String((r&&r[23])==null?'':r[23]); return v==='1'?'yes':(v==='0'?'no':''); }
+function sevWhy(r,on){
+  if(!r) return '';
+  var man=sevManual(r);
+  if(man==='yes') return 'بالإيد: جسيم';
+  if(man==='no') return 'بالإيد: مش جسيم';
+  on=on||sevState();
+  var hits=sevWhich(r,on);
+  if(!hits.length) return 'تلقائي: مش جسيم';
+  return 'تلقائي: '+hits.join(' · ');
+}
+/* البنود اللي طابقت الحالة، بأسماء قصيرة تتنشر في عرض الحالة */
+function sevWhich(r,on){
+  on=on||sevState();
+  var out=[];
+  if(!r) return out;
+  var t=sevNorm(String(r[6]==null?'':r[6])+' | '+String(r[10]==null?'':r[10])+' | '+String(r[7]==null?'':r[7]));
+  if(on.amput && (/بتر/.test(t)||/amputat/.test(t))) out.push('بتر');
+  if(on.burn3 && ((SEV_BURN_AR.test(t)&&SEV_BURN_AR3.test(t))||(SEV_BURN_EN.test(t)&&SEV_BURN_EN3.test(t)))) out.push('حرق درجة تالتة');
+  if(on.disab){ var p=sevPct(r); if(p!=null && p>=35) out.push('عجز '+p+'%'); }
+  if(on.multi && sevMulti(r)) out.push('أكتر من عامل');
+  return out;
 }
 function sevPaint(){
   var on=sevState();
@@ -11691,7 +11779,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k97';
+var BUILD='20261223k98';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12159,6 +12247,9 @@ async function bootCloud(){
       var b=document.getElementById('hospblock');
       if(b){ if(ok) b.classList.remove('hide'); else b.classList.add('hide'); }
     });
+    if(Cloud.probeSeriousCols) Cloud.probeSeriousCols().then(function(){
+      try{ if(typeof CS!=='undefined' && CS && CS.row) csRender(); }catch(e){}
+    }, function(){});
     if(Cloud.probeDisabCols) Cloud.probeDisabCols().then(function(){
       try{ if(typeof CS!=='undefined' && CS && CS.row) csRender(); }catch(e){}
     }, function(){});
