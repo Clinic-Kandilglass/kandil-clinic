@@ -2483,6 +2483,12 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
       </div>
       <div class="muted" id="exfcount" style="font-size:12px;margin-top:6px"></div>
     </div>
+    <div id="slfrow" style="margin-top:10px">
+      <label>شريحة المقارنة الشهرية</label>
+      <div class="seg" style="margin-bottom:0">
+        <button class="on" onclick="tfslOpen()">اعمل شريحة PowerPoint</button>
+      </div>
+    </div>
   </div>
   <div class="card" style="padding:6px 8px"><div id="listwrap"></div></div>
   </div>
@@ -2889,8 +2895,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k74"></script>
-<script src="cloud.js?v=20261223k74"></script>
+<script src="medterms.js?v=20261223k75"></script>
+<script src="cloud.js?v=20261223k75"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3596,6 +3602,7 @@ function setReg(r){
   reg=r;
   if(r!=='inj' && QTF){ QTF=''; var qs=document.getElementById('qtfseg'); if(qs) [].forEach.call(qs.children,function(b){ b.classList.toggle('on',!b.getAttribute('data-tf')); }); }
   var tfb=document.getElementById('tfsl-btn'); if(tfb) tfb.style.display=(r==='inj')?'':'none';
+  var slf=document.getElementById('slfrow'); if(slf) slf.style.display=(r==='inj')?'':'none';
   if(r!=='inj' && QEX){ QEX=''; var xs=document.getElementById('exfseg'); if(xs) [].forEach.call(xs.children,function(b){ b.classList.toggle('on',!b.getAttribute('data-ex')); }); }
   ['segreg','segreg2'].forEach(id=>{ var el=document.getElementById(id); if(!el) return; [...el.children].forEach(b=>b.classList.toggle('on',(b.dataset.r||'')===r)); });
   var fb=document.getElementById('freqbtn'); if(fb) fb.textContent=(r==='pat'?'المترددون مرضى':'الإصابات المتكررة');
@@ -11137,7 +11144,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k74';
+var BUILD='20261223k75';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
