@@ -2929,8 +2929,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k138"></script>
-<script src="cloud.js?v=20261223k138"></script>
+<script src="medterms.js?v=20261223k139"></script>
+<script src="cloud.js?v=20261223k139"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7525,8 +7525,8 @@ function tfslBuild(ser,en){
     rows.push(en?tr:tr.slice().reverse());
     s.addText([{text:(en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل'),
       options:{fontSize:11,bold:true,color:SEVC,fontFace:'Segoe UI',rtlMode:!en}}],
-      {x:en?0.75:6.583,y:5.02,w:6.0,h:0.20,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
-    var ty2=5.24, rh2=0.19, rhS=0.22, rhH=0.24;
+      {x:en?0.75:6.583,y:5.48,w:6.0,h:0.20,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
+    var ty2=5.72, rh2=0.19, rhS=0.22, rhH=0.24;
     s.addTable(rows,{x:bx,y:ty2,w:bw,colW:(en?cw:cw.slice().reverse()),rowH:[rhH,rh2,rhS,rh2,rh2,rh2,rh2],
       border:{type:'none'},fontFace:'Segoe UI',valign:'middle',margin:0,autoPage:false});
     s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+rhH,w:bw,h:0,line:{color:'A79C82',width:1.25}});
@@ -7552,12 +7552,12 @@ function tfslBuild(ser,en){
   }
   var bandW=Math.min(11.833,Math.max(5.6,1.7+bandTxt.length*0.098));
   var bandX=en?0.75:(12.583-bandW);
-  s.addShape(pptx.ShapeType.roundRect,{x:bandX,y:6.72,w:bandW,h:0.44,rectRadius:0.08,fill:{color:NAVY},line:{color:NAVY,width:0}});
+  s.addShape(pptx.ShapeType.roundRect,{x:bandX,y:5.02,w:bandW,h:0.44,rectRadius:0.08,fill:{color:NAVY},line:{color:NAVY,width:0}});
   s.addText(oneM
     ? [{text:bandTxt,options:{fontSize:15,bold:true,color:PAGE,fontFace:'Segoe UI'}}]
     : [{text:en?headEn:headAr,options:{fontSize:15,bold:true,color:PAGE,fontFace:'Segoe UI'}},
        {text:en?tailEn:tailAr,options:{fontSize:13,bold:false,color:CREAM,fontFace:'Segoe UI'}}],
-    {x:bandX+0.12,y:6.72,w:bandW-0.24,h:0.44,align:'center',rtlMode:!en,margin:0,valign:'middle'});
+    {x:bandX+0.12,y:5.02,w:bandW-0.24,h:0.44,align:'center',rtlMode:!en,margin:0,valign:'middle'});
   var srcAr='المصدر: سجل إصابات العمل · عيادة قنديل · '+range;
   var srcEn='Source: Work Injuries Register · Kandil Glass Clinic · '+range;
   s.addText([{text:en?srcEn:srcAr,options:{fontSize:10,color:MUTED,fontFace:'Segoe UI'}}],
@@ -12558,7 +12558,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k138';
+var BUILD='20261223k139';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
