@@ -2889,8 +2889,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k80"></script>
-<script src="cloud.js?v=20261223k80"></script>
+<script src="medterms.js?v=20261223k81"></script>
+<script src="cloud.js?v=20261223k81"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6193,7 +6193,8 @@ function tfslBuild(ser,en){
        two numbers ever sit on top of each other. */
     {type:'line',data:[{name:'',labels:months,values:vtLbl}],
      options:{chartColors:[NAVY],lineSize:0,lineDataSymbol:'none',showValue:true,
-       dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'t'}},
+       dataLabelColor:PAGE,dataLabelBkgrdColors:true,dataLabelFontSize:10,dataLabelFontBold:true,
+       dataLabelPosition:'t'}},
     {type:'line',data:[{name:en?'Trend line':'خط الترند',labels:months,values:fit.line}],
      options:{chartColors:[GOLD],lineSize:2,lineDash:'dash',lineDataSymbol:'none',showValue:false}}
   ], outer);
@@ -11152,7 +11153,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k80';
+var BUILD='20261223k81';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
