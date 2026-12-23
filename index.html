@@ -1188,7 +1188,7 @@ var I18N={
 "كل حالة بتتحذف بتتحفظ هنا كاملة قبل ما تتشال، حتى لو ما وصلتش السحابة. آخر 200 حالة / 30 يوم.": "Every case is kept here in full before it is removed, even if it never reached the cloud. The last 200 cases / 30 days.",
 "مفيش حالات محذوفة على الجهاز.": "No deleted cases on the device.",
 "نسخة يومية": "Daily copy",
-"التطبيق بيحفظ نسخة كاملة أول ما يفتح كل يوم، وبيحتفظ بآخر 3 أيام. تقدر تنزّلها على جهازك أو ترجّع منها.": "The app saves a full copy the first time it opens each day and keeps the last three days. You can download it to your device or restore from it.",
+"التطبيق بيحفظ نسخة كاملة أول ما يفتح كل يوم، وبيحتفظ بنسخة اليوم. تقدر تنزّلها على جهازك أو ترجّع منها.": "The app saves a full copy the first time it opens each day and keeps the last three days. You can download it to your device or restore from it.",
 "نزّل": "Download",
 "شيت الزيارات والنسخة الاحتياطية": "The visits sheet and the backup",
 "تصدير إصابات العمل — 9 أعمدة (للمقارنة)": "Export work injuries — 9 columns (for comparison)",
@@ -2797,7 +2797,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
   </div>
   <div class="card noprint" id="snapcard">
     <div class="setrow-t">نسخة يومية</div>
-    <div class="muted" style="margin:5px 0 10px;font-size:12px;line-height:1.8">التطبيق بيحفظ نسخة كاملة أول ما يفتح كل يوم، وبيحتفظ بآخر 3 أيام. تقدر تنزّلها على جهازك أو ترجّع منها.</div>
+    <div class="muted" style="margin:5px 0 10px;font-size:12px;line-height:1.8">التطبيق بيحفظ نسخة كاملة أول ما يفتح كل يوم، وبيحتفظ بنسخة اليوم. تقدر تنزّلها على جهازك أو ترجّع منها.</div>
     <div id="snaplist" style="font-size:12.5px"></div>
   </div>
   </div>
@@ -2868,8 +2868,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k70"></script>
-<script src="cloud.js?v=20261223k70"></script>
+<script src="medterms.js?v=20261223k71"></script>
+<script src="cloud.js?v=20261223k71"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5236,11 +5236,22 @@ function snapKeys(){
   try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k && k.indexOf(SNAP_PREFIX)===0) out.push(k); } }catch(e){}
   return out.sort().reverse();
 }
+function snapN(o){ try{ return ((o&&o.i)?o.i.length:0)+((o&&o.p)?o.p.length:0); }catch(e){ return 0; } }
 function snapTake(){
   try{
     saveNow();                                   /* the copy carries the newest state */
     var k=SNAP_PREFIX+snapDay();
-    if(localStorage.getItem(k)) return;
+    /* An empty copy is not a safety net. The copy used to be taken two and a half seconds after
+       the app opened, and on a device that was still on the login screen the register was not
+       there yet: the day got a copy with nothing in it, and the «today already has a copy» guard
+       then kept it empty until midnight. Now an empty copy is never written, and one that is
+       already there and holds nothing is replaced the moment the register is on the device. */
+    if(snapN(DB)===0) return;
+    var have=null; try{ have=localStorage.getItem(k); }catch(e){}
+    if(have){
+      var haveN=0; try{ haveN=snapN(JSON.parse(have)); }catch(e){ haveN=0; }
+      if(haveN>0) return;                        /* today's copy is real: nothing to do */
+    }
     var raw=JSON.stringify(DB||{});
     try{ localStorage.setItem(k,raw); }
     catch(e1){
@@ -10880,7 +10891,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k70';
+var BUILD='20261223k71';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -11376,6 +11387,9 @@ async function bootCloud(){
     await syncEmployees();
     try{ await Cloud.checkExcl(); }catch(e){}
     ensureIds(); liftExcl(); try{ applyRecon(); renderRecon(); }catch(e){}
+    /* the day's copy is taken here, with the register in hand, instead of only two seconds after
+       the app opened — that early copy could land before the data did */
+    try{ snapTake(); }catch(e){}
     OFFLINE=false;
     STOPPED=false; _noRowStrikes=0;
     hideLogin();
