@@ -2904,8 +2904,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k91"></script>
-<script src="cloud.js?v=20261223k91"></script>
+<script src="medterms.js?v=20261223k92"></script>
+<script src="cloud.js?v=20261223k92"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6397,7 +6397,16 @@ function tfslOpen(kind){
   var d=document.getElementById('tfsldlg'); if(d) d.classList.add('on');
 }
 function tfslClose(){ var d=document.getElementById('tfsldlg'); if(d) d.classList.remove('on'); }
-function tfslSetLang(l){ TFSL.lang=(l==='en'?'en':'ar'); tfslLangPaint(); tfslOpen(TFSL.kind); }
+function tfslSetLang(l){
+  /* switching the language keeps the range he already picked: the deck is rebuilt in the other
+     language, not reset to the default months */
+  TFSL.lang=(l==='en'?'en':'ar'); tfslLangPaint();
+  var f=TFSL.from, t=TFSL.to;
+  tfslOpen(TFSL.kind);
+  var fs=document.getElementById('tfsl-from'), ts=document.getElementById('tfsl-to');
+  function has(sel,v){ if(!sel||!v) return false; for(var i=0;i<sel.options.length;i++){ if(sel.options[i].value===v) return true; } return false; }
+  if(has(fs,f)&&has(ts,t)){ fs.value=f; ts.value=t; TFSL.from=f; TFSL.to=t; tfslPreview(); }
+}
 function tfslLangPaint(){
   var seg=document.getElementById('tfsl-lang');
   if(seg) [].forEach.call(seg.children,function(b){ b.classList.toggle('on',(b.getAttribute('data-l')||'')===TFSL.lang); });
@@ -11615,7 +11624,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k91';
+var BUILD='20261223k92';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
