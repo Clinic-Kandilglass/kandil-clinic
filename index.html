@@ -2851,7 +2851,6 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     </div>
     <div class="muted" id="ecount" style="margin-top:8px">—</div>
     <button class="primary" onclick="askLang('xlsx')">تنزيل ملف إكسل</button>
-    <button class="ghost" id="tfsl-btn" style="width:100%;margin-top:8px" onclick="tfslOpen()">شريحة المقارنة الشهرية (PowerPoint)</button>
     <button class="ghost" style="width:100%;margin-top:8px" onclick="askLang('inj9')">تصدير إصابات العمل — 9 أعمدة (للمقارنة)</button>
     <button class="ghost" style="width:100%;margin-top:8px" onclick="askLang('reps')">تصدير المتكررين بالتواريخ (للمقارنة)</button>
     <button class="ghost" style="width:100%;margin-top:10px" onclick="askLang('csv')">تنزيل CSV</button>
@@ -2895,8 +2894,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k76"></script>
-<script src="cloud.js?v=20261223k76"></script>
+<script src="medterms.js?v=20261223k77"></script>
+<script src="cloud.js?v=20261223k77"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3601,7 +3600,6 @@ function setReg(r){
   if(r==='inj' && !canSee('inj')) r=canSee('pat')?'pat':'inj';
   reg=r;
   if(r!=='inj' && QTF){ QTF=''; var qs=document.getElementById('qtfseg'); if(qs) [].forEach.call(qs.children,function(b){ b.classList.toggle('on',!b.getAttribute('data-tf')); }); }
-  var tfb=document.getElementById('tfsl-btn'); if(tfb) tfb.style.display=(r==='inj')?'':'none';
   var slf=document.getElementById('slfrow'); if(slf) slf.style.display=(r==='inj')?'':'none';
   if(r!=='inj' && QEX){ QEX=''; var xs=document.getElementById('exfseg'); if(xs) [].forEach.call(xs.children,function(b){ b.classList.toggle('on',!b.getAttribute('data-ex')); }); }
   ['segreg','segreg2'].forEach(id=>{ var el=document.getElementById(id); if(!el) return; [...el.children].forEach(b=>b.classList.toggle('on',(b.dataset.r||'')===r)); });
@@ -11144,7 +11142,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k76';
+var BUILD='20261223k77';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
