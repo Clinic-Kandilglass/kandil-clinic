@@ -2917,8 +2917,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k98"></script>
-<script src="cloud.js?v=20261223k98"></script>
+<script src="medterms.js?v=20261223k99"></script>
+<script src="cloud.js?v=20261223k99"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -11779,7 +11779,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k98';
+var BUILD='20261223k99';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12785,6 +12785,9 @@ function mergeCloud(cloudRecs){
       localEx['k:'+recKeyOf(r)]=1;
     });
   }
+  /* the device copy of every row, by id: used below to keep a choice the cloud cannot hold yet */
+  var localById={};
+  (DB.i||[]).concat(DB.p||[]).forEach(function(r){ if(r&&r[13]) localById[r[13]]=r; });
   var before=JSON.stringify([DB.i||[],DB.p||[]]);
   (DB.i||[]).concat(DB.p||[]).forEach(function(r){
     var id=r[13];
@@ -12818,6 +12821,17 @@ function mergeCloud(cloudRecs){
   var out=[];
   order.forEach(function(id){
     var r=edits[id]||base[id];
+    /* «هل حصل عجز؟» و«حادث جسيم» بيسكنوا في أعمدة ممكن تكون لسه مش موجودة. عمود مش موجود معناها
+       إن السحابة مش شايفة القيمة، مش إن الحالة اتشالت — فقيمة الجهاز بتفضل زي ما هي لحد ما
+       العمود يتعمل، وبعد كده السحابة هي اللي تحكم. من غير ده، «مش جسيم» اللي اختاره بإيده
+       ممكن ترجع تلقائي بعد مزامنة من جهاز تاني. */
+    (function(){
+      var loc=localById[id]; if(!loc) return;
+      try{
+        if(window.Cloud && Cloud.disabCols && !Cloud.disabCols()){ r[21]=loc[21]; r[22]=loc[22]; }
+        if(window.Cloud && Cloud.seriousCols && !Cloud.seriousCols()){ r[23]=loc[23]; r[24]=loc[24]; }
+      }catch(e){}
+    })();
     if(!r[15] && (localEx['id:'+id]||localEx['k:'+recKeyOf(r)])) r[15]='1';   /* kept on this device */
     out.push(r);
   });
