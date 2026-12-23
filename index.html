@@ -2868,8 +2868,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k69"></script>
-<script src="cloud.js?v=20261223k69"></script>
+<script src="medterms.js?v=20261223k70"></script>
+<script src="cloud.js?v=20261223k70"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4263,7 +4263,15 @@ async function runSync(){
           else if(/PGRST|schema cache/i.test(_why)) _code='خطأ في الشكل';
           try{ syncFlag(pu.failed.length+' تعديل ما وصلش للسحابة'+(_code?(' ('+_code+')'):'')+' — هيفضل يحاول'); }catch(e){}
           diagSync(pu.failed.length+' تعديل', _why || 'من غير رسالة من السحابة');
-        } else { DB.exclPend={}; diagSync(''); }
+        } else {
+          /* only the rows that just went up lose their pending mark. Clearing the whole map is what
+             let a later pull stamp the cloud's old exclusion back on a case he had just returned
+             to the report: the mark is what holds his answer in place until the cloud confirms it. */
+          try{
+            (d.changed||[]).forEach(function(r){ if(r && r[13] && DB.exclPend && DB.exclPend[r[13]]) delete DB.exclPend[r[13]]; });
+          }catch(e){}
+          diagSync('');
+        }
         save();
       }
     }
@@ -10872,7 +10880,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k69';
+var BUILD='20261223k70';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -10950,7 +10958,17 @@ function applyChangedRows(recs){
     var box=(rec[5]==='ادعاء اصابة عمل')?DB.i:DB.p;
     var cur=null;
     for(var i=0;i<box.length;i++){ if(box[i] && box[i][13]===rec[13]){ cur=box[i]; break; } }
-    if(cur){ for(var j=0;j<19;j++){ if(rec[j]!==undefined && rec[j]!==null) cur[j]=rec[j]; } upd++; }
+    if(cur){
+      for(var j=0;j<19;j++){
+        if(rec[j]===undefined || rec[j]===null) continue;
+        /* slot 15 is «استثناء من التقرير». A toggle he just made here is still waiting to go up,
+           and the row coming down still carries the old answer: copying it would undo his press
+           before the upload ever happens. His value stands until the cloud agrees with it. */
+        if(j===15 && DB.exclPend && DB.exclPend[rec[13]]) continue;
+        cur[j]=rec[j];
+      }
+      upd++;
+    }
     else { box.unshift(rec); added++; }
   });
   if(added||upd){
