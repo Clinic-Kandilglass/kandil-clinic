@@ -2929,8 +2929,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k124"></script>
-<script src="cloud.js?v=20261223k124"></script>
+<script src="medterms.js?v=20261223k125"></script>
+<script src="cloud.js?v=20261223k125"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7173,14 +7173,32 @@ function tfslBuild(ser,en){
   var tot1=v1.reduce(function(a,b){return a+b;},0), tot2=v2.reduce(function(a,b){return a+b;},0),
       tot3=v3.reduce(function(a,b){return a+b;},0),
       totO=ser.reduce(function(a,x){return a+(x.other||0);},0);
-  var totRuns=[{text:(en?'Period total: ':'إجمالي الفترة: '),options:{fontSize:11.5,color:MUTED,fontFace:'Segoe UI'}},
-    {text:(en?'Fatality ':'وفاة ')+fatN,options:{fontSize:12.5,bold:true,color:FATALC,fontFace:'Segoe UI'}},
-    {text:' · TF1 '+tot1,options:{fontSize:12.5,bold:true,color:TF1C,fontFace:'Segoe UI'}},
-    {text:' · TF2 '+tot2,options:{fontSize:12.5,bold:true,color:TF2C,fontFace:'Segoe UI'}},
-    {text:' · TF3 '+tot3,options:{fontSize:12.5,bold:true,color:TF3C,fontFace:'Segoe UI'}}];
-  if(totO>0) totRuns.push({text:' · '+(en?'other ':'أخرى ')+totO,options:{fontSize:11.5,color:MUTED,fontFace:'Segoe UI'}});
-  if(sevTot>0) totRuns.push({text:' · '+(en?'Serious ':'جسيمة ')+sevTot,options:{fontSize:12.5,bold:true,color:SEVC,fontFace:'Segoe UI'}});
-  s.addText(totRuns,{x:en?7.38:0.75,y:1.04,w:en?5.2:4.9,h:0.32,align:en?'right':'left',rtlMode:!en,margin:0,valign:'middle',fit:'shrink'});
+  /* السطر بيتكتب بالترتيب اللي العين بتمشي بيه: في الإنجليزي من الشمال لليمين، وفي العربي من
+     اليمين للشمال. الشرائح بتترسم من الشمال لليمين حتى في العربي، فبنعكس القايمة في العربي عشان
+     التسمية «إجمالي الفترة:» تطلع على أقصى اليمين ومحصلش اللي حصل في k124 (السطر اتقلب). */
+  var totItems=[
+    {t:(en?'Period total: ':'إجمالي الفترة: '),size:11.5,color:MUTED},
+    {t:(en?'Fatality ':'وفاة ')+fatN,size:12.5,color:FATALC,bold:true},
+    {t:'TF1 '+tot1,size:12.5,color:TF1C,bold:true},
+    {t:'TF2 '+tot2,size:12.5,color:TF2C,bold:true},
+    {t:'TF3 '+tot3,size:12.5,color:TF3C,bold:true}];
+  if(totO>0) totItems.push({t:(en?'other ':'أخرى ')+totO,size:11.5,color:MUTED});
+  if(sevTot>0) totItems.push({t:(en?'Serious ':'جسيمة ')+sevTot,size:12.5,color:SEVC,bold:true});
+  var totRuns=totItems.map(function(it,i){
+    return {text:(i?' · ':'')+it.t,options:{fontSize:it.size,bold:!!it.bold,color:it.color,fontFace:'Segoe UI'}};
+  });
+  if(en){
+    s.addText(totRuns,{x:7.38,y:1.04,w:5.2,h:0.32,align:'right',margin:0,valign:'middle',fit:'shrink'});
+  }else{
+    /* العربي جملة واحدة في باراجراف RTL: الخوارزمية بتاعة الاتجاه هي اللي بترتب العربي
+       والأرقام مع بعض. تقسيم السطر لخانات منفصلة كان بيقلبه (k124) أو يكسّر السطر (المحاولة
+       اللي بعدها)، والقارئ العربي محتاج يبدأ بـ«إجمالي الفترة:» من اليمين. */
+    var arLine='إجمالي الفترة: وفاة '+fatN+' · TF1 '+tot1+' · TF2 '+tot2+' · TF3 '+tot3
+      +(totO>0?(' · أخرى '+totO):'')
+      +(sevTot>0?(' · جسيمة '+sevTot):'');
+    s.addText([{text:arLine,options:{fontSize:12.5,bold:true,color:INK,fontFace:'Segoe UI',rtlMode:true}}],
+      {x:0.75,y:1.04,w:4.9,h:0.32,align:'left',rtlMode:true,margin:0,valign:'middle',fit:'shrink'});
+  }
   s.addShape(pptx.ShapeType.rect,{x:0.75,y:1.47,w:11.833,h:0.008,fill:{color:CREAM},line:{color:CREAM,width:0}});
   s.addShape(pptx.ShapeType.rect,{x:en?0.75:10.983,y:1.458,w:1.6,h:0.032,fill:{color:GOLD},line:{color:GOLD,width:0}});
   /* the legend is drawn by hand, not by the chart: the same chips in both languages */
@@ -12457,7 +12475,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k124';
+var BUILD='20261223k125';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12691,7 +12709,7 @@ function gateUsersCard(){
 function stampBuild(){
   var el=document.getElementById('buildtag');
   if(el) el.textContent=String(typeof BUILD!=='undefined'?BUILD:'—');
-  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k124 ← v124) */
+  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k125 ← v125) */
   try{
     var hb=document.getElementById('hbuild');
     if(hb){ var b=String(typeof BUILD!=='undefined'?BUILD:''); var m=b.match(/k(\d+)$/); hb.textContent=m?('v'+m[1]):b; }
