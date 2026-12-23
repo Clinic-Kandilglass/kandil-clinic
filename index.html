@@ -2904,8 +2904,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k94"></script>
-<script src="cloud.js?v=20261223k94"></script>
+<script src="medterms.js?v=20261223k95"></script>
+<script src="cloud.js?v=20261223k95"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3124,7 +3124,16 @@ function isExcluded(r){ return !!(r && (r[15] || (DB && DB.excl && r[13] && DB.e
    The case carries that in the department slot — the field the register, the case sheet, the
    reports and the departments card already read — so one value says it everywhere at once. */
 var CONTRACTOR='مقاول';
-function isContractor(r){ return !!r && nrm(String(r[2]==null?'':r[2]))===CONTRACTOR; }
+/* a contractor day worker: the «عامل يومية — تبع مقاول» checkbox writes «مقاول» into the
+   department, and rows that came in from the doctor's sheet carry the legacy text instead
+   («تبع مقاول» / "Belongs to Contractor") in the department or the code field. Both count. */
+function isContractor(r){
+  if(!r) return false;
+  var d=nrm(String(r[2]==null?'':r[2])).toLowerCase();
+  var c=nrm(String(r[1]==null?'':r[1])).toLowerCase();
+  function marks(x){ return x.indexOf('مقاول')>=0 || x.indexOf('contractor')>=0; }
+  return marks(d) || marks(c);
+}
 function notExcluded(r){ return !isExcluded(r); }
 /* ---------- the reconciliation with the doctor's sheet ----------
    The doctor's Excel is the original. These are the two lists from the row-by-row match: the cases
@@ -6083,6 +6092,7 @@ function tfslFit(vals){
 /* ---------- safety pyramid: the «serious case» rule and the two-slide deck ---------- */
 /* ---------- safety pyramid: the «serious case» rule and the two-slide deck ---------- */
 /* ---------- safety pyramid: the «serious case» rule and the two-slide deck ---------- */
+/* ---------- safety pyramid: the «serious case» rule and the two-slide deck ---------- */
 var SEV_KEY='knd_sev';
 var SEV_RULES={
   fracture:{ar:/(كسر|كسور)/,en:/fractur/,guard:/(مج|زجاج|زجاجه|كوب|كاس|cup)/,extra:/اعوجاج/},
@@ -6186,7 +6196,7 @@ function pyrStats(fromK,toK,on){
   return o;
 }
 function isContractorRow(r){
-  try{ if(typeof isContractor==='function' && isContractor(r)) return true; }catch(e){}
+  try{ if(typeof isContractor==='function') return !!isContractor(r); }catch(e){}
   var d=String(r[2]==null?'':r[2]).toLowerCase();
   return d.indexOf('contractor')>=0 || d.indexOf('مقاول')>=0;
 }
@@ -6326,7 +6336,7 @@ function pyrBuild(st,opt){
   panel(s2,T.title2,T.gold2,T.bullets2);
   band(s2,Y0+0*H,W5[4],FAINT,T.noData,14,MUTED,T.unsafe,12.5,MUTED,'',MUTED,true);
   band(s2,Y0+1*H,W5[3],FAINT,T.noData,14,MUTED,T.near,12.5,MUTED,'',MUTED,true);
-  band(s2,Y0+2*H,W5[2],BLUE,st.minor+'',33,CREAM,T.minor,11.5,CREAM,'',CREAM,true,T.minor2);
+  band(s2,Y0+2*H,W5[2],BLUE,st.minor+'',33,CREAM,T.minor,13,CREAM,T.minorSub,CREAM,true);
   band(s2,Y0+3*H,W5[1],MID,st.tf1+'',33,CREAM,T.lti,13,CREAM,T.ltiSub,CREAM,true);
   band(s2,Y0+4*H,W5[0],NAVY,st.sev+'',33,GOLD2,T.sev,13,CREAM,sevSub,CREAM,true);
   foot(s2);
@@ -11640,7 +11650,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k94';
+var BUILD='20261223k95';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
