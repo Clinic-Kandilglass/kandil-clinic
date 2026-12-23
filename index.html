@@ -2919,8 +2919,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k117"></script>
-<script src="cloud.js?v=20261223k117"></script>
+<script src="medterms.js?v=20261223k118"></script>
+<script src="cloud.js?v=20261223k118"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6460,11 +6460,11 @@ var SEV_RULES={amput:{},burn3:{},multi:{},disab:{}};
 var SEV_LABEL={amput:'أي بتر',burn3:'حرق من الدرجة التالتة أو أعلى',multi:'حادثة فيها أكتر من عامل',disab:'عجز مستديم 35% أو أكتر'};
 /* بنود الحالة الجسيمة وألوانها: نفس التقسيم ونفس الألوان في شريحة المقارنة وفي الرسم اللي
    جوه التطبيق، عشان اللي يشوف الشريحة يلاقي نفس الحاجة على الشاشة */
-var TFSL_SEVCAT=[{k:'amp',ar:'بتر',en:'Amputation',c:'8C2B2B'},
-                 {k:'burn',ar:'حرق من الدرجة التالتة',en:'3rd-degree burn',c:'C1642E'},
-                 {k:'multi',ar:'أكتر من عامل في حادث واحد',en:'Multi-worker incident',c:'6B3F6B'},
-                 {k:'dis',ar:'عجز ٪35 أو أكتر',en:'35%+ disability',c:'2E6A6A'},
-                 {k:'man',ar:'يدوي',en:'Manual',c:'5A6670'}];
+var TFSL_SEVCAT=[{k:'amp',ar:'بتر',en:'Amputation',c:'5B3E96'},
+                 {k:'burn',ar:'حرق من الدرجة التالتة',en:'3rd-degree burn',c:'9C2B6E'},
+                 {k:'multi',ar:'أكتر من عامل في حادث واحد',en:'Multi-worker incident',c:'0E7C86'},
+                 {k:'dis',ar:'عجز ٪35 أو أكتر',en:'35%+ disability',c:'5A6472'},
+                 {k:'man',ar:'يدوي',en:'Manual',c:'8A8F98'}];
 function sevNorm(s){
   return String(s==null?'':s).toLowerCase()
     .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
@@ -6923,7 +6923,7 @@ function tfslChartPaint(ser){
   var baseY=H-padB, spanY=baseY-padT;
   var maxV=Math.max.apply(null,[1].concat(ser.map(function(x){ return Math.max(x.total||0,x.sev||0); })));
   var n=ser.length, gw=(W-padL-padR)/n, bw=Math.min(12,gw*0.135), bws=bw*1.7;
-  var TF=['#1B2A4A','#B99A55','#8CA0B8'];
+  var TF=['#C00000','#ED7D31','#70AD47'];
   var cats=TFSL_SEVCAT.filter(function(c){ return c.k!=='man'||ser.some(function(x){ return (x.s_man||0)>0; }); });
   var svg='';
   [0.25,0.5,0.75].forEach(function(f){
@@ -6975,7 +6975,7 @@ function tfslChartPaint(ser){
       var cat=null;
       TFSL_SEVCAT.forEach(function(c){ if(c.k===k) cat=c; });
       var rows=(x.sevRows||[]).filter(function(r){ return !k || r.ck===k; });
-      body='<div style="font-weight:700;color:'+(cat?'#'+cat.c:'#A03A32')+';margin-bottom:4px">'
+      body='<div style="font-weight:700;color:'+(cat?'#'+cat.c:'#2B2B33')+';margin-bottom:4px">'
         +(cat?esc(en?cat.en:cat.ar)+': ':'')+rows.length
         +(k?' <span style="font-weight:400;color:#7A7365">'+esc(en?'of ':'من ')+x.sev+'</span>':'')+'</div>'
         +rows.map(function(c){
@@ -7009,6 +7009,23 @@ function tfslRangeText(fromK,toK,en){
     ? (tfslMName(fromK,true)+' '+y1+' to '+tfslMName(toK,true)+' '+y2)
     : (tfslMName(fromK,false)+' '+y1+' إلى '+tfslMName(toK,false)+' '+y2);
 }
+/* الاسم في النسخة الإنجليزية: نفس قاموس التهجئة اللي التقرير الإنجليزي بيستخدمه (EN_NP وبعده
+   trS بنفس ترتيب الملف)، وما ينفعش يطلع فيه حرف عربي مهما حصل */
+function tfslEnName(v){
+  var raw=String(v==null?'':v).trim();
+  if(!raw) return '';
+  var ar=function(x){ return /[\u0600-\u06FF]/.test(String(x==null?'':x)); };
+  if(!ar(raw)) return raw;
+  var out='';
+  try{ if(typeof NAME_MAP!=='undefined' && NAME_MAP && NAME_MAP[raw] && !ar(NAME_MAP[raw])) out=String(NAME_MAP[raw]).trim(); }catch(e){}
+  if(!out){ try{ if(typeof trNameValue==='function'){ var t=trNameValue(raw); if(t && !ar(t)) out=t; } }catch(e){} }
+  if(!out){ try{ if(typeof trS==='function'){ var s2=trS(raw); if(s2 && !ar(s2)) out=s2; } }catch(e){} }
+  if(!out){ try{
+    out=raw.split(/\s+/).map(function(w){ return ar(w)?suggestLatin(w):w; }).join(' ');
+  }catch(e){ out=''; } }
+  if(!out || ar(out)){ try{ out=translitAR(raw); }catch(e){} }
+  return String(out).replace(/\s+/g,' ').trim();
+}
 function tfslBuild(ser,en){
   var P=window.PptxGenJS; if(!P) throw new Error('مكتبة الشريحة مش محمّلة');
   var pptx=new P();
@@ -7017,7 +7034,7 @@ function tfslBuild(ser,en){
   var s=pptx.addSlide();
   s.background={color:'F8F4EB'};
   var NAVY='1B2A4A', INK='45536E', GOLD='B99A55', CREAM='DCC99A', PAGE='F8F4EB', MUTED='7A7365';
-  var TF1C='1B2A4A', TF2C='B99A55', TF3C='8CA0B8', SEVC='A03A32';
+  var TF1C='C00000', TF2C='ED7D31', TF3C='70AD47', SEVC='2B2B33';
   var months=ser.map(function(x){ return tfslMName(x.key,en); });
   /* A one-month range is drawn on a padded category axis: the same chart, with the month in the
      middle and an empty category on either side. A chart whose category range is a single cell is
@@ -7275,8 +7292,10 @@ function tfslBuild(ser,en){
   /* الحالات الجسيمة بالتفصيل: تحت الرسم في نفس الشريحة، سطر لكل حالة، بلوكين جنب بعض */
   if(sevTot){
     var half=Math.ceil(sevTot/2), blocks=[det.slice(0,half),det.slice(half)];
-    var hdr=en?['Month','Name','Code','Criterion','TF']:['الشهر','الاسم','الكود','البند','TF'];
-    var cwBase=[0.55,2.86,0.80,1.44,0.25], bw=5.90, bgap=0.03, ty=5.00;
+    /* السطر بقى أربع خانات بس: الشهر · الاسم (والكود جواه) · TF · البند. الكود في خانة الاسم
+       عشان ما يبقاش فيه عمود رفيع فاضي في نص السطر، والـTF جنب الاسم مش في آخر طرف لوحده. */
+    var hdr=en?['Month','Name','TF','Criterion']:['الشهر','الاسم','TF','البند'];
+    var cwBase=[0.55,3.36,0.44,1.55], bw=5.90, bgap=0.03, ty=5.00;
     s.addText([{text:(en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل'),
       options:{fontSize:11,bold:true,color:SEVC,fontFace:'Segoe UI',rtlMode:!en}}],
       {x:en?0.75:6.583,y:4.76,w:6.0,h:0.20,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
@@ -7284,26 +7303,40 @@ function tfslBuild(ser,en){
       if(!list.length) return;
       var bx=en?(0.75+bi*(bw+bgap)):(0.75+(1-bi)*(bw+bgap));
       var cw=en?cwBase:cwBase.slice().reverse();
-      var rows=[], hc=hdr.map(function(t){
-        return {text:t,options:{bold:true,fontSize:7.5,color:NAVY,align:en?'left':'right',valign:'middle',margin:0}};
+      var rows=[], hc=hdr.map(function(t,i){
+        return {text:t,options:{bold:true,fontSize:7.5,color:NAVY,align:i===2?'center':(en?'left':'right'),
+          valign:'middle',margin:0}};
       });
       rows.push(en?hc:hc.slice().reverse());
-      list.forEach(function(c){
-        var cells=[tfslMName(c.k,en),c.name,c.code,en?c.whyEn:c.why,c.tf];
+      /* سطر بلون وسطر بلون: العين تمسك السطر قبل ما تقرا الرقم */
+      var BAND1='FDFAF3', BAND2='EFE6D3';
+      list.forEach(function(c,j){
+        var nm=en?tfslEnName(c.name):c.name;
+        var nameCell=String(nm==null?'':nm)+(c.code?(' · '+c.code):'');
+        var tfv=String(c.tf==null||c.tf===''?'—':c.tf);
+        var cells=[tfslMName(c.k,en),nameCell,tfv,en?c.whyEn:c.why];
+        var bg=(j%2)?BAND2:BAND1;
         var cr=cells.map(function(t,i){
-          return {text:String(t==null?'':t),options:{fontSize:i===3?7:7.5,color:i===4?SEVC:INK,bold:i===4,
-            align:en?'left':'right',valign:'middle',margin:0}};
+          return {text:String(t==null?'':t),options:{fontSize:7,
+            color:i===2?({TF1:TF1C,TF2:TF2C,TF3:TF3C}[String(t)]||SEVC):INK,bold:i===2,
+            align:i===2?'center':(en?'left':'right'),valign:'middle',margin:[0,0.03,0,0.03],
+            fill:{color:bg}}};
         });
         rows.push(en?cr:cr.reverse());
       });
       s.addTable(rows,{x:bx,y:ty,w:bw,colW:cw,rowH:[0.18].concat(list.map(function(){ return 0.148; })),
         border:{type:'none'},fontFace:'Segoe UI',valign:'middle',margin:0,autoPage:false});
-      s.addShape(pptx.ShapeType.line,{x:bx,y:ty+0.185,w:bw,h:0,line:{color:CREAM,width:0.75}});
+      s.addShape(pptx.ShapeType.line,{x:bx,y:ty+0.18,w:bw,h:0,line:{color:'C9BFA6',width:0.75}});
+      /* خط فاصل رقيق تحت كل سطر، عشان ما يبقاش فيه صفين متداخلين */
+      list.forEach(function(c,j){
+        s.addShape(pptx.ShapeType.line,{x:bx,y:ty+0.18+0.148*(j+1),w:bw,h:0,
+          line:{color:'E4DBC4',width:0.4}});
+      });
     });
     /* الهافر مش موجود في بوربوينت: نفس التفاصيل بتتكتب كمان في ملاحظات الشريحة */
     try{
       s.addNotes((en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل')+':\n'+det.map(function(c){
-        return tfslMName(c.k,en)+' '+c.d.slice(8,10)+'/'+c.d.slice(5,7)+' · '+c.name
+        return tfslMName(c.k,en)+' '+c.d.slice(8,10)+'/'+c.d.slice(5,7)+' · '+(en?tfslEnName(c.name):c.name)
           +(c.code?' ('+c.code+')':'')+' · '+(en?c.whyEn:c.why)+' · '+c.tf;
       }).join('\n'));
     }catch(e){}
@@ -12276,7 +12309,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k117';
+var BUILD='20261223k118';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
