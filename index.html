@@ -2889,8 +2889,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k78"></script>
-<script src="cloud.js?v=20261223k78"></script>
+<script src="medterms.js?v=20261223k79"></script>
+<script src="cloud.js?v=20261223k79"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6173,7 +6173,12 @@ function tfslBuild(ser,en){
       {name:'TF1',labels:months,values:v1},
       {name:'TF2',labels:months,values:v2},
       {name:'TF3',labels:months,values:v3}],
-     options:{barGrouping:'clustered',chartColors:[TF1C,TF2C,TF3C],barGapWidthPct:60,showValue:false}},
+     /* a number on every column of every classification: small, just above its own bar, and a
+        zero prints nothing so the slide does not fill with 0s. The empty third section of the
+        format is what hides the zero. */
+     options:{barGrouping:'clustered',chartColors:[TF1C,TF2C,TF3C],barGapWidthPct:55,showValue:true,
+       dataLabelPosition:'outEnd',dataLabelFontSize:8,dataLabelFontFace:'Segoe UI',
+       dataLabelColor:'2B3A55',dataLabelFormatCode:'#,##0;-#,##0;;'}},
     {type:'line',data:[{name:en?'Total':'الإجمالي',labels:months,values:vt}],
      options:{chartColors:[NAVY],lineSize:2,lineDataSymbol:'circle',lineDataSymbolSize:6,
        lineDataSymbolLineColor:NAVY,lineDataSymbolFillColor:PAGE,
@@ -11136,7 +11141,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k78';
+var BUILD='20261223k79';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
