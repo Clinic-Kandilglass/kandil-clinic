@@ -2889,8 +2889,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k73"></script>
-<script src="cloud.js?v=20261223k73"></script>
+<script src="medterms.js?v=20261223k74"></script>
+<script src="cloud.js?v=20261223k74"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6186,8 +6186,14 @@ function tfslBuild(ser,en){
   var dir=fit.slope>0.15?'up':(fit.slope<-0.15?'down':'flat');
   var headAr={up:'الاتجاه العام: طالع ↑',down:'الاتجاه العام: نازل ↓',flat:'الاتجاه العام: شبه ثابت →'}[dir];
   var headEn={up:'Overall trend: rising ↑',down:'Overall trend: falling ↓',flat:'Overall trend: flat →'}[dir];
-  var tailAr='   ·   حوالي '+Math.abs(fit.slope).toFixed(1)+' حالة '+(fit.slope<0?'نقصان':'زيادة')+' كل شهر · المتوسط '+Math.round(fit.mean)+' حالة شهرياً';
-  var tailEn='   ·   about '+Math.abs(fit.slope).toFixed(1)+' cases '+(fit.slope<0?'fewer':'more')+' a month · average '+Math.round(fit.mean)+' a month';
+  /* a slope that rounds to zero is not a rate worth printing: the band says «شبه ثابت» and keeps
+     the average only, instead of «حوالي 0.0 حالة نقصان كل شهر» */
+  var tailAr=(dir==='flat')
+    ? '   ·   المتوسط '+Math.round(fit.mean)+' حالة شهرياً'
+    : '   ·   حوالي '+Math.abs(fit.slope).toFixed(1)+' حالة '+(fit.slope<0?'نقصان':'زيادة')+' كل شهر · المتوسط '+Math.round(fit.mean)+' حالة شهرياً';
+  var tailEn=(dir==='flat')
+    ? '   ·   average '+Math.round(fit.mean)+' a month'
+    : '   ·   about '+Math.abs(fit.slope).toFixed(1)+' cases '+(fit.slope<0?'fewer':'more')+' a month · average '+Math.round(fit.mean)+' a month';
   var bandTxt=(en?headEn:headAr)+(en?tailEn:tailAr);
   var bandW=Math.min(11.833,Math.max(5.6,1.7+bandTxt.length*0.098));
   var bandX=en?0.75:(12.583-bandW);
@@ -11131,7 +11137,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k73';
+var BUILD='20261223k74';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
