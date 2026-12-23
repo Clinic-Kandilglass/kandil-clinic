@@ -2917,8 +2917,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k104"></script>
-<script src="cloud.js?v=20261223k104"></script>
+<script src="medterms.js?v=20261223k105"></script>
+<script src="cloud.js?v=20261223k105"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5506,7 +5506,7 @@ function openCase(e,idx){
 }
 function openCaseRow(r){
   if(!r) return;
-  CS={row:r,idx:null,editing:false,busy:false,lockY:(window.pageYOffset||document.documentElement.scrollTop||0)};
+  CS={row:r,idx:null,editing:false,busy:false,tfPick:'',lockY:(window.pageYOffset||document.documentElement.scrollTop||0)};
   csRender();
   var sh=document.getElementById('csheet'); if(sh){ sh.classList.remove('hide'); fadeIn(sh); }
   csLock(true);
@@ -5726,24 +5726,34 @@ function tfWhy(r,shown){
    a hospital box holding something he does not count as a referral, or a case that came down from
    another device already classified. This is his hand on it — the choice is remembered (DB.tfm) and
    the automatic rule leaves it alone from then on. */
+/* زرار التصنيف بيغيّر الفورم بس — مفيش حفظ ومفيش إعادة رسم للشاشة.
+   قبل كده كان بيحفظ على طول ويعيد رسم الشاشة، فأي حاجة مكتوبة في الخانات (تشخيص المستشفى،
+   الإجراء، التفاصيل) كانت تختفي من الشاشة قبل ما تتكتب في الصف. التصنيف بيتطبق وقت «حفظ». */
 function csSetTF(v){
   var r=csRow(); if(!r) return;
   if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
-  if(v==='auto'){
-    try{
-      if(DB.tfm && r[13]) delete DB.tfm[r[13]];
-      var k=recKeyOf(r); if(k && DB.tfmK) delete DB.tfmK[k];
-    }catch(e){}
-    tfApply(r,true);
-  } else {
-    r[11]=v; tfManualSet(r);
-  }
-  r[20]='';
-  save();
-  try{ scheduleSync(350); }catch(e){}
-  try{ renderList(); renderReports(); dashRender(true); pendingCard(); }catch(e){}
-  csRender();
-  toast('التصنيف اتظبط ✓');
+  CS.tfPick=String(v||'');
+  csTfPaint(r);
+  toast(CS.tfPick==='auto'?'التصنيف هيرجع أوتوماتيك مع «حفظ»':'التصنيف هيتحفظ مع «حفظ»');
+}
+/* اللي بيتعلم على الأزرار، وسبب التصنيف اللي تحتهم */
+function csTfPaint(r){
+  try{
+    var pick=String(CS.tfPick||'');
+    var man=tfManualHas(r);
+    var on=(pick==='auto')?'auto':(pick||(man?String(r[11]||''):''));
+    var box=document.getElementById('cs-tfbtns');
+    if(box){
+      var btns=box.querySelectorAll('[data-tf]');
+      for(var i=0;i<btns.length;i++){ btns[i].classList.toggle('on',String(btns[i].getAttribute('data-tf'))===on); }
+    }
+    var hint=document.getElementById('cs-tfhint');
+    if(hint){
+      if(pick==='auto') hint.textContent='هيرجع أوتوماتيك من الوقائع وقت الحفظ';
+      else if(pick) hint.textContent='التصنيف المحسوب '+tfFacts(r).tf+' — انت اخترت '+pick+' (هيتحفظ مع «حفظ»)';
+      else hint.textContent=tfWhy(r,r[11]);
+    }
+  }catch(e){}
 }
 function closeCase(){
   var sh=document.getElementById('csheet'); if(sh) sh.classList.add('hide');
@@ -5867,12 +5877,12 @@ function csRender(){
        what he means he picks it here instead of leaving a dressing filed as a referral */
     if(r[5]==='ادعاء اصابة عمل'){
       var _tfb=['TF1','TF2','TF3'].map(function(v){
-        return '<button class="tfbtn'+((r[11]===v)?' on':'')+'" onclick="csSetTF(\''+v+'\')">'+v+'</button>';
+        return '<button type="button" class="tfbtn" data-tf="'+v+'" onclick="csSetTF(\''+v+'\')">'+v+'</button>';
       }).join('');
-      h+='<label>تصنيف TF</label><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
-        +_tfb+'<button class="ghost" style="padding:5px 10px;font-size:12px" onclick="csSetTF(\'auto\')">أوتوماتيك</button>'
+      h+='<label>تصنيف TF</label><div id="cs-tfbtns" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
+        +_tfb+'<button type="button" class="tfbtn" data-tf="auto" onclick="csSetTF(\'auto\')">أوتوماتيك</button>'
         +(r[20]==='1'?'<span class="pill" style="background:#fdf3e0;color:#a0442a">معلقة</span>':'')
-        +'</div><div class="muted" style="font-size:11px;line-height:1.35;margin-top:4px">'+esc(tfWhy(r,r[11]))+'</div>';
+        +'</div><div class="muted" id="cs-tfhint" style="font-size:11px;line-height:1.35;margin-top:4px">'+esc(tfWhy(r,r[11]))+'</div>';
     }
     h+='<div id="lvwrap"><label>الإجازة</label>'
       +'<div class="lvrow" id="lvrow1">'
@@ -5891,6 +5901,7 @@ function csRender(){
   if(ed){
     lvRender(per);   /* a case with no periods shows its single value as the first period */
     csArmGuards(r);
+    csTfPaint(r);
     try{ if(window.Cloud && Cloud.probeLeavePeriods) Cloud.probeLeavePeriods(true); }catch(e){}
   }
 }
@@ -5921,6 +5932,7 @@ function csSetSev(v){
   var note=noteEl?String(noteEl.value||'').trim():String(r[24]||'');
   if(want!=='1') note='';
   if(String(r[23]||'')===want && String(r[24]||'')===note){ CS.editing=true; csRender(); return; }
+  csCollectText(r);
   r[23]=want; r[24]=note;
   save();
   try{ scheduleSync(200); }catch(e){}
@@ -5979,6 +5991,16 @@ function csRestorePrev(){
   save(); try{ scheduleSync(200); }catch(e){}
   csRender(); try{ renderList(); renderReports(); }catch(e){}
   toast('رجعت القيم اللي كانت ✓');
+}
+/* اللي مكتوب في الشاشة بيتجمع في الصف قبل أي حفظ من زرار، عشان إعادة الرسم ما تمسحوش */
+function csCollectText(r){
+  try{
+    var hd=document.getElementById('cs-hdiag'); if(hd){ var v=String(hd.value||'').trim(); if(v!==''||csTouched('cs-hdiag')) r[16]=v; }
+    var hp=document.getElementById('cs-hproc'); if(hp){ var w=String(hp.value||'').trim(); if(w!==''||csTouched('cs-hproc')) r[17]=w; }
+    var d=document.getElementById('cs-dis'), p=document.getElementById('cs-dispct');
+    if(d){ r[21]=d.checked?'1':''; r[22]=d.checked?String(p?String(p.value||'').trim():''):''; }
+    var sn=document.getElementById('cs-sevnote'); if(sn) r[24]=String(sn.value||'').trim();
+  }catch(e){}
 }
 function csDisToggle(){
   var c=document.getElementById('cs-dis'), w=document.getElementById('cs-diswrap'), p=document.getElementById('cs-dispct');
@@ -6078,11 +6100,17 @@ async function saveCaseEdits(){
   r[9]= tot>0 ? String(tot) : '';
   /* TF follows the facts on every save: leave, transfer, clinic. A case he classified by hand
      keeps his choice (DB.tfm) and the record says so */
-  tfUnstick(r);
-  tfApply(r);
+  /* التصنيف اللي اختاره من الأزرار بيتطبق هنا، مش وقت الضغط */
+  if(CS.tfPick==='auto'){
+    try{ if(DB.tfm&&r[13]) delete DB.tfm[r[13]]; var _k=recKeyOf(r); if(_k&&DB.tfmK) delete DB.tfmK[_k]; }catch(e){}
+    tfApply(r,true);
+  } else if(CS.tfPick){ r[11]=CS.tfPick; tfManualSet(r); }
+  else { tfUnstick(r); tfApply(r); }
   /* the facts are in: the case is classified now. A referral stays on the pending list until the
      hospital's diagnosis and procedure are written, and everything else never waits at all. */
   if(String(r[5]||'').indexOf('اصاب')>-1) r[20]=(isReferral(r)&&!hospitalDone(r))?'1':'';
+  /* تصنيف اختاره بإيده جواب نهائي: الحالة مش مستنية حاجة من المستشفى */
+  if(CS.tfPick && CS.tfPick!=='auto') r[20]='';
   lpSet(r[13], list);
   save();
   try{ await lpFlush(); }catch(e){}      /* ids come back before another save can insert again */
@@ -6094,6 +6122,7 @@ async function saveCaseEdits(){
   CS.editing=false; csRender();
   renderList(); renderReports(); dashRender(true); pendingCard();
   if(gotDate && !(UNDATED||[]).length){ try{ syncFlag(''); }catch(e){} }
+  try{ closeCase(); }catch(e){}   /* حفظ ناجح = الشاشة تقفل، مش تفضل مفتوحة على بيانات اتغيرت */
   toast(gotDate?'تم حفظ التاريخ ✓':'تم حفظ التعديل');
 }
 /* ---------- duplicate cases ----------
@@ -11926,7 +11955,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k104';
+var BUILD='20261223k105';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
