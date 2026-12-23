@@ -2929,8 +2929,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k137"></script>
-<script src="cloud.js?v=20261223k137"></script>
+<script src="medterms.js?v=20261223k138"></script>
+<script src="cloud.js?v=20261223k138"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7433,40 +7433,48 @@ function tfslBuild(ser,en){
         oneEn=months[0]+' total · '+vt[0]+(vt[0]===1?' case':' cases');
     bandTxt=en?oneEn:oneAr;
   }
-  /* شريط الحوادث الجسيمة: عمود واحد لكل شهر = إجمالي الحوادث الجسيمة في الشهر
-     (وفاة + بتر + حرق من الدرجة التالتة + أكتر من عامل)، بلون الـ navy بتاع الإجمالي
-     عشان يبان مختلف عن ألوان TF. مرسوم بالإيد مش بالرسم البياني، لأن الرسم مش بيرسم
-     عمود قيمته صفر — وهنا مطلوب العمود يبان حتى وهو صفر. */
+  /* شريط الحوادث الجسيمة: 12 مجموعة شهرية، وفي كل شهر 4 أعمدة بالترتيب الثابت
+     وفاة · بتر · حرق من الدرجة التالتة · أكتر من عامل، بنفس ألوان الليجند.
+     الأرقام من نفس أعمدة الأنواع الجسيمة اللي الجدول بيقرأ منها.
+     مرسوم بالإيد مش بالرسم البياني، لأن الرسم مش بيرسم عمود قيمته صفر — وهنا مطلوب
+     العمود يبان حتى وهو صفر. */
   (function(){
-    var bw=11.833, bx=0.75, slot=bw/12, barW=0.40;
-    var yTitle=4.03, yTop=4.22, yBase=4.91, numH=0.24;
-    var totM=ser.map(function(x,i){
-      return (fatM[i]||0)+(x.s_amp||0)+(x.s_burn||0)+(x.s_multi||0);
-    });
+    var bw=11.833, bx=0.75, slot=bw/12, barW=0.15, gap=0.05, step=barW+gap;
+    var yTitle=4.04, yTop=4.24, yBase=4.90, numH=0.22;
+    var SER=[{v:fatM,c:FATALC},
+             {v:ser.map(function(x){ return x.s_amp||0; }),c:'5B3E96'},
+             {v:ser.map(function(x){ return x.s_burn||0; }),c:'9C2B6E'},
+             {v:ser.map(function(x){ return x.s_multi||0; }),c:'0E7C86'}];
+    var gw=SER.length*barW+(SER.length-1)*gap;
     /* خلفية فاتحة للشريط عشان يبان بلوك لوحده بين الرسم والجدول */
-    s.addShape(pptx.ShapeType.rect,{x:bx-0.06,y:4.02,w:bw+0.12,h:0.94,
+    s.addShape(pptx.ShapeType.rect,{x:bx-0.06,y:4.02,w:bw+0.12,h:0.93,
       fill:{color:'F7F3E8'},line:{color:'E2DAC6',width:0.75}});
     s.addText([{text:(en?'Serious cases by month':'الحوادث الجسيمة حسب الشهر'),
       options:{fontSize:10.5,bold:true,color:INK,fontFace:'Segoe UI',rtlMode:!en}}],
       {x:en?bx:bx+bw-4.0,y:yTitle,w:4.0,h:0.17,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
     s.addShape(pptx.ShapeType.rect,{x:bx,y:yBase,w:bw,h:0.01,fill:{color:'C9BFA8'},line:{color:'C9BFA8',width:0}});
-    /* خطوط فاصلة خفيفة بين الشهور عشان كل عمود يبان لوحده */
+    /* خطوط فاصلة خفيفة بين الشهور عشان كل 4 أعمدة تبان مجموعة شهر واحدة */
     for(var g=0;g<=12;g++){
       var gx=bx+g*slot;
       s.addShape(pptx.ShapeType.line,{x:gx,y:yTop-0.05,w:0,h:(yBase-yTop)+0.05,
         line:{color:'E2DAC6',width:0.75}});
     }
-    /* مقياس الشريط خاص بيه: أعلى شهر بياخد ارتفاع البلوت كله، عشان الأعمدة تبان */
+    /* مقياس الشريط خاص بيه: أعلى قيمة فيه بتاخد ارتفاع البلوت كله، عشان الأعمدة تبان */
     var mx=1;
-    totM.forEach(function(v){ if(v>mx) mx=v; });
+    SER.forEach(function(se){ se.v.forEach(function(v){ if(v>mx) mx=v; }); });
     var usable=yBase-yTop-numH;
-    totM.forEach(function(v,i){
+    for(var i=0;i<12;i++){
       var cx=en?(bx+(i+0.5)*slot):(bx+bw-(i+0.5)*slot);   /* العربي من اليمين للشمال */
-      var h=(v>0)?Math.max(0.07,v/mx*usable):0.07;         /* صفر = عمود قصير ثابت عشان يبان */
-      s.addShape(pptx.ShapeType.rect,{x:cx-barW/2,y:yBase-h,w:barW,h:h,fill:{color:NAVY},line:{color:NAVY,width:0}});
-      s.addText([{text:String(v),options:{fontSize:11,bold:true,color:NAVY,fontFace:'Segoe UI'}}],
-        {x:cx-0.24,y:yBase-h-numH,w:0.48,h:numH,align:'center',margin:0,valign:'bottom'});
-    });
+      for(var k=0;k<SER.length;k++){
+        var v=SER[k].v[i]||0, col=SER[k].c;
+        var off=(gw/2)-(barW/2)-k*step;                  /* أول عمود في المجموعة على إيد البداية */
+        var xc=en?(cx-off):(cx+off);                     /* في العربي المجموعة نفسها بتتعكس */
+        var h=(v>0)?Math.max(0.07,v/mx*usable):0.07;     /* صفر = عمود قصير ثابت عشان يبان */
+        s.addShape(pptx.ShapeType.rect,{x:xc-barW/2,y:yBase-h,w:barW,h:h,fill:{color:col},line:{color:col,width:0}});
+        s.addText([{text:String(v),options:{fontSize:9.5,bold:true,color:col,fontFace:'Segoe UI'}}],
+          {x:xc-0.16,y:yBase-h-numH,w:0.32,h:numH,align:'center',margin:0,valign:'bottom'});
+      }
+    }
   })();
   /* الحالات الجسيمة بالتفصيل: ملخّص أعداد بدل الأسماء.
      التصنيف الأول (Fatality ← TF1 ← TF2 ← TF3)، وتحت كل تصنيف عدد كل نوع حادث جسيم موجود.
@@ -7477,18 +7485,16 @@ function tfslBuild(ser,en){
       var k=String(c.ck||'man'); cnt[k]=(cnt[k]||0)+1; totBy[k]=(totBy[k]||0)+1;
     });
     var cats=TFSL_SEVCAT.filter(function(cat){ return (cnt[cat.k]||0)>0; });
-    var classes=[{key:'FAT',label:(en?'Fatality':'وفاة'),color:FATALC,n:fatN}];
-    ['TF1','TF2','TF3'].forEach(function(t){
-      var n=0; det.forEach(function(c){ if(String(c.tf||'')===t) n++; });
-      if(n) classes.push({key:t,label:t,color:(t==='TF1'?'C00000':(t==='TF2'?'ED7D31':'70AD47')),n:n});
-    });
-    var bx=0.75, bw=11.833, cw0=1.55, cwT=0.95;
+    /* جزئين واضحين: الحوادث الجسيمة بأنواعها فوق، وتصنيف السنة (إجمالي كل الإصابات) تحت.
+       كل جزء بإجماليه — 17 للجسيمة، وإجمالي السنة للتصنيف. */
+    var annN=(tot1||0)+(tot2||0)+(tot3||0)+(totO||0);
+    var bx=0.75, bw=11.833, cw0=1.85, cwT=0.95;
     var cwRest=cats.length?((bw-cw0-cwT)/cats.length):0;
     var cw=[cw0].concat(cats.map(function(){ return cwRest; })).concat([cwT]);
-    var HDR='1B2A4A', B1='FDFAF3', B2='EFE6D3', TOT='E9E1CE';
+    var HDR='1B2A4A', B1='FDFAF3', B2='EFE6D3', TOT='E9E1CE', SEC='E4D9C0';
     var cell=function(t,o){
       return {text:String(t==null?'':t),options:Object.assign({fontSize:9,color:INK,fontFace:'Segoe UI',
-        valign:'middle',margin:[0,0.04,0,0.04],align:'center'},o||{})};
+        valign:'middle',margin:[0,0.02,0,0.02],align:'center'},o||{})};
     };
     var head=[cell(en?'Classification':'التصنيف',{bold:true,fontSize:9.5,color:'FFFFFF',fill:{color:HDR},align:'center'})];
     cats.forEach(function(cat){
@@ -7496,40 +7502,46 @@ function tfslBuild(ser,en){
     });
     head.push(cell(en?'Total':'الإجمالي',{bold:true,fontSize:9.5,color:'FFFFFF',fill:{color:HDR}}));
     var rows=[en?head:head.slice().reverse()];
-    classes.forEach(function(cl,ci){
+    /* الجزء الأول: الحوادث الجسيمة — صف واحد بأنواعها وإجماليها */
+    var r1=[cell(en?'Serious injuries':'الحوادث الجسيمة',{bold:true,fontSize:8.5,color:'FFFFFF',fill:{color:SEVC}})];
+    cats.forEach(function(cat){ r1.push(cell(totBy[cat.k]||0,{bold:true,fontSize:10,color:cat.c,fill:{color:B1}})); });
+    r1.push(cell(sevTot,{bold:true,fontSize:11,color:NAVY,fill:{color:B1}}));
+    rows.push(en?r1:r1.slice().reverse());
+    /* فاصل بعنوان الجزء التاني: خلية واحدة بتاخد عرض الجدول كله */
+    rows.push([cell(en?'Annual classification · all injuries':'تصنيف السنة · إجمالي الإصابات',
+      {bold:true,fontSize:8.5,color:NAVY,fill:{color:SEC},align:en?'left':'right',
+       colspan:1+cats.length+1,margin:[0,0.06,0,0.06]})]);
+    /* الجزء التاني: تصنيف السنة — إجمالي كل الإصابات، وخانات الأنواع الجسيمة فاضية */
+    [['TF1',tot1,TF1C],['TF2',tot2,TF2C],['TF3',tot3,TF3C]].forEach(function(x,ci){
       var bg=(ci%2)?B2:B1;
-      var r=[cell(cl.label,{bold:true,fontSize:10,color:'FFFFFF',fill:{color:cl.color}})];
-      cats.forEach(function(cat){
-        var v=(cl.key==='FAT')?(cat.k==='fat'?cl.n:0):0;
-        if(cl.key!=='FAT'){
-          v=0; det.forEach(function(c){ if(String(c.tf||'')===cl.key && String(c.ck||'man')===cat.k) v++; });
-        }
-        r.push(cell(v?v:'·',{bold:!!v,fontSize:10,color:v?INK:'A79C82',fill:{color:bg}}));
-      });
-      r.push(cell(cl.n,{bold:true,fontSize:10.5,color:cl.color===HDR?HDR:cl.color,fill:{color:bg}}));
+      var r=[cell(x[0],{bold:true,fontSize:9.5,color:'FFFFFF',fill:{color:x[2]}})];
+      cats.forEach(function(){ r.push(cell('—',{fontSize:9.5,color:'A79C82',fill:{color:bg}})); });
+      r.push(cell(x[1]||0,{bold:true,fontSize:10.5,color:x[2],fill:{color:bg}}));
       rows.push(en?r:r.slice().reverse());
     });
     var tr=[cell(en?'Total':'الإجمالي',{bold:true,fontSize:9.5,color:NAVY,fill:{color:TOT},align:'center'})];
-    cats.forEach(function(cat){
-      tr.push(cell(totBy[cat.k]||0,{bold:true,fontSize:10.5,color:cat.c,fill:{color:TOT}}));
-    });
-    tr.push(cell(sevTot,{bold:true,fontSize:11,color:NAVY,fill:{color:TOT}}));
+    cats.forEach(function(){ tr.push(cell('—',{fontSize:9.5,color:'A79C82',fill:{color:TOT}})); });
+    tr.push(cell(annN,{bold:true,fontSize:11,color:NAVY,fill:{color:TOT}}));
     rows.push(en?tr:tr.slice().reverse());
     s.addText([{text:(en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل'),
       options:{fontSize:11,bold:true,color:SEVC,fontFace:'Segoe UI',rtlMode:!en}}],
       {x:en?0.75:6.583,y:5.02,w:6.0,h:0.20,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
-    var ty2=5.26, rh2=0.215;
-    s.addTable(rows,{x:bx,y:ty2,w:bw,colW:cw,rowH:[0.28].concat(classes.map(function(){ return rh2; })).concat([rh2]),
+    var ty2=5.24, rh2=0.19, rhS=0.22, rhH=0.24;
+    s.addTable(rows,{x:bx,y:ty2,w:bw,colW:(en?cw:cw.slice().reverse()),rowH:[rhH,rh2,rhS,rh2,rh2,rh2,rh2],
       border:{type:'none'},fontFace:'Segoe UI',valign:'middle',margin:0,autoPage:false});
-    s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+0.28,w:bw,h:0,line:{color:'A79C82',width:1.25}});
-    s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+0.28+rh2*classes.length,w:bw,h:0,line:{color:'A79C82',width:1.25}});
+    s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+rhH,w:bw,h:0,line:{color:'A79C82',width:1.25}});
+    s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+rhH+rh2+rhS+rh2*3,w:bw,h:0,line:{color:'A79C82',width:1.25}});
     /* ملاحظات الشريحة: إجماليات بس. الملف بيتصدّر وبيتبعت بره العيادة، فممنوع فيه أي اسم
        موظف أو كود أو تاريخ حالة فردية أو نوع إصابة شخصي — كانت الأسماء الكاملة هنا لحد k125
        واتشالت في k126. نفس الأعداد اللي في الجدول، مفيش غيرها. */
     try{
       var noteLine=(en?'Serious cases in detail: ':'الحالات الجسيمة بالتفصيل: ')
         +sevTot+(en?(sevTot===1?' case':' cases'):' حالة');
-      classes.forEach(function(cl){ noteLine+=' · '+cl.label+' '+cl.n; });
+      noteLine+=(en?' · amputation ':' · بتر ')+(totBy['amp']||0)
+        +(en?' · 3rd-degree burn ':' · حرق من الدرجة التالتة ')+(totBy['burn']||0)
+        +(en?' · multi-worker ':' · أكتر من عامل ')+(totBy['multi']||0);
+      noteLine+='\n'+(en?'Annual classification: ':'تصنيف السنة: ')
+        +'TF1 '+(tot1||0)+' · TF2 '+(tot2||0)+' · TF3 '+(tot3||0)+(en?' · total ':' · الإجمالي ')+annN;
       cats.forEach(function(cat){ noteLine+=' · '+(en?cat.en:cat.ar)+' '+(totBy[cat.k]||0); });
       s.addNotes(noteLine
         +'\n\nbuild: '+String(typeof BUILD!=='undefined'?BUILD:'—')
@@ -12546,7 +12558,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k137';
+var BUILD='20261223k138';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
