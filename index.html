@@ -2929,8 +2929,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k126"></script>
-<script src="cloud.js?v=20261223k126"></script>
+<script src="medterms.js?v=20261223k127"></script>
+<script src="cloud.js?v=20261223k127"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7203,35 +7203,40 @@ function tfslBuild(ser,en){
   s.addShape(pptx.ShapeType.rect,{x:en?0.75:10.983,y:1.458,w:1.6,h:0.032,fill:{color:GOLD},line:{color:GOLD,width:0}});
   /* the legend is drawn by hand, not by the chart: the same chips in both languages */
   var L=en
-    ? {t1:0.75,s1:1.136,t2:1.626,s2:2.013,t3:2.503,s3:2.889,tt:3.379,tl:3.963,tr:4.763,d:5.841,sv:6.35,ss:7.10}
-    : {t1:12.287,s1:12.047,t2:11.41,s2:11.17,t3:10.534,s3:10.294,tt:8.976,tl:8.426,tr:7.01,d:6.46,sv:5.72,ss:5.50};
-  function chip(x,txt,w){
+    ? {t1:0.75,s1:1.136,t2:1.626,s2:2.013,t3:2.503,s3:2.889,tt:3.379,tl:3.963,tr:4.763,d:5.841}
+    : {t1:12.287,s1:12.047,t2:11.41,s2:11.17,t3:10.534,s3:10.294,tt:8.976,tl:8.426,tr:7.01,d:6.46};
+  /* صفّين: فوق بنود «جسيمة» وأولها وفاة، وتحت التصنيفات والإجمالي والاتجاه. مفيش شيب أسود خلاص:
+     البند الأسود كان بيدّي مفتاح لون مش موجود على الرسم، فاتشال. */
+  var yTop=1.55, yBot=1.84;
+  function chip(x,txt,w,y){
     s.addText([{text:txt,options:{fontSize:13,color:INK,fontFace:'Segoe UI'}}],
-      {x:x,y:1.55,w:w||0.7,h:0.24,align:'left',rtlMode:false,margin:0,valign:'middle'});
+      {x:x,y:(y||yBot),w:w||0.7,h:0.24,align:'left',rtlMode:false,margin:0,valign:'middle'});
   }
-  chip(L.t1,'TF1',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s1,y:1.61,w:0.15,h:0.15,fill:{color:TF1C},line:{color:TF1C,width:0}});
-  chip(L.t2,'TF2',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s2,y:1.61,w:0.15,h:0.15,fill:{color:TF2C},line:{color:TF2C,width:0}});
-  chip(L.t3,'TF3',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s3,y:1.61,w:0.15,h:0.15,fill:{color:TF3C},line:{color:TF3C,width:0}});
-  chip(L.sv,en?'Serious':'جسيمة',en?0.72:0.62); s.addShape(pptx.ShapeType.rect,{x:L.ss,y:1.61,w:0.15,h:0.15,fill:{color:SEVC},line:{color:SEVC,width:0}});
+  chip(L.t1,'TF1',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s1,y:yBot+0.06,w:0.15,h:0.15,fill:{color:TF1C},line:{color:TF1C,width:0}});
+  chip(L.t2,'TF2',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s2,y:yBot+0.06,w:0.15,h:0.15,fill:{color:TF2C},line:{color:TF2C,width:0}});
+  chip(L.t3,'TF3',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s3,y:yBot+0.06,w:0.15,h:0.15,fill:{color:TF3C},line:{color:TF3C,width:0}});
   if(!oneM){
     chip(L.tt,en?'Total':'الإجمالي',en?0.6:0.978);
-    s.addShape(pptx.ShapeType.rect,{x:L.tl,y:1.668,w:0.46,h:0.024,fill:{color:NAVY},line:{color:NAVY,width:0}});
+    s.addShape(pptx.ShapeType.rect,{x:L.tl,y:yBot+0.118,w:0.46,h:0.024,fill:{color:NAVY},line:{color:NAVY,width:0}});
   }
   if(ser.length>1){
     chip(L.tr,en?'Trend line':'خط الاتجاه',en?0.99:1.076);
     [0,0.165,0.33].forEach(function(dx){
-      s.addShape(pptx.ShapeType.rect,{x:L.d+dx,y:1.668,w:0.11,h:0.024,fill:{color:GOLD},line:{color:GOLD,width:0}});
+      s.addShape(pptx.ShapeType.rect,{x:L.d+dx,y:yBot+0.118,w:0.11,h:0.024,fill:{color:GOLD},line:{color:GOLD,width:0}});
     });
   }
-  /* السطر التاني من المفتاح: بنود «جسيمة» الأربعة، كل بند بلونه */
+  /* الصف اللي فوق من المفتاح: بنود «جسيمة» الأربعة، وفاة أولهم، كل بند بلونه */
   (function(){
-    var y=1.84, x=en?0.75:12.583, lead=en?'Serious:':'جسيمة:', lw=lead.length*0.095+0.14;
-    s.addText([{text:lead,options:{fontSize:11,bold:true,color:SEVC,fontFace:'Segoe UI',rtlMode:!en}}],
+    var y=yTop, x=en?0.75:12.583, lead=en?'Serious:':'جسيمة:', lw=lead.length*0.095+0.14;
+    s.addText([{text:lead,options:{fontSize:11,bold:true,color:INK,fontFace:'Segoe UI',rtlMode:!en}}],
       {x:en?x:x-lw,y:y,w:lw,h:0.22,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
     x=en?(x+lw):(x-lw);
     var legendCats=[{k:'fat',ar:'وفاة',en:'Fatality',c:FATALC}].concat(sevCats);
     legendCats.forEach(function(c){
-      var t=en?c.en:c.ar, tw=Math.max(0.62,t.length*0.105+0.10);
+      /* عرض العربي بيتقدّر أضيق من الإنجليزي: الحروف العربية بترسم أقصر، والتقدير الواسع كان
+         بيسيب فراغ كبير بين كل بند والشيب بتاعه. fit:'shrink' بيحمي من الحالة العكسية (لو
+         التقدير طلع ضيّق) — النص يصغّر شعرة بدل ما ينزل سطر تاني. */
+      var t=en?c.en:c.ar, tw=en?Math.max(0.62,t.length*0.105+0.10):Math.max(0.62,t.length*0.072+0.08);
       if(en){
         s.addShape(pptx.ShapeType.rect,{x:x,y:y+0.05,w:0.12,h:0.12,fill:{color:c.c},line:{color:c.c,width:0}});
         s.addText([{text:t,options:{fontSize:11,color:INK,fontFace:'Segoe UI'}}],
@@ -7239,7 +7244,7 @@ function tfslBuild(ser,en){
         x+=0.17+tw+0.14;
       }else{
         s.addText([{text:t,options:{fontSize:11,color:INK,fontFace:'Segoe UI',rtlMode:true}}],
-          {x:x-tw,y:y,w:tw,h:0.22,align:'right',rtlMode:true,margin:0,valign:'middle'});
+          {x:x-tw,y:y,w:tw,h:0.22,align:'right',rtlMode:true,margin:0,valign:'middle',fit:'shrink'});
         s.addShape(pptx.ShapeType.rect,{x:x-tw-0.17,y:y+0.05,w:0.12,h:0.12,fill:{color:c.c},line:{color:c.c,width:0}});
         x-=tw+0.17+0.14;
       }
@@ -12477,7 +12482,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k126';
+var BUILD='20261223k127';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12711,7 +12716,7 @@ function gateUsersCard(){
 function stampBuild(){
   var el=document.getElementById('buildtag');
   if(el) el.textContent=String(typeof BUILD!=='undefined'?BUILD:'—');
-  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k126 ← v126) */
+  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k127 ← v127) */
   try{
     var hb=document.getElementById('hbuild');
     if(hb){ var b=String(typeof BUILD!=='undefined'?BUILD:''); var m=b.match(/k(\d+)$/); hb.textContent=m?('v'+m[1]):b; }
