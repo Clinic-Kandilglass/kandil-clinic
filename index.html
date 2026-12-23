@@ -2889,8 +2889,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k84"></script>
-<script src="cloud.js?v=20261223k84"></script>
+<script src="medterms.js?v=20261223k85"></script>
+<script src="cloud.js?v=20261223k85"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6148,7 +6148,7 @@ function tfslBuild(ser,en){
     {text:'   ·   TF2 '+tot2,options:{fontSize:14,bold:true,color:TF2C,fontFace:'Segoe UI'}},
     {text:'   ·   TF3 '+tot3,options:{fontSize:14,bold:true,color:TF3C,fontFace:'Segoe UI'}}];
   if(totO>0) totRuns.push({text:'   ·   '+(en?'other ':'أخرى ')+totO,options:{fontSize:13,color:MUTED,fontFace:'Segoe UI'}});
-  s.addText(totRuns,{x:en?8.0:0.75,y:1.04,w:4.583,h:0.32,align:en?'right':'left',rtlMode:!en,margin:0,valign:'middle'});
+  s.addText(totRuns,{x:en?8.0:0.75,y:1.04,w:4.583,h:0.32,align:en?'right':'left',rtlMode:!en,margin:0,valign:'middle',fit:'shrink'});
   s.addShape(pptx.ShapeType.rect,{x:0.75,y:1.47,w:11.833,h:0.008,fill:{color:CREAM},line:{color:CREAM,width:0}});
   s.addShape(pptx.ShapeType.rect,{x:en?0.75:10.983,y:1.458,w:1.6,h:0.032,fill:{color:GOLD},line:{color:GOLD,width:0}});
   /* the legend is drawn by hand, not by the chart: the same chips in both languages */
@@ -6171,18 +6171,38 @@ function tfslBuild(ser,en){
   /* the chart: three columns plus the total line, one plot area so the bars and the line sit on the
      same grid; the trend line is a third element so it can stay dashed with no markers */
   var maxV=Math.max.apply(null,vt.concat([1]));
-  /* the total's number is printed in every month, in the place where it cannot land on a
-     column's number: above the point when it clears the tallest column by 4 or more, below the
-     point when it clears it by 2 or 3, and beside the point when the two are closer than that.
-     Three invisible label series carry the three placements; a month's value lives in exactly one
-     of them and the other two are null, so the number appears once and only once. */
+  /* the total's number is printed in every month where it can stand clear of the columns'
+     numbers: above the point when it clears the tallest column by 4 or more, below the point when
+     it clears it by 2 or 3. Where the total is within 2 of the tallest column the two numbers would
+     share one height, so the column's number wins and the total's own number is left off that month
+     (the total is still on the line, and its period sum is in the subtitle line). Two invisible
+     label series carry the two placements; a month's value lives in exactly one of them and the
+     other is null, so the number appears once and only once. */
   var vtGap=vt.map(function(t,i){
     return t-Math.max(v1[i]||0,v2[i]||0,v3[i]||0);
   });
-  var vtTop=vt.map(function(t,i){ return vtGap[i]>=4?t:null; });
-  var vtBot=vt.map(function(t,i){ return (vtGap[i]>=2&&vtGap[i]<4)?t:null; });
-  var vtSide=vt.map(function(t,i){ return vtGap[i]<2?t:null; });
   var top=Math.max(5, Math.ceil((maxV+1)/5)*5);
+  var unitIn=3.9/top;                      /* the inches one unit of the value axis takes */
+  var dotIn=0.042;                         /* half the marker */
+  var labelIn=0.16;                        /* an 11pt number */
+  var barLabelIn=0.05+0.11;                /* the column's number: its gap above the bar and its height */
+  var vtTop=vt.map(function(){ return null; });
+  var vtBotSeries=[];
+  vt.forEach(function(t,i){
+    var g=vtGap[i];
+    if(g>=4){ vtTop[i]=t; return; }
+    if(g<2) return;                        /* the column's number wins: two numbers at one height */
+    var gapIn=g*unitIn;
+    var roomIn=gapIn-barLabelIn-labelIn;   /* how far the number can drop and still clear the column's number */
+    if(roomIn<0.03) return;                /* no room under the point at all: the column's number wins */
+    var dropIn=Math.min(roomIn, Math.max(dotIn+0.02, gapIn*0.25));
+    var vals=months.map(function(){ return null; });
+    vals[i]=t-dropIn/unitIn;
+    vtBotSeries.push({type:'line',data:[{name:'',labels:months,values:vals}],
+      options:{chartColors:[NAVY],lineSize:0,lineDataSymbol:'none',showValue:true,
+        dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'b',
+        dataLabelFormatCode:'"'+t+'"'}});
+  });
   var outer={x:0.75,y:1.95,w:11.833,h:4.3,showLegend:false,
     catAxisLabelColor:INK,catAxisLabelFontFace:'Segoe UI',catAxisLabelFontSize:12,
     valAxisLabelColor:MUTED,valAxisLabelFontFace:'Segoe UI',valAxisLabelFontSize:12,
@@ -6190,7 +6210,7 @@ function tfslBuild(ser,en){
     catAxisOrientation:en?'minMax':'maxMin',
     valGridLine:{color:'E2DAC6',style:'solid',size:1},
     catAxisLineShow:false,valAxisLineShow:false};
-  s.addChart([
+  var chSeries=[
     {type:'bar',data:[
       {name:'TF1',labels:months,values:v1},
       {name:'TF2',labels:months,values:v2},
@@ -6204,22 +6224,19 @@ function tfslBuild(ser,en){
     {type:'line',data:[{name:en?'Total':'الإجمالي',labels:months,values:vt}],
      options:{chartColors:[NAVY],lineSize:2,lineDataSymbol:'circle',lineDataSymbolSize:6,
        lineDataSymbolLineColor:NAVY,lineDataSymbolFillColor:PAGE,showValue:false}},
-    /* the total's own number, drawn by a second line that has no line and no marker: it carries a
-       label only in the months where the total stands clear of the tallest column. Where the total
-       is within 2 of the tallest column the column's number wins and this one stays blank, so no
-       two numbers ever sit on top of each other. */
+    /* the total's own number, drawn by a line that has no line and no marker: it carries a label
+       only in the months where the total stands clear of the tallest column. Where the total is
+       within 2 of the tallest column the column's number wins and this one stays blank, so no two
+       numbers ever sit on top of each other. */
     {type:'line',data:[{name:'',labels:months,values:vtTop}],
      options:{chartColors:[NAVY],lineSize:0,lineDataSymbol:'none',showValue:true,
-       dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'t'}},
-    {type:'line',data:[{name:'',labels:months,values:vtBot}],
-     options:{chartColors:[NAVY],lineSize:0,lineDataSymbol:'none',showValue:true,
-       dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'b'}},
-    {type:'line',data:[{name:'',labels:months,values:vtSide}],
-     options:{chartColors:[NAVY],lineSize:0,lineDataSymbol:'none',showValue:true,
-       dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:(en?'r':'l')}},
+       dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'t'}}
+  ].concat(vtBotSeries);
+  chSeries.push(
     {type:'line',data:[{name:en?'Trend line':'خط الترند',labels:months,values:fit.line}],
      options:{chartColors:[GOLD],lineSize:2,lineDash:'dash',lineDataSymbol:'none',showValue:false}}
-  ], outer);
+  );
+  s.addChart(chSeries, outer);
   /* the band: one sentence that says what the numbers did, in the same words he signed off */
   var dir=fit.slope>0.15?'up':(fit.slope<-0.15?'down':'flat');
   var headAr={up:'الاتجاه العام: طالع ↑',down:'الاتجاه العام: نازل ↓',flat:'الاتجاه العام: شبه ثابت →'}[dir];
@@ -11175,7 +11192,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k84';
+var BUILD='20261223k85';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
