@@ -2929,8 +2929,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k125"></script>
-<script src="cloud.js?v=20261223k125"></script>
+<script src="medterms.js?v=20261223k126"></script>
+<script src="cloud.js?v=20261223k126"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7454,13 +7454,15 @@ function tfslBuild(ser,en){
       border:{type:'none'},fontFace:'Segoe UI',valign:'middle',margin:0,autoPage:false});
     s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+0.28,w:bw,h:0,line:{color:'A79C82',width:1.25}});
     s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+0.28+rh2*classes.length,w:bw,h:0,line:{color:'A79C82',width:1.25}});
-    /* الهافر مش موجود في بوربوينت: نفس التفاصيل بتتكتب كمان في ملاحظات الشريحة */
+    /* ملاحظات الشريحة: إجماليات بس. الملف بيتصدّر وبيتبعت بره العيادة، فممنوع فيه أي اسم
+       موظف أو كود أو تاريخ حالة فردية أو نوع إصابة شخصي — كانت الأسماء الكاملة هنا لحد k125
+       واتشالت في k126. نفس الأعداد اللي في الجدول، مفيش غيرها. */
     try{
-      s.addNotes((en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل')+':\n'+det.map(function(c){
-        var nfo=tfslNameFor(c);
-        return tfslMName(c.k,en)+' '+c.d.slice(8,10)+'/'+c.d.slice(5,7)+' · '+(en?nfo.en:nfo.ar)
-          +(c.code?' ('+c.code+')':'')+' · '+(en?c.whyEn:c.why)+' · '+c.tf;
-      }).join('\n')
+      var noteLine=(en?'Serious cases in detail: ':'الحالات الجسيمة بالتفصيل: ')
+        +sevTot+(en?(sevTot===1?' case':' cases'):' حالة');
+      classes.forEach(function(cl){ noteLine+=' · '+cl.label+' '+cl.n; });
+      cats.forEach(function(cat){ noteLine+=' · '+(en?cat.en:cat.ar)+' '+(totBy[cat.k]||0); });
+      s.addNotes(noteLine
         +'\n\nbuild: '+String(typeof BUILD!=='undefined'?BUILD:'—')
         +' · cases: '+ser.reduce(function(a,x){ return a+(x.total||0); },0)
         +' · '+range
@@ -12475,7 +12477,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k125';
+var BUILD='20261223k126';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12709,7 +12711,7 @@ function gateUsersCard(){
 function stampBuild(){
   var el=document.getElementById('buildtag');
   if(el) el.textContent=String(typeof BUILD!=='undefined'?BUILD:'—');
-  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k125 ← v125) */
+  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k126 ← v126) */
   try{
     var hb=document.getElementById('hbuild');
     if(hb){ var b=String(typeof BUILD!=='undefined'?BUILD:''); var m=b.match(/k(\d+)$/); hb.textContent=m?('v'+m[1]):b; }
