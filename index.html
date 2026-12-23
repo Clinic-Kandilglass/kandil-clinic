@@ -2918,8 +2918,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k108"></script>
-<script src="cloud.js?v=20261223k108"></script>
+<script src="medterms.js?v=20261223k109"></script>
+<script src="cloud.js?v=20261223k109"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4792,6 +4792,8 @@ async function pullPeriods(){
   var pend=DB.lpPend||{};
   Object.keys(pend).forEach(function(k){ if(DB.lp && DB.lp[k]) map[k]=DB.lp[k]; });
   DB.lp=map; save();
+  /* فترات الإجازة وصلت: التصنيف بيتصحح على طول (الإجازة = TF1) */
+  try{ tfLeaveHeal(); }catch(e){}
 }
 function toggleContractor(){
   var c=document.getElementById('f-cont'); if(!c) return;
@@ -5684,7 +5686,7 @@ function tfFixOld(){
    (اتكتبت من مسار قديم بيسجل أي «change» على خانة التصنيف)، فبتتشال والتصنيف يرجع TF1. */
 function tfLeaveHeal(){
   try{
-    if(!DB || DB.tfLeaveV1) return;
+    if(!DB) return;
     var changed=[];
     (DB.i||[]).forEach(function(r){
       if(!r || r[5]!=='ادعاء اصابة عمل') return;
@@ -5696,13 +5698,12 @@ function tfLeaveHeal(){
       }
       if(String(r[11]||'')!=='TF1'){ changed.push({name:r[0],code:r[1]||'',id:r[13]||'',from:String(r[11]||'—'),to:'TF1'}); r[11]='TF1'; }
     });
-    DB.tfLeaveV1=1;
     if(changed.length){
       DB.tfLeaveLog=(DB.tfLeaveLog||[]).concat([{at:new Date().toISOString(),changes:changed}]);
       save();
       try{ scheduleSync(400); }catch(e){}
       try{ renderList(); renderReports(); dashRender(true); pendingCard(); }catch(e){}
-    } else save();
+    }
   }catch(e){}
 }
 function tfManualHas(r){
@@ -5790,9 +5791,12 @@ function csTfPaint(r){
     }
     var hint=document.getElementById('cs-tfhint');
     if(hint){
-      if(pick==='auto') hint.textContent='هيرجع أوتوماتيك من الوقائع وقت الحفظ';
-      else if(pick) hint.textContent='التصنيف المحسوب '+tfFacts(r).tf+' — انت اخترت '+pick+' (هيتحفظ مع «حفظ»)';
-      else hint.textContent=tfWhy(r,r[11]);
+      var _lv2=tfLeaveDays(r);
+      var _txt=(pick==='auto')?'هيرجع أوتوماتيك من الوقائع وقت الحفظ'
+        :(pick?('التصنيف المحسوب '+tfFacts(r).tf+' — انت اخترت '+pick+' (هيتحفظ مع «حفظ»)')
+        :tfWhy(r,r[11]));
+      /* السطر اللي تحت الأزرار بيتبني هنا كامل، عشان ما يتمسحش مع كل تعليم على زرار */
+      hint.innerHTML=esc(_txt)+(_lv2>0?('<div style="font-size:11px;color:#8a5a12;margin-top:2px">فيه إجازة ('+_lv2+' يوم) — التصنيف TF1، وTF2 وTF3 مقفولين.</div>'):'');
     }
   }catch(e){}
 }
@@ -12025,7 +12029,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k108';
+var BUILD='20261223k109';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12124,6 +12128,9 @@ function applyChangedRows(recs){
   });
   if(added||upd){
     cloudSave();
+    /* الإجازة هي الكلمة الأخيرة: الصفوف اللي نزلت من السحابة بتتصحح هنا كمان، مش مرة واحدة عند فتح
+       البرنامج — قبل كده كان التنضيف بيجري قبل ما الصفوف توصل، فالحالة تفضل TF2 على الجهاز */
+    try{ tfLeaveHeal(); }catch(e){}
     try{ rebuildEmps(); renderList(); renderReports(); homeFill(); }catch(e){}
   }
   return {added:added, upd:upd};
