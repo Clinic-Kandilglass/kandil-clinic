@@ -2918,8 +2918,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k110"></script>
-<script src="cloud.js?v=20261223k110"></script>
+<script src="medterms.js?v=20261223k112"></script>
+<script src="cloud.js?v=20261223k112"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6546,7 +6546,7 @@ function pyrDefault(){
 }
 function pyrStats(fromK,toK,on){
   on=on||sevState();
-  var o={total:0,tf1:0,tf2:0,tf3:0,other:0,days:0,sev:0,minor:0,sevTf1:0,sevTf2:0,sevTf3:0,contractors:0};
+  var o={total:0,tf1:0,tf2:0,tf3:0,other:0,days:0,sev:0,minor:0,sevTf1:0,sevTf2:0,sevTf3:0,contractors:0,amput:0,burn3:0,multi:0,disab:0};
   var rows=injReportRows(DB.i||[]);
   rows.forEach(function(r){
     var t=dtOf(r[4]); if(!t||isNaN(t.getTime())) return;
@@ -6559,7 +6559,15 @@ function pyrStats(fromK,toK,on){
     else if(tf==='TF3') o.tf3++;
     else o.other++;
     if(isContractorRow(r)) o.contractors++;
-    if(sevHitRow(r,on)){ o.sev++; if(tf==='TF1')o.sevTf1++; else if(tf==='TF2')o.sevTf2++; else if(tf==='TF3')o.sevTf3++; }
+    if(sevHitRow(r,on)){
+      o.sev++; if(tf==='TF1')o.sevTf1++; else if(tf==='TF2')o.sevTf2++; else if(tf==='TF3')o.sevTf3++;
+      /* عدّاد لكل بند على حدة، بيتكتب جنب بعضه في شريط الـFatality */
+      var _w=sevWhich(r,on);
+      if(_w.indexOf('بتر')>=0) o.amput++;
+      if(_w.some(function(x){ return x.indexOf('حرق')===0; })) o.burn3++;
+      if(_w.indexOf('أكتر من عامل')>=0) o.multi++;
+      if(_w.some(function(x){ return x.indexOf('عجز')===0; })) o.disab++;
+    }
   });
   o.minor=o.tf2+o.tf3;
   return o;
@@ -6664,6 +6672,18 @@ function pyrBuild(st,opt){
     s.addText(runs,{x:8.30,y:2.48,w:4.55,h:3.95,align:A,rtlMode:RT,margin:0,valign:'top',
       lineSpacingMultiple:1.45,paraSpaceBefore:10,paraSpaceAfter:0});
   }
+  /* ملخص البنود في اللوحة الجانبية، تحت النقط وفوق سطر المصدر: نفس أرقام الشريط، بشكل قايمة صغيرة */
+  function sevPanel(s,st){
+    var A=en?'left':'right', RT=!en;
+    s.addShape(pptx.ShapeType.line,{x:8.30,y:5.52,w:4.55,h:0,line:{color:GOLD,width:0.5}});
+    s.addText([{text:(en?'Serious-case criteria':'بنود الحالات الجسيمة')+' ('+st.sev+')',
+      options:{fontSize:9.5,bold:true,color:GOLD,fontFace:'Arial',rtlMode:RT}}],
+      {x:8.30,y:5.60,w:4.55,h:0.24,align:A,rtlMode:RT,margin:0,valign:'top'});
+    var L=sevLines(st);
+    s.addText([{text:L[0],options:{fontSize:9,color:NAVY,fontFace:'Arial',rtlMode:RT,breakLine:true}},
+               {text:L[1],options:{fontSize:9,color:NAVY,fontFace:'Arial',rtlMode:RT}}],
+      {x:8.30,y:5.86,w:4.55,h:0.54,align:A,rtlMode:RT,margin:0,valign:'top',lineSpacingMultiple:1.3});
+  }
   function foot(s){
     s.addShape(pptx.ShapeType.line,{x:0.55,y:6.72,w:12.30,h:0,line:{color:GOLD,width:0.75}});
     s.addText([{text:T.note2,options:{fontSize:9,color:OLIVE,fontFace:'Arial',rtlMode:!en}}],
@@ -6676,6 +6696,26 @@ function pyrBuild(st,opt){
       {x:0.55,y:7.06,w:6.20,h:0.24,align:'left',rtlMode:!en,margin:0,valign:'top'});
   }
   /* one band: a value on its own line, the band's name, and an optional small line under it */
+  /* شريط الـFatality: الرقم الإجمالي، وتحته «Fatality · TF1»، وتحته البنود الأربعة بعدد كل واحد.
+     الأرقام من نفس pyrStats على المدى المختار، مش ثابتة. */
+  function sevLines(st){
+    var L1=(en?'Amputation ':'بتر ')+st.amput+' · '+(en?'3rd-degree+ burns ':'حرق درجة تالتة ')+st.burn3;
+    var L2=(en?'Multi-worker incident ':'أكتر من عامل ')+st.multi+' · '+(en?'Disability 35%+ ':'عجز 35 بالمئة وأكتر ')+st.disab;
+    return [L1,L2];
+  }
+  function apexBand(s,top,w,fill,num,label,lines,flip){
+    slideAdjs[slideAdjs.length-1].push(adj);
+    s.addShape(pptx.ShapeType.trapezoid,{x:cx-w/2,y:top,w:w,h:H,rotate:flip?180:0,
+      fill:{color:fill},line:{color:GOLD,width:1.25}});
+    var runs=[
+      {text:num,options:{fontSize:28,bold:true,color:GOLD2,fontFace:'Arial',rtlMode:!en,breakLine:true}},
+      {text:label,options:{fontSize:11.5,bold:true,color:CREAM,fontFace:'Arial',rtlMode:!en,breakLine:true}},
+      {text:lines[0],options:{fontSize:7.5,color:CREAM,fontFace:'Arial',rtlMode:!en,breakLine:true}},
+      {text:lines[1],options:{fontSize:7.5,color:CREAM,fontFace:'Arial',rtlMode:!en}}
+    ];
+    s.addText(runs,{x:cx-w/2+0.06,y:top,w:w-0.12,h:H,align:'center',rtlMode:!en,margin:[0,0,0,0.1],valign:'middle',
+      lineSpacingMultiple:0.9});
+  }
   function band(s,top,w,fill,val,valSize,valColor,name,nameSize,nameColor,sub,subColor,flip,twoLine,apex){
     slideAdjs[slideAdjs.length-1].push(adj);
     s.addShape(pptx.ShapeType.trapezoid,{x:cx-w/2,y:top,w:w,h:H,rotate:flip?180:0,
@@ -6694,7 +6734,8 @@ function pyrBuild(st,opt){
   slideAdjs.push([]);
   var s1=pptx.addSlide();
   panel(s1,T.title1,T.gold1,T.bullets1);
-  band(s1,Y0+0*H,W5[0],NAVY,st.sev+'',33,GOLD2,T.sev,13,CREAM,sevSub,CREAM,false);
+  apexBand(s1,Y0+0*H,W5[0],NAVY,st.sev+'',T.sev+' · TF1',sevLines(st),false);
+  sevPanel(s1,st);
   band(s1,Y0+1*H,W5[1],MID,st.tf1+'',33,CREAM,T.lti,13,CREAM,T.ltiSub,CREAM,false);
   band(s1,Y0+2*H,W5[2],BLUE,st.minor+'',33,CREAM,T.minor,13,CREAM,T.minorSub,CREAM,false);
   band(s1,Y0+3*H,W5[3],FAINT,T.noData,14,MUTED,T.near,12.5,MUTED,'',MUTED,false);
@@ -6707,7 +6748,8 @@ function pyrBuild(st,opt){
   band(s2,Y0+1*H,W5[3],FAINT,T.noData,14,MUTED,T.near,12.5,MUTED,'',MUTED,true);
   band(s2,Y0+2*H,W5[2],BLUE,st.minor+'',33,CREAM,T.minor,13,CREAM,T.minorSub,CREAM,true);
   band(s2,Y0+3*H,W5[1],MID,st.tf1+'',33,CREAM,T.lti,13,CREAM,T.ltiSub,CREAM,true);
-  band(s2,Y0+4*H,W5[0],NAVY,st.sev+'',33,GOLD2,T.sev,13,CREAM,sevSub,CREAM,true);
+  apexBand(s2,Y0+4*H,W5[0],NAVY,st.sev+'',T.sev+' · TF1',sevLines(st),true);
+  sevPanel(s2,st);
   foot(s2);
   function patch(xml,slideIdx){
     var list=slideAdjs[slideIdx]||[], k=0, last=0, res='', m;
@@ -12028,7 +12070,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k110';
+var BUILD='20261223k112';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
