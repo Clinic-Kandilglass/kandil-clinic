@@ -2889,8 +2889,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k79"></script>
-<script src="cloud.js?v=20261223k79"></script>
+<script src="medterms.js?v=20261223k80"></script>
+<script src="cloud.js?v=20261223k80"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6160,6 +6160,11 @@ function tfslBuild(ser,en){
   /* the chart: three columns plus the total line, one plot area so the bars and the line sit on the
      same grid; the trend line is a third element so it can stay dashed with no markers */
   var maxV=Math.max.apply(null,vt.concat([1]));
+  /* where the total is too close to the tallest column, its label is left off */
+  var vtLbl=vt.map(function(t,i){
+    var mb=Math.max(v1[i]||0,v2[i]||0,v3[i]||0);
+    return (t-mb<2)?null:t;
+  });
   var top=Math.max(5, Math.ceil((maxV+1)/5)*5);
   var outer={x:0.75,y:1.95,w:11.833,h:4.3,showLegend:false,
     catAxisLabelColor:INK,catAxisLabelFontFace:'Segoe UI',catAxisLabelFontSize:12,
@@ -6181,8 +6186,14 @@ function tfslBuild(ser,en){
        dataLabelColor:'2B3A55',dataLabelFormatCode:'#,##0;-#,##0;;'}},
     {type:'line',data:[{name:en?'Total':'الإجمالي',labels:months,values:vt}],
      options:{chartColors:[NAVY],lineSize:2,lineDataSymbol:'circle',lineDataSymbolSize:6,
-       lineDataSymbolLineColor:NAVY,lineDataSymbolFillColor:PAGE,
-       showValue:true,dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'t'}},
+       lineDataSymbolLineColor:NAVY,lineDataSymbolFillColor:PAGE,showValue:false}},
+    /* the total's own number, drawn by a second line that has no line and no marker: it carries a
+       label only in the months where the total stands clear of the tallest column. Where the total
+       is within 2 of the tallest column the column's number wins and this one stays blank, so no
+       two numbers ever sit on top of each other. */
+    {type:'line',data:[{name:'',labels:months,values:vtLbl}],
+     options:{chartColors:[NAVY],lineSize:0,lineDataSymbol:'none',showValue:true,
+       dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'t'}},
     {type:'line',data:[{name:en?'Trend line':'خط الترند',labels:months,values:fit.line}],
      options:{chartColors:[GOLD],lineSize:2,lineDash:'dash',lineDataSymbol:'none',showValue:false}}
   ], outer);
@@ -11141,7 +11152,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k79';
+var BUILD='20261223k80';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
