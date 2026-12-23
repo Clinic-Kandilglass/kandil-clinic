@@ -2917,8 +2917,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k100"></script>
-<script src="cloud.js?v=20261223k100"></script>
+<script src="medterms.js?v=20261223k102"></script>
+<script src="cloud.js?v=20261223k102"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3657,6 +3657,19 @@ function refToggle(){
 /* تصنيف TF أوتوماتيك: إجازة ← TF1 · تحويل ← TF2 · علاج في العيادة ← TF3.
    التحويل هو العلامة اللي بيعلمها بنفسه، أو كلمة تحويل/مستشفى في الإجراء المتخذ. أي كتابة في
    خانة المستشفى بعد كده مش تحويل — دي اللي كانت بتخلي الغيار TF2. */
+/* التصنيف اللي القاعدة بتحسبه من الوقائع، من غير ما يلمس الشاشة ولا الاختيار */
+function autoTFValue(){
+  try{
+    if(document.getElementById('f-ct').value!=='ادعاء اصابة عمل') return '';
+    const leave=(function(){ try{ return lvTotal(); }catch(e){ return parseInt(document.getElementById('f-leave').value||'0',10)||0; } })();
+    const act=(document.getElementById('f-act').value||'').trim();
+    const refBox=document.getElementById('f-ref');
+    const toHosp=!!(refBox&&refBox.checked) || /مستشفى|تحويل|المستشفي/.test(act);
+    if(leave>0) return 'TF1';
+    if(toHosp) return 'TF2';
+    return 'TF3';
+  }catch(e){ return ''; }
+}
 function autoTF(){
   const sel=document.getElementById('f-tf'), h=document.getElementById('tfhint');
   if(document.getElementById('f-ct').value!=='ادعاء اصابة عمل' || tfSuppress){ sel.value=''; h.textContent=''; return; }
@@ -4852,7 +4865,7 @@ function saveVisit(force,forceCode){
        his answer too, so that one is never pending. */
     const _refBox=document.getElementById('f-ref');
     const _refOn=!!(_refBox&&_refBox.checked) || /مستشفى|المستشفي|تحويل/.test(String(rec[7]||''));
-    if(wasManual && rec[11]){ tfManualSet(rec); rec[20]=''; }
+    if(wasManual && rec[11] && rec[11]!==tfFacts(rec).tf){ tfManualSet(rec); rec[20]=''; }
     else { rec[20]=_refOn?'1':''; rec[11]=tfFacts(rec).tf; }
   } else rec[20]='';
   try{ rememberEmpPhone(rec[1], g('f-phone')); }catch(e){}
@@ -5562,9 +5575,20 @@ function hasText(v){
   if(!t) return false;
   return !/^(0+|-+|—+|لا|مفيش|none|no|n\/a)$/i.test(t);
 }
+/* الإجازة بتتقرا من كل مكان بتتكتب فيه، مش من مصدر واحد: أيام الإجازة (slot 9)، أول يوم انقطاع
+   (slot 18)، وفترات الإجازة وامتداداتها. قبل كده كانت بتتقرا من قايمة الفترات لو موجودة، وإلا من
+   خانة الأيام — فحالة الرقم فيها في الخانة التانية كانت بتطلع TF2 وهي مفروض TF1.
+   أي إجازة بأي مدة = TF1 · اتحول لمستشفى من غير إجازة = TF2 · عيادة بس = TF3. */
+function tfLeaveDays(r){
+  if(!r) return 0;
+  var per=periodsOf(r), a=0;
+  per.forEach(function(p){ a+=(Number((p&&p.days)||0)||0); });
+  var b=Number(String(r[9]==null?'':r[9]).replace(/[^0-9.\-]/g,''))||0;
+  var c=String(r[18]==null?'':r[18]).trim()?1:0;   /* تاريخ انقطاع من غير مدة مكتوبة: فيه إجازة */
+  return Math.max(a,b,c);
+}
 function tfFacts(r){
-  var per=periodsOf(r);
-  var leave=per.reduce(function(s,p){ return s+(Number(p.days||0)||0); },0);
+  var leave=tfLeaveDays(r);
   var transfer=isReferral(r);
   return {leave:leave, transfer:transfer, tf:(leave>0?'TF1':(transfer?'TF2':'TF3'))};
 }
@@ -5661,6 +5685,16 @@ function tfManualHas(r){
     if(DB && DB.tfmK && r){ var k=recKeyOf(r); if(k && DB.tfmK[k]) return true; }
   }catch(e){}
   return false;
+}
+/* علامة «يدوي» على تصنيف هو نفسه اللي القاعدة بتحسبه مش اختيار — بتتشال، عشان الحالة ترجع
+   تتحسب لوحدها لو الوقائع اتغيرت بعد كده */
+function tfUnstick(r){
+  try{
+    if(!r || !tfManualHas(r)) return;
+    if(String(r[11]||'')!==tfFacts(r).tf) return;
+    if(DB.tfm && r[13]) delete DB.tfm[r[13]];
+    if(DB.tfmK){ var k=recKeyOf(r); if(k) delete DB.tfmK[k]; }
+  }catch(e){}
 }
 function tfManualSet(r){
   try{
@@ -6024,6 +6058,7 @@ async function saveCaseEdits(){
   r[9]= tot>0 ? String(tot) : '';
   /* TF follows the facts on every save: leave, transfer, clinic. A case he classified by hand
      keeps his choice (DB.tfm) and the record says so */
+  tfUnstick(r);
   tfApply(r);
   /* the facts are in: the case is classified now. A referral stays on the pending list until the
      hospital's diagnosis and procedure are written, and everything else never waits at all. */
@@ -8535,7 +8570,16 @@ function reportCheck(tot,weeks){
 }
 
 ['f-act'].forEach(id=>{ var el=document.getElementById(id); if(el) el.addEventListener('input',autoTF); });   /* the leave and hospital fields moved to the case record */
-document.getElementById('f-tf').addEventListener('change',()=>{ tfManual=true; autoTF(); });
+/* الاختيار بالإيد بيتسجل بس لما القيمة اللي في الخانة تكون غير اللي القاعدة بتحسبها.
+   قبل كده أي «change» على الخانة — حتى لو نفس القيمة اللي البرنامج حطها، زي ما بيحصل لما يفتح
+   القايمة ويقفلها على نفس الاختيار — كان بيتسجل اختيار يدوي، فالحالة تفضل على TF2 للأبد. */
+document.getElementById('f-tf').addEventListener('change',()=>{
+  if(tfSuppress) return;
+  var sel=document.getElementById('f-tf');
+  var auto=autoTFValue();
+  tfManual = !!sel.value && sel.value!==auto;
+  autoTF();
+});
 
 /* ---------- employees ---------- */
 function quickAddEmp(){
@@ -11862,7 +11906,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k100';
+var BUILD='20261223k102';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
