@@ -2889,8 +2889,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k86"></script>
-<script src="cloud.js?v=20261223k86"></script>
+<script src="medterms.js?v=20261223k87"></script>
+<script src="cloud.js?v=20261223k87"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6170,8 +6170,10 @@ function tfslBuild(ser,en){
   chip(L.t1,'TF1',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s1,y:1.63,w:0.15,h:0.15,fill:{color:TF1C},line:{color:TF1C,width:0}});
   chip(L.t2,'TF2',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s2,y:1.63,w:0.15,h:0.15,fill:{color:TF2C},line:{color:TF2C,width:0}});
   chip(L.t3,'TF3',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s3,y:1.63,w:0.15,h:0.15,fill:{color:TF3C},line:{color:TF3C,width:0}});
-  chip(L.tt,en?'Total':'الإجمالي',en?0.6:0.978);
-  s.addShape(pptx.ShapeType.rect,{x:L.tl,y:1.688,w:0.46,h:0.024,fill:{color:NAVY},line:{color:NAVY,width:0}});
+  if(!oneM){
+    chip(L.tt,en?'Total':'الإجمالي',en?0.6:0.978);
+    s.addShape(pptx.ShapeType.rect,{x:L.tl,y:1.688,w:0.46,h:0.024,fill:{color:NAVY},line:{color:NAVY,width:0}});
+  }
   if(ser.length>1){
     chip(L.tr,en?'Trend line':'خط الترند',en?0.99:1.076);
     [0,0.165,0.33].forEach(function(dx){
@@ -6232,7 +6234,7 @@ function tfslBuild(ser,en){
        dataLabelPosition:'outEnd',dataLabelFontSize:8,dataLabelFontFace:'Segoe UI',
        dataLabelColor:'2B3A55',dataLabelFormatCode:'#,##0;-#,##0;;'}},
     {type:'line',data:[{name:en?'Total':'الإجمالي',labels:catL,values:padV(vt)}],
-     options:{chartColors:[NAVY],lineSize:2,lineDataSymbol:'circle',lineDataSymbolSize:6,
+     options:{chartColors:[NAVY],lineSize:oneM?0:2,lineDataSymbol:oneM?'none':'circle',lineDataSymbolSize:6,
        lineDataSymbolLineColor:NAVY,lineDataSymbolFillColor:PAGE,showValue:false}},
     /* the total's own number, drawn by a line that has no line and no marker: it carries a label
        only in the months where the total stands clear of the tallest column. Where the total is
@@ -11208,7 +11210,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k86';
+var BUILD='20261223k87';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
