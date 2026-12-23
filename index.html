@@ -2235,7 +2235,10 @@ function pendingMissing(r){
   if(String(r[9]==null?'':r[9]).trim()==='') out.push(dT('الإجازة','Leave days'));
   return out;
 }
-function pendingRows(){ return (DB.i||[]).filter(function(r){ return r && r[20]==='1'; }); }
+/* المعلقة = عليها العلامة وبيانات المستشفى لسه ما كملتش. حالة المستشفى ردّ عليها بتخرج من
+   القايمة فوراً حتى لو العلامة لسه على الصف (pendHeal بينضّفها بعدين) — وأيام الإجازة ملاحظة
+   في سطر «ناقص»، مش شرط للتعليق. */
+function pendingRows(){ return (DB.i||[]).filter(function(r){ return r && r[20]==='1' && !hospitalDone(r); }); }
 /* the card is repainted the moment the list changes — a save, a delete, a restore — instead of
    waiting for the next time the home screen is filled */
 function pendingCard(){
@@ -2542,6 +2545,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <div class="csfoot">
       <button type="button" class="primary" id="cs-edit" onclick="caseEdit()">تعديل</button>
       <button type="button" class="primary hide" id="cs-save" onclick="saveCaseEdits()">حفظ</button>
+      <button type="button" class="ghost hide" id="cs-noref" onclick="csNoReferral()">مفيش تحويل</button>
       <button type="button" class="ghost hide" id="cs-cancel" onclick="caseCancel()">إلغاء</button>
     </div>
   </div>
@@ -3028,8 +3032,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k148"></script>
-<script src="cloud.js?v=20261223k148"></script>
+<script src="medterms.js?v=20261223k149"></script>
+<script src="cloud.js?v=20261223k149"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3894,6 +3898,15 @@ function buildDeptSet(){
   Object.keys(cnt).forEach(function(k){ if(cnt[k]>=2) DEPT_SET[k]=1; });
 }
 function looksDept(v){ buildDeptSet(); var k=normName(v); return !!k && !!DEPT_SET[k]; }
+/* القسم للعرض بس: لو الحالة نفسها من غير قسم، بنجيبه من دليل الموظفين بنفس الكود.
+   ده مش تعديل بيانات ومش backfill — الصف زي ما هو، والقراءة هي اللي بتكمّل. */
+function deptShow(r){
+  var d=String((r&&r[2])==null?'':(r&&r[2])).replace(/\s+/g,' ').trim();
+  if(d) return d;
+  try{ var e=empOf(r&&r[1]); if(e && String(e[3]||'').trim()) return String(e[3]).trim(); }catch(e1){}
+  try{ var dd=deptOf(r&&r[1]); if(dd) return String(dd).trim(); }catch(e2){}
+  return '';
+}
 function deptOf(code){
   var c=String(code==null?'':code).trim();
   if(!c) return '';
@@ -5753,6 +5766,7 @@ function isReferral(r){
     if(r[20]==='1') return true;                       /* he marked it as a referral when he recorded it */
     if(hasText(r[16])||hasText(r[17])) return true;    /* the hospital's own diagnosis or procedure exists */
     if(/مستشفى|المستشفي|تحويل/.test(String(r[7]||''))) return true;   /* the action itself is a transfer */
+    if(/referral|hospital|transfer/i.test(String(r[7]||''))) return true;   /* نفس المعنى مكتوب بالإنجليزي */
     /* a case already filed as a referral keeps its hospital story as the reason: this is what stops a
        register written before the mark existed from being reclassified behind his back */
     if(String(r[11]||'')==='TF2' && hasText(r[8])) return true;
@@ -5797,8 +5811,10 @@ function pendHeal(){
     var n=0;
     (DB.i||[]).forEach(function(r){
       if(!r || r[20]!=='1') return;
+      /* المستشفى ردّ (أي واحدة من خاناته التلاتة فيها كلام): الحالة مش معلقة، والعلامة تتشال */
+      if(hospitalDone(r)){ r[20]=''; n++; return; }
       if(tfManualHas(r)){ r[20]=''; n++; return; }
-      if(isReferral(r) && !hospitalDone(r)) return;
+      if(isReferral(r)) return;
       r[11]=tfFacts(r).tf; r[20]=''; n++;
     });
     DB.pendV1=1;
@@ -5981,6 +5997,18 @@ function csRow(){
   }
   return r;
 }
+/* «مفيش تحويل»: جوابه هو اللي بيقفل الحالة — بتشيل علامة التعليق وتصنّفها من وقائعها
+   (مفيش إجازة ومفيش تحويل = TF3). تصنيف اختاره بإيده بيتساب زي ما هو. */
+function csNoReferral(){
+  if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
+  var r=csRow(); if(!r) return;
+  r[20]='';
+  if(!tfManualHas(r)){ try{ tfUnstick(r); }catch(e){} r[11]=tfFacts(r).tf; }
+  save();
+  try{ renderList(); renderReports(); dashRender(true); pendingCard(); }catch(e){}
+  try{ csRender(); }catch(e){}
+  toast('اتشالت علامة التحويل — الحالة بقت '+String(r[11]||''));
+}
 function csRender(){
   var r=CS.row; if(!r) return;
   /* أي إعادة رسم للشاشة وهي في وضع التعديل بتحافظ على اللي اتكتب فيها. الشاشة بتترسم من الصف،
@@ -6106,6 +6134,9 @@ function csRender(){
   if(eb) eb.classList.toggle('hide', ed || !csCanEdit());
   if(sb) sb.classList.toggle('hide', !ed);
   if(cb) cb.classList.toggle('hide', !ed);
+  /* زرار «مفيش تحويل» بيظهر بس لحالة عليها علامة تعليق ولحساب بيعدّل */
+  var nb=document.getElementById('cs-noref');
+  if(nb) nb.classList.toggle('hide', !(String(r[20]||'')==='1' && csCanEdit()));
   if(ed){
     lvRender(per);   /* a case with no periods shows its single value as the first period */
     if(_keep){
@@ -8982,7 +9013,7 @@ function renderReportsAll(){
     var DEPT_ALIAS={'الانتاج يوميه':'الانتاج','الصيانه العامه':'الصيانه'};
     var dm={}, sm={};
     rows.forEach(function(r){
-      var dv=String(r[2]==null?'':r[2]).replace(/\s+/g,' ').trim();
+      var dv=deptShow(r);
       var k=dv?(DEPT_ALIAS[nrm(dv)]||nrm(dv)):'__none';
       if(!dm[k]) dm[k]={n:0,sp:{}};
       dm[k].n++; if(dv) dm[k].sp[dv]=(dm[k].sp[dv]||0)+1;
@@ -12876,7 +12907,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k148';
+var BUILD='20261223k149';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
