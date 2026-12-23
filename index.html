@@ -7439,7 +7439,7 @@ function tfslBuild(ser,en){
 function tfslUnknownNames(ser){
   var out=[], seen={}, i, j;
   for(i=0;i<ser.length;i++){
-    var det=(ser[i]&&ser[i].det)||[];
+    var det=((ser[i]&&ser[i].sevRows)||(ser[i]&&ser[i].det))||[];
     for(j=0;j<det.length;j++){
       var c=det[j]; if(!c) continue;
       var nfo=tfslNameFor(c);
