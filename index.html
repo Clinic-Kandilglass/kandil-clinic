@@ -1851,6 +1851,7 @@ tbody tr{transition:background-color .15s ease}
       <div id="tfsl-sev"></div>
       <div id="tfsl-sevprev" class="muted" style="font-size:12.5px;margin-top:8px;font-weight:700">—</div>
     </div>
+    <div id="tfsl-chart" style="position:relative;margin-top:10px"></div>
     <div class="muted" id="tfsl-prev" style="font-size:12px;margin-top:10px;line-height:1.8">—</div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button id="tfsl-go" class="primary" style="flex:1;margin:0" onclick="tfslMake()">اعمل الشريحة</button>
@@ -2918,8 +2919,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k114"></script>
-<script src="cloud.js?v=20261223k114"></script>
+<script src="medterms.js?v=20261223k115"></script>
+<script src="cloud.js?v=20261223k115"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6390,20 +6391,41 @@ function tfslRange(){
   return out;
 }
 function tfslSeries(fromK,toK){
-  var rep=injReportRows(DB.i||[]), M={};
+  var rep=injReportRows(DB.i||[]), M={}, on=sevState();
   rep.forEach(function(r){
     var t=dtOf(r[4]); if(!t||isNaN(t.getTime())) return;
     var k=tfslKey(t.getFullYear(),t.getMonth()+1);
     if(k<fromK||k>toK) return;
-    var x=M[k]||(M[k]={tf1:0,tf2:0,tf3:0,other:0,total:0});
+    var x=M[k]||(M[k]={tf1:0,tf2:0,tf3:0,other:0,total:0,sev:0,sevRows:[],s_amp:0,s_burn:0,s_multi:0,s_dis:0,s_man:0});
     var tf=String(r[11]||'');
     if(tf==='TF1')x.tf1++; else if(tf==='TF2')x.tf2++; else if(tf==='TF3')x.tf3++; else x.other++;
     x.total++;
+    /* الحالات الجسيمة بنفس البنود الأربعة اللي في الهرم وبنفس دالة الحساب، عشان الشريحتين
+       ما يختلفوش في رقم */
+    if(sevHitRow(r,on)){
+      var hits=sevWhich(r,on), he=hits.map(function(t){
+        if(t.indexOf('بتر')===0) return 'amputation';
+        if(t.indexOf('حرق')===0) return '3rd-degree burn';
+        if(t.indexOf('أكتر من عامل')===0) return 'multi-worker';
+        if(t.indexOf('عجز')===0) return 'disability '+t.replace(/[^\d.]/g,'')+'%';
+        return t;
+      });
+      /* كل حالة بتتحسب تحت بند واحد بس — أول بند طابقها — عشان عمود «جسيمة» يتقسم من غير
+         ما الحالة تتعد مرتين */
+      var ck=!hits.length?'man':(hits[0].indexOf('بتر')===0?'amp':(hits[0].indexOf('حرق')===0?'burn'
+        :(hits[0].indexOf('عجز')===0?'dis':'multi')));
+      x.sev++; x['s_'+ck]=(x['s_'+ck]||0)+1;
+      x.sevRows.push({k:k,d:sevDay(r),name:String(r[0]==null?'':r[0]),code:String(r[1]==null?'':r[1]),
+        why:hits.length?hits.join(' · '):(sevManual(r)==='yes'?'يدوي':'—'),
+        whyEn:he.length?he.join(' · '):'manual',tf:tf,ck:ck});
+    }
   });
   var out=[], k=fromK, g=0;
   while(k<=toK && g++<240){
-    var x=M[k]||{tf1:0,tf2:0,tf3:0,other:0,total:0};
-    out.push({key:k,tf1:x.tf1,tf2:x.tf2,tf3:x.tf3,other:x.other,total:x.total});
+    var x=M[k]||{tf1:0,tf2:0,tf3:0,other:0,total:0,sev:0,sevRows:[],s_amp:0,s_burn:0,s_multi:0,s_dis:0,s_man:0};
+    out.push({key:k,tf1:x.tf1,tf2:x.tf2,tf3:x.tf3,other:x.other,total:x.total,
+      sev:x.sev||0,sevRows:x.sevRows||[],
+      s_amp:x.s_amp||0,s_burn:x.s_burn||0,s_multi:x.s_multi||0,s_dis:x.s_dis||0,s_man:x.s_man||0});
     k=tfslNext(k);
   }
   return out;
@@ -6431,6 +6453,13 @@ var SEV_KEY='knd_sev_v2';
    في نفس اليوم، والرابع من نسبة العجز اللي بتتكتب على الحالة نفسها. */
 var SEV_RULES={amput:{},burn3:{},multi:{},disab:{}};
 var SEV_LABEL={amput:'أي بتر',burn3:'حرق من الدرجة التالتة أو أعلى',multi:'حادثة فيها أكتر من عامل',disab:'عجز مستديم 35% أو أكتر'};
+/* بنود الحالة الجسيمة وألوانها: نفس التقسيم ونفس الألوان في شريحة المقارنة وفي الرسم اللي
+   جوه التطبيق، عشان اللي يشوف الشريحة يلاقي نفس الحاجة على الشاشة */
+var TFSL_SEVCAT=[{k:'amp',ar:'بتر',en:'Amputation',c:'8C2B2B'},
+                 {k:'burn',ar:'حرق درجة تالتة',en:'3rd-degree burn',c:'C1642E'},
+                 {k:'multi',ar:'حادث جماعي',en:'Multi-worker',c:'6B3F6B'},
+                 {k:'dis',ar:'عجز ٪35 أو أكتر',en:'35%+ disability',c:'2E6A6A'},
+                 {k:'man',ar:'يدوي',en:'Manual',c:'5A6670'}];
 function sevNorm(s){
   return String(s==null?'':s).toLowerCase()
     .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
@@ -6604,7 +6633,7 @@ function pyrBuild(st,opt){
     sevShort.push(v+' '+k);
     sevParts.push(v+(en?' '+k:(v===1?' حالة ':' حالات ')+k));
   });
-  var sevSub='TF1';
+  var sevSub='';   /* مفيش سطر TF1 تحت Fatality: الرقم و«Fatality» وبس */
   var sevSubLong=(en?'of which ':'منها\u200E ')+sevParts.join(' · ');
 
   var T=en?{
@@ -6612,12 +6641,10 @@ function pyrBuild(st,opt){
     title1:'ConocoPhillips Safety Pyramid', title2:"Bird's Triangle (Inverted)",
     gold1:'Safety Pyramid Model', gold2:'Inverted Safety Triangle',
     figures:'Kandil Glass Factory figures · '+st.total+' cases ('+R+')',
-    bullets1:['Serious injuries ('+st.sev+') are not a separate box: they are part of the LTI and first aid classification, '+sevSubLong+'.',
-              'Lost Time Injury (LTI), TF1: '+st.tf1+' cases · '+st.days+' days lost.',
+    bullets1:['Lost Time Injury (LTI), TF1: '+st.tf1+' cases · '+st.days+' days lost.',
               'Minor injuries / First Aid: '+st.minor+' cases (TF2 + TF3).',
               'Near Miss and Unsafe Acts: no data recorded in the register up to '+lastM+'.'],
     bullets2:["Bird's Triangle inverted: the base is on top (unsafe acts) and the point is at the bottom (serious injuries).",
-              'Serious injuries ('+st.sev+') are not a separate box: they are part of the LTI and first aid classification, '+sevSubLong+'.',
               'Minor injuries / First Aid: '+st.minor+' cases (TF2 + TF3). Lost Time Injury (LTI), TF1: '+st.tf1+' cases · '+st.days+' days lost (not a box in the Bird model).',
               'Near Miss and Unsafe Acts: no data recorded up to '+lastM+'.'],
     note2:'Bar widths are illustrative, not to scale',
@@ -6633,12 +6660,10 @@ function pyrBuild(st,opt){
     title1:'هرم كونوكو فيليبس', title2:'مثلث بيرد مقلوب',
     gold1:'ConocoPhillips Safety Pyramid', gold2:"Bird's Triangle",
     figures:'أرقام مصنع قنديل · '+st.total+' حالة ('+R+')',
-    bullets1:['الحالات الجسيمة ('+st.sev+') ليست خانة مستقلة: هي جزء من تصنيف LTI وتصنيف الإسعاف الأولي، '+sevSubLong+'.',
-              'إصابة بانقطاع عن العمل (LTI)، تصنيف TF1: '+st.tf1+' حالة · '+st.days+' يوم انقطاع عن العمل.',
+    bullets1:['إصابة بانقطاع عن العمل (LTI)، تصنيف TF1: '+st.tf1+' حالة · '+st.days+' يوم انقطاع عن العمل.',
               'إصابات بسيطة / إسعاف أولي، بعدد '+st.minor+' حالة (TF2 + TF3).',
               'حوادث وشيكة (Near Miss) وسلوكيات غير آمنة (Unsafe Acts): لا توجد بيانات مسجلة في السجل حتى '+lastM+'.'],
     bullets2:['مثلث بيرد مقلوب: القاعدة فوق (سلوكيات غير آمنة) والرأس تحت (الحالات الجسيمة).',
-              'الحالات الجسيمة ('+st.sev+') ليست خانة مستقلة: هي جزء من تصنيف LTI وتصنيف الإسعاف الأولي، '+sevSubLong+'.',
               'إصابات بسيطة / إسعاف أولي، بعدد '+st.minor+' حالة (TF2 + TF3). إصابة بانقطاع عن العمل (LTI)، تصنيف TF1: '+st.tf1+' حالة · '+st.days+' يوم انقطاع (ليست خانة في نموذج بيرد).',
               'حوادث وشيكة (Near Miss) وسلوكيات غير آمنة (Unsafe Acts): لا توجد بيانات مسجلة حتى '+lastM+'.'],
     note2:'عرض الأعمدة توضيحي وليس بمقياس الأعداد',
@@ -6777,6 +6802,7 @@ function tfslModePaint(){
     ? 'شريحتين: هرم كونوكو فيليبس، ومثلث بيرد مقلوب. نفس المدى ونفس الأرقام، عربي أو إنجليزي. الأرقام بقاعدة التقرير: نفس الموظف في نفس اليوم يُحسب حالة واحدة.'
     : 'الأرقام بقاعدة التقرير: نفس الموظف في نفس اليوم يُحسب حالة واحدة (مش عدد الصفوف الخام).';
   var pb=document.getElementById('tfsl-pyr'); if(pb) pb.style.display=pyr?'':'none';
+  var cb=document.getElementById('tfsl-chart'); if(cb&&pyr) cb.innerHTML='';
   var go=document.getElementById('tfsl-go'); if(go) go.textContent=pyr?'اعمل هرم السلامة':'اعمل الشريحة';
   if(pyr) sevPaint();
 }
@@ -6876,9 +6902,95 @@ function tfslPreview(){
   var ser=tfslSeries(p.from,p.to);
   var tot=ser.reduce(function(a,x){ return a+x.total; },0);
   var en=(TFSL.lang==='en');
+  try{ tfslChartPaint(ser); }catch(e){}
   el.innerHTML=(en
     ? 'Will contain <b>'+ser.length+'</b> months · <b>'+tot+'</b> cases · '+esc(tfslMName(p.from,true)+' '+p.from.slice(0,4))+' to '+esc(tfslMName(p.to,true)+' '+p.to.slice(0,4))
     : 'هتطلع <b>'+ser.length+'</b> شهر · <b>'+tot+'</b> حالة · من '+esc(tfslMName(p.from,false)+' '+p.from.slice(0,4))+' إلى '+esc(tfslMName(p.to,false)+' '+p.to.slice(0,4)));
+}
+/* رسم صغير جوه النافذة قبل التنزيل: نفس أعمدة الشريحة، وعمود «جسيمة» بيفتح بوكس فيه عدد
+   الحالات الجسيمة في الشهر وأسماء الناس بالكود والبند اللي كل حالة اتحسبت بيه. الماوس على
+   الكمبيوتر واللمس على الموبايل — والشهر اللي فيه صفر برضه بيتفتح، وبيكتب «مفيش حالات جسيمة». */
+function tfslChartPaint(ser){
+  var host=document.getElementById('tfsl-chart'); if(!host) return;
+  var en=(TFSL.lang==='en');
+  if(!ser||!ser.length){ host.innerHTML=''; return; }
+  var W=660,H=170,padL=6,padR=6,padT=10,padB=24;
+  var baseY=H-padB, spanY=baseY-padT;
+  var maxV=Math.max.apply(null,[1].concat(ser.map(function(x){ return Math.max(x.total||0,x.sev||0); })));
+  var n=ser.length, gw=(W-padL-padR)/n, bw=Math.min(12,gw*0.135), bws=bw*1.7;
+  var TF=['#1B2A4A','#B99A55','#8CA0B8'];
+  var cats=TFSL_SEVCAT.filter(function(c){ return c.k!=='man'||ser.some(function(x){ return (x.s_man||0)>0; }); });
+  var svg='';
+  [0.25,0.5,0.75].forEach(function(f){
+    var gy=(baseY-f*spanY).toFixed(1);
+    svg+='<line x1="'+padL+'" y1="'+gy+'" x2="'+(W-padR)+'" y2="'+gy+'" stroke="#ECE5D2" stroke-width="1"/>';
+  });
+  svg+='<line x1="'+padL+'" y1="'+baseY+'" x2="'+(W-padR)+'" y2="'+baseY+'" stroke="#DCD3BE"/>';
+  ser.forEach(function(x,i){
+    var gx=padL+i*gw, x0=gx+gw/2-bw*2;
+    [x.tf1,x.tf2,x.tf3].forEach(function(v,j){
+      var bh=v?(v/maxV)*spanY:0;
+      svg+='<rect x="'+(x0+bw*j).toFixed(1)+'" y="'+(baseY-bh).toFixed(1)+'" width="'+bw.toFixed(1)
+        +'" height="'+Math.max(0,bh).toFixed(1)+'" rx="2" fill="'+TF[j]+'"/>';
+    });
+    /* عمود «جسيمة» متقسّم بالبنود: كل بند قطعة بلونه، والقطعة نفسها هي اللي بتفتح البوكس */
+    var sx=x0+bw*3+bw*0.7, acc=0;
+    cats.forEach(function(c){
+      var v=x['s_'+c.k]||0; if(!v) return;
+      var h=(v/maxV)*spanY, y=baseY-(acc+v)/maxV*spanY; acc+=v;
+      svg+='<rect x="'+sx.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+bws.toFixed(1)+'" height="'+h.toFixed(1)
+        +'" rx="1" fill="#'+c.c+'" data-sev="1" data-i="'+i+'" data-k="'+c.k+'"/>';
+    });
+    /* شهر من غير حالات جسيمة: منطقة صغيرة فوق الخط بتفتح بوكس «مفيش حالات جسيمة» */
+    /* منطقة لمس أوسع من العمود نفسه: على الموبايل العمود رفيع والأصبع مش هيلاقيه */
+    if(!(x.sev||0)) svg+='<rect x="'+(sx-bws*0.4).toFixed(1)+'" y="'+(baseY-20).toFixed(1)+'" width="'+(bws*1.8).toFixed(1)
+      +'" height="20" fill="transparent" data-sev="1" data-i="'+i+'" data-k=""/>';
+    else svg+='<rect x="'+(sx-bws*0.4).toFixed(1)+'" y="'+(baseY-(x.sev/maxV)*spanY).toFixed(1)+'" width="'+(bws*1.8).toFixed(1)
+      +'" height="'+((x.sev/maxV)*spanY).toFixed(1)+'" fill="transparent" data-sev="1" data-i="'+i+'" data-k=""/>';
+    svg+='<text x="'+(gx+gw/2).toFixed(1)+'" y="'+(H-6)+'" font-size="10" fill="#7A7365" text-anchor="middle">'+esc(tfslMName(x.key,en))+'</text>';
+  });
+  host.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:150px;display:block">'+svg+'</svg>'
+    +'<div id="tfsl-tip" style="display:none;position:absolute;z-index:6;background:#fff;border:1px solid #1B2A4A;border-radius:10px;box-shadow:0 6px 18px rgba(20,48,74,.18);padding:8px 10px;font-size:11.5px;line-height:1.65;max-width:260px;max-height:168px;overflow:auto"></div>'
+    +'<div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:#5b6a85;margin-top:4px">'
+    +['TF1','TF2','TF3'].map(function(t,j){
+      return '<span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:'+TF[j]+';display:inline-block"></span>'+esc(t)+'</span>';
+    }).join('')
+    +cats.map(function(c){
+      return '<span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:#'+c.c+';display:inline-block"></span>'+esc(en?c.en:c.ar)+'</span>';
+    }).join('')+'</div>';
+  var tip=document.getElementById('tfsl-tip');
+  function hide(){ if(tip) tip.style.display='none'; }
+  function show(el){
+    if(!tip) return;
+    var i=+el.getAttribute('data-i'), k=el.getAttribute('data-k')||'', x=ser[i]||{};
+    var head=esc(tfslMName(x.key,en))+' '+String(x.key||'').slice(0,4), body;
+    if(!(x.sev||0)){
+      body='<div style="color:#7A7365">'+(en?'No serious cases':'مفيش حالات جسيمة')+'</div>';
+    }else{
+      var cat=null;
+      TFSL_SEVCAT.forEach(function(c){ if(c.k===k) cat=c; });
+      var rows=(x.sevRows||[]).filter(function(r){ return !k || r.ck===k; });
+      body='<div style="font-weight:700;color:'+(cat?'#'+cat.c:'#A03A32')+';margin-bottom:4px">'
+        +(cat?esc(en?cat.en:cat.ar)+': ':'')+rows.length
+        +(k?' <span style="font-weight:400;color:#7A7365">'+esc(en?'of ':'من ')+x.sev+'</span>':'')+'</div>'
+        +rows.map(function(c){
+          return '<div>• '+esc(c.name)+(c.code?' <span style="color:#7A7365">('+esc(c.code)+')</span>':'')
+            +' — <span style="color:#45536E">'+esc(en?c.whyEn:c.why)+'</span></div>';
+        }).join('');
+    }
+    tip.innerHTML='<div style="font-weight:700;color:#1B2A4A;margin-bottom:3px">'+head+'</div>'+body;
+    var r=host.getBoundingClientRect(), cr=el.getBoundingClientRect();
+    var left=cr.left-r.left+cr.width/2-120;
+    left=Math.max(4,Math.min(left,Math.max(4,r.width-250)));
+    tip.style.left=left+'px'; tip.style.top='4px'; tip.style.display='block';
+  }
+  [].forEach.call(host.querySelectorAll('rect[data-sev]'),function(el){
+    el.style.cursor='pointer';
+    el.addEventListener('mouseenter',function(){ show(el); });
+    el.addEventListener('click',function(){ show(el); });
+    el.addEventListener('pointerdown',function(){ show(el); });
+  });
+  host.addEventListener('mouseleave',hide);
 }
 function tfslRangeText(fromK,toK,en){
   var y1=fromK.slice(0,4), y2=toK.slice(0,4);
@@ -6900,18 +7012,34 @@ function tfslBuild(ser,en){
   var s=pptx.addSlide();
   s.background={color:'F8F4EB'};
   var NAVY='1B2A4A', INK='45536E', GOLD='B99A55', CREAM='DCC99A', PAGE='F8F4EB', MUTED='7A7365';
-  var TF1C='1B2A4A', TF2C='B99A55', TF3C='8CA0B8';
+  var TF1C='1B2A4A', TF2C='B99A55', TF3C='8CA0B8', SEVC='A03A32';
   var months=ser.map(function(x){ return tfslMName(x.key,en); });
   /* A one-month range is drawn on a padded category axis: the same chart, with the month in the
      middle and an empty category on either side. A chart whose category range is a single cell is
      rejected by some viewers — they fall back to Office's default colours and drop the numbers and
      the month's name — and the empty sides keep the one group of columns where it belongs. */
   var oneM=(ser.length===1);
-  var catL=oneM?['',months[0],'']:months;
-  var at=function(i){ return oneM?1:i; };
-  var padV=function(a){ return oneM?[null,a[0],null]:a; };
+  /* كل شهر بياخد خانتين على المحور: خانة فيها أعمدة TF1/TF2/TF3، وخانة لعمود «جسيمة» المتقسّم.
+     الاتنين في رسم واحد بس مجموعتين، لأن بوربوينت بيرسم المجموعة التانية فوق الأولى لو
+     استخدموا نفس الخانة. الخانات الفاضية هي اللي بتخليهم جنب بعض. */
+  var NW=2;
+  var catL=[];
+  (oneM?['',months[0],'']:months).forEach(function(m){ catL.push(m); for(var z=1;z<NW;z++) catL.push(''); });
+  var at=function(i){ return (oneM?1:i)*NW; };
+  var padV=function(a){ var o=catL.map(function(){ return null; }); a.forEach(function(v,i){ o[at(i)]=v; }); return o; };
+  var stk=function(a){ var o=catL.map(function(){ return null; }); a.forEach(function(v,i){ o[at(i)+1]=v; }); return o; };
+  /* بنود الحالة الجسيمة وألوانها: نفس البنود الأربعة، كل واحد بلون ثابت في الشريحة والتطبيق */
+  var SEV_CAT=TFSL_SEVCAT;
+  var sevCats=SEV_CAT.filter(function(c){ return c.k!=='man' || ser.some(function(x){ return (x.s_man||0)>0; }); });
   var v1=ser.map(function(x){ return x.tf1; }), v2=ser.map(function(x){ return x.tf2; }), v3=ser.map(function(x){ return x.tf3; });
+  var v4=ser.map(function(x){ return x.sev||0; });
   var vt=ser.map(function(x){ return x.total; });
+  /* كل حالة جسيمة على المدى، مرتبة بالتاريخ: بتتعرض تحت الرسم في نفس الشريحة */
+  var det=[];
+  ser.forEach(function(x){ (x.sevRows||[]).forEach(function(c){ det.push(c); }); });
+  det.sort(function(a,b){ return a.d<b.d?-1:(a.d>b.d?1:0); });
+  var sevTot=det.length;
+  var CH=2.56;                             /* الرسم بيقصر شوية عشان الجدول يدخل تحته */
   var fit=tfslFit(vt);
   var fromK=ser[0].key, toK=ser[ser.length-1].key;
   var range=tfslRangeText(fromK,toK,en);
@@ -6938,33 +7066,56 @@ function tfslBuild(ser,en){
     {text:'   ·   TF2 '+tot2,options:{fontSize:14,bold:true,color:TF2C,fontFace:'Segoe UI'}},
     {text:'   ·   TF3 '+tot3,options:{fontSize:14,bold:true,color:TF3C,fontFace:'Segoe UI'}}];
   if(totO>0) totRuns.push({text:'   ·   '+(en?'other ':'أخرى ')+totO,options:{fontSize:13,color:MUTED,fontFace:'Segoe UI'}});
+  if(sevTot>0) totRuns.push({text:'   ·   '+(en?'serious ':'جسيمة ')+sevTot,options:{fontSize:14,bold:true,color:SEVC,fontFace:'Segoe UI'}});
   s.addText(totRuns,{x:en?8.0:0.75,y:1.04,w:4.583,h:0.32,align:en?'right':'left',rtlMode:!en,margin:0,valign:'middle',fit:'shrink'});
   s.addShape(pptx.ShapeType.rect,{x:0.75,y:1.47,w:11.833,h:0.008,fill:{color:CREAM},line:{color:CREAM,width:0}});
   s.addShape(pptx.ShapeType.rect,{x:en?0.75:10.983,y:1.458,w:1.6,h:0.032,fill:{color:GOLD},line:{color:GOLD,width:0}});
   /* the legend is drawn by hand, not by the chart: the same chips in both languages */
   var L=en
-    ? {t1:0.75,s1:1.136,t2:1.626,s2:2.013,t3:2.503,s3:2.889,tt:3.379,tl:3.963,tr:4.763,d:5.841}
-    : {t1:12.287,s1:12.047,t2:11.41,s2:11.17,t3:10.534,s3:10.294,tt:8.976,tl:8.426,tr:7.01,d:6.46};
+    ? {t1:0.75,s1:1.136,t2:1.626,s2:2.013,t3:2.503,s3:2.889,tt:3.379,tl:3.963,tr:4.763,d:5.841,sv:6.35,ss:7.10}
+    : {t1:12.287,s1:12.047,t2:11.41,s2:11.17,t3:10.534,s3:10.294,tt:8.976,tl:8.426,tr:7.01,d:6.46,sv:5.72,ss:5.50};
   function chip(x,txt,w){
     s.addText([{text:txt,options:{fontSize:13,color:INK,fontFace:'Segoe UI'}}],
-      {x:x,y:1.57,w:w||0.7,h:0.26,align:'left',rtlMode:false,margin:0,valign:'middle'});
+      {x:x,y:1.55,w:w||0.7,h:0.24,align:'left',rtlMode:false,margin:0,valign:'middle'});
   }
-  chip(L.t1,'TF1',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s1,y:1.63,w:0.15,h:0.15,fill:{color:TF1C},line:{color:TF1C,width:0}});
-  chip(L.t2,'TF2',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s2,y:1.63,w:0.15,h:0.15,fill:{color:TF2C},line:{color:TF2C,width:0}});
-  chip(L.t3,'TF3',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s3,y:1.63,w:0.15,h:0.15,fill:{color:TF3C},line:{color:TF3C,width:0}});
+  chip(L.t1,'TF1',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s1,y:1.61,w:0.15,h:0.15,fill:{color:TF1C},line:{color:TF1C,width:0}});
+  chip(L.t2,'TF2',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s2,y:1.61,w:0.15,h:0.15,fill:{color:TF2C},line:{color:TF2C,width:0}});
+  chip(L.t3,'TF3',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s3,y:1.61,w:0.15,h:0.15,fill:{color:TF3C},line:{color:TF3C,width:0}});
+  chip(L.sv,en?'Serious':'جسيمة',en?0.72:0.62); s.addShape(pptx.ShapeType.rect,{x:L.ss,y:1.61,w:0.15,h:0.15,fill:{color:SEVC},line:{color:SEVC,width:0}});
   if(!oneM){
     chip(L.tt,en?'Total':'الإجمالي',en?0.6:0.978);
-    s.addShape(pptx.ShapeType.rect,{x:L.tl,y:1.688,w:0.46,h:0.024,fill:{color:NAVY},line:{color:NAVY,width:0}});
+    s.addShape(pptx.ShapeType.rect,{x:L.tl,y:1.668,w:0.46,h:0.024,fill:{color:NAVY},line:{color:NAVY,width:0}});
   }
   if(ser.length>1){
     chip(L.tr,en?'Trend line':'خط الترند',en?0.99:1.076);
     [0,0.165,0.33].forEach(function(dx){
-      s.addShape(pptx.ShapeType.rect,{x:L.d+dx,y:1.688,w:0.11,h:0.024,fill:{color:GOLD},line:{color:GOLD,width:0}});
+      s.addShape(pptx.ShapeType.rect,{x:L.d+dx,y:1.668,w:0.11,h:0.024,fill:{color:GOLD},line:{color:GOLD,width:0}});
     });
   }
+  /* السطر التاني من المفتاح: بنود «جسيمة» الأربعة، كل بند بلونه */
+  (function(){
+    var y=1.84, x=en?0.75:12.583, lead=en?'Serious:':'جسيمة:', lw=lead.length*0.095+0.14;
+    s.addText([{text:lead,options:{fontSize:11,bold:true,color:SEVC,fontFace:'Segoe UI',rtlMode:!en}}],
+      {x:en?x:x-lw,y:y,w:lw,h:0.22,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
+    x=en?(x+lw):(x-lw);
+    sevCats.forEach(function(c){
+      var t=en?c.en:c.ar, tw=Math.max(0.62,t.length*0.105+0.10);
+      if(en){
+        s.addShape(pptx.ShapeType.rect,{x:x,y:y+0.05,w:0.12,h:0.12,fill:{color:c.c},line:{color:c.c,width:0}});
+        s.addText([{text:t,options:{fontSize:11,color:INK,fontFace:'Segoe UI'}}],
+          {x:x+0.17,y:y,w:tw,h:0.22,align:'left',margin:0,valign:'middle'});
+        x+=0.17+tw+0.14;
+      }else{
+        s.addText([{text:t,options:{fontSize:11,color:INK,fontFace:'Segoe UI',rtlMode:true}}],
+          {x:x-tw,y:y,w:tw,h:0.22,align:'right',rtlMode:true,margin:0,valign:'middle'});
+        s.addShape(pptx.ShapeType.rect,{x:x-tw-0.17,y:y+0.05,w:0.12,h:0.12,fill:{color:c.c},line:{color:c.c,width:0}});
+        x-=tw+0.17+0.14;
+      }
+    });
+  })();
   /* the chart: three columns plus the total line, one plot area so the bars and the line sit on the
      same grid; the trend line is a third element so it can stay dashed with no markers */
-  var maxV=oneM?Math.max.apply(null,[1].concat(v1,v2,v3)):Math.max.apply(null,vt.concat([1]));
+  var maxV=oneM?Math.max.apply(null,[1].concat(v1,v2,v3,v4)):Math.max.apply(null,vt.concat(v4,[1]));
   /* the total's number is printed in every month where it can stand clear of the columns'
      numbers: above the point when it clears the tallest column by 4 or more, below the point when
      it clears it by 2 or 3. Where the total is within 2 of the tallest column the two numbers would
@@ -6987,7 +7138,7 @@ function tfslBuild(ser,en){
     top=Math.max(5, Math.ceil((maxV+1)/5)*5);
     unitStep=Math.max(1,Math.round(top/6));
   }
-  var unitIn=3.9/top;                      /* the inches one unit of the value axis takes */
+  var unitIn=(CH-0.4)/top;                 /* the inches one unit of the value axis takes */
   var dotIn=0.042;                         /* half the marker */
   var labelIn=0.16;                        /* an 11pt number */
   var barLabelIn=0.05+0.11;                /* the column's number: its gap above the bar and its height */
@@ -7008,7 +7159,7 @@ function tfslBuild(ser,en){
         dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'b',
         dataLabelFormatCode:'"'+t+'"'}});
   });
-  var outer={x:0.75,y:1.95,w:11.833,h:4.3,showLegend:false,
+  var outer={x:0.75,y:2.16,w:11.833,h:CH,showLegend:false,
     catAxisLabelColor:INK,catAxisLabelFontFace:'Segoe UI',catAxisLabelFontSize:12,
     valAxisLabelColor:MUTED,valAxisLabelFontFace:'Segoe UI',valAxisLabelFontSize:12,
     valAxisMaxVal:top,valAxisMinVal:0,valAxisMajorUnit:unitStep,
@@ -7030,9 +7181,17 @@ function tfslBuild(ser,en){
      /* a number on every column of every classification: small, just above its own bar, and a
         zero prints nothing so the slide does not fill with 0s. The empty third section of the
         format is what hides the zero. */
-     options:{barGrouping:'clustered',chartColors:[TF1C,TF2C,TF3C],barGapWidthPct:55,showValue:true,
+     options:{barGrouping:'clustered',chartColors:[TF1C,TF2C,TF3C],barGapWidthPct:45,showValue:true,
        dataLabelPosition:'outEnd',dataLabelFontSize:8,dataLabelFontFace:'Segoe UI',
        dataLabelColor:'2B3A55',dataLabelFormatCode:'#,##0;-#,##0;;'}});
+  /* عمود «جسيمة»: عمود واحد متقسّم بالبنود، في خانته لوحده جنب أعمدة التصنيف */
+  chSeries.push(
+    {type:'bar',data:sevCats.map(function(c){
+       return {name:en?c.en:c.ar,labels:catL,values:stk(ser.map(function(x){ return x['s_'+c.k]||0; }))};
+     }),
+     options:{barGrouping:'stacked',chartColors:sevCats.map(function(c){ return c.c; }),barGapWidthPct:45,
+       showValue:true,dataLabelPosition:'ctr',dataLabelFontSize:7,dataLabelFontFace:'Segoe UI',
+       dataLabelColor:'FFFFFF',dataLabelFormatCode:'#,##0;-#,##0;;'}});
   /* the total's own number, drawn by a line that has no line and no marker: it carries a label
      only in the months where the total stands clear of the tallest column. Where the total is
      within 2 of the tallest column the column's number wins and this one stays blank, so no two
@@ -7054,7 +7213,7 @@ function tfslBuild(ser,en){
      and clear of the line. The move is written into the chart's own XML after the file is built. */
   var dLabPatch=[];
   if(!oneM){
-    var uIn=4.3/top, labLo=0.05/uIn, labHi=0.16/uIn, offC=0.282, bars=[v1,v2,v3];
+    var uIn=(CH-0.4)/top, labLo=0.05/uIn, labHi=0.16/uIn, offC=0.282, bars=[v1,v2,v3];
     for(var ci2=0;ci2<3;ci2++){
       for(var pi=0;pi<ser.length;pi++){
         var bv=bars[ci2][pi]||0; if(bv<=0) continue;
@@ -7064,7 +7223,7 @@ function tfslBuild(ser,en){
           var d=(vt[pi]+(vt[j]-vt[pi])*offC)-bv;
           if(d>labLo-0.3 && d<labHi+0.4) hit=true;
         });
-        if(hit) dLabPatch.push({c:ci2,i:pi});
+        if(hit) dLabPatch.push({c:ci2,i:at(pi)});
       }
     }
   }
@@ -7108,18 +7267,54 @@ function tfslBuild(ser,en){
         oneEn=months[0]+' total · '+vt[0]+(vt[0]===1?' case':' cases');
     bandTxt=en?oneEn:oneAr;
   }
+  /* الحالات الجسيمة بالتفصيل: تحت الرسم في نفس الشريحة، سطر لكل حالة، بلوكين جنب بعض */
+  if(sevTot){
+    var half=Math.ceil(sevTot/2), blocks=[det.slice(0,half),det.slice(half)];
+    var hdr=en?['Month','Name','Code','Criterion','TF']:['الشهر','الاسم','الكود','البند','TF'];
+    var cwBase=[0.58,3.00,0.88,1.15,0.29], bw=5.90, bgap=0.03, ty=5.00;
+    s.addText([{text:(en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل'),
+      options:{fontSize:11,bold:true,color:SEVC,fontFace:'Segoe UI',rtlMode:!en}}],
+      {x:en?0.75:6.583,y:4.76,w:6.0,h:0.20,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
+    blocks.forEach(function(list,bi){
+      if(!list.length) return;
+      var bx=en?(0.75+bi*(bw+bgap)):(0.75+(1-bi)*(bw+bgap));
+      var cw=en?cwBase:cwBase.slice().reverse();
+      var rows=[], hc=hdr.map(function(t){
+        return {text:t,options:{bold:true,fontSize:7.5,color:NAVY,align:en?'left':'right',valign:'middle',margin:0}};
+      });
+      rows.push(en?hc:hc.slice().reverse());
+      list.forEach(function(c){
+        var cells=[tfslMName(c.k,en),c.name,c.code,en?c.whyEn:c.why,c.tf];
+        var cr=cells.map(function(t,i){
+          return {text:String(t==null?'':t),options:{fontSize:7.5,color:i===4?SEVC:INK,bold:i===4,
+            align:en?'left':'right',valign:'middle',margin:0}};
+        });
+        rows.push(en?cr:cr.reverse());
+      });
+      s.addTable(rows,{x:bx,y:ty,w:bw,colW:cw,rowH:[0.18].concat(list.map(function(){ return 0.148; })),
+        border:{type:'none'},fontFace:'Segoe UI',valign:'middle',margin:0,autoPage:false});
+      s.addShape(pptx.ShapeType.line,{x:bx,y:ty+0.185,w:bw,h:0,line:{color:CREAM,width:0.75}});
+    });
+    /* الهافر مش موجود في بوربوينت: نفس التفاصيل بتتكتب كمان في ملاحظات الشريحة */
+    try{
+      s.addNotes((en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل')+':\n'+det.map(function(c){
+        return tfslMName(c.k,en)+' '+c.d.slice(8,10)+'/'+c.d.slice(5,7)+' · '+c.name
+          +(c.code?' ('+c.code+')':'')+' · '+(en?c.whyEn:c.why)+' · '+c.tf;
+      }).join('\n'));
+    }catch(e){}
+  }
   var bandW=Math.min(11.833,Math.max(5.6,1.7+bandTxt.length*0.098));
   var bandX=en?0.75:(12.583-bandW);
-  s.addShape(pptx.ShapeType.roundRect,{x:bandX,y:6.38,w:bandW,h:0.54,rectRadius:0.08,fill:{color:NAVY},line:{color:NAVY,width:0}});
+  s.addShape(pptx.ShapeType.roundRect,{x:bandX,y:6.50,w:bandW,h:0.44,rectRadius:0.08,fill:{color:NAVY},line:{color:NAVY,width:0}});
   s.addText(oneM
     ? [{text:bandTxt,options:{fontSize:15,bold:true,color:PAGE,fontFace:'Segoe UI'}}]
     : [{text:en?headEn:headAr,options:{fontSize:15,bold:true,color:PAGE,fontFace:'Segoe UI'}},
        {text:en?tailEn:tailAr,options:{fontSize:13,bold:false,color:CREAM,fontFace:'Segoe UI'}}],
-    {x:bandX+0.12,y:6.38,w:bandW-0.24,h:0.54,align:'center',rtlMode:!en,margin:0,valign:'middle'});
+    {x:bandX+0.12,y:6.50,w:bandW-0.24,h:0.44,align:'center',rtlMode:!en,margin:0,valign:'middle'});
   var srcAr='المصدر: سجل إصابات العمل · عيادة قنديل · '+range;
   var srcEn='Source: work-injury register · Kandil Clinic · '+range;
   s.addText([{text:en?srcEn:srcAr,options:{fontSize:10,color:MUTED,fontFace:'Segoe UI'}}],
-    {x:0.75,y:7.03,w:11.833,h:0.24,align:en?'right':'left',rtlMode:!en,margin:0,valign:'middle'});
+    {x:0.75,y:7.05,w:11.833,h:0.22,align:en?'right':'left',rtlMode:!en,margin:0,valign:'middle'});
   return {pptx:pptx, series:ser, fit:fit, dir:dir, patchXml:patchChart};
 }
 async function tfslMake(){
@@ -12076,7 +12271,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k114';
+var BUILD='20261223k115';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
