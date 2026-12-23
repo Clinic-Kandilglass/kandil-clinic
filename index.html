@@ -2929,8 +2929,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k132"></script>
-<script src="cloud.js?v=20261223k132"></script>
+<script src="medterms.js?v=20261223k133"></script>
+<script src="cloud.js?v=20261223k133"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7121,7 +7121,7 @@ function tfslBuild(ser,en){
   s.background={color:'F8F4EB'};
   var NAVY='1B2A4A', INK='45536E', GOLD='B99A55', CREAM='DCC99A', PAGE='F8F4EB', MUTED='7A7365';
   var TF1C='C00000', TF2C='ED7D31', TF3C='70AD47', SEVC='2B2B33';
-  var FATALC='33211B';   /* وفاة: أسمر غامق جدًا — لون واحد للعمود والشيب والاسم والرقم وصف الجدول */
+  var FATALC='000000';   /* وفاة: أسود — لون واحد للعمود والشيب والاسم والرقم وصف الجدول */
   var FATALLABEL=FATALC;
   var months=ser.map(function(x){ return tfslMName(x.key,en); });
   /* A one-month range is drawn on a padded category axis: the same chart, with the month in the
@@ -12510,7 +12510,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k132';
+var BUILD='20261223k133';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12744,7 +12744,7 @@ function gateUsersCard(){
 function stampBuild(){
   var el=document.getElementById('buildtag');
   if(el) el.textContent=String(typeof BUILD!=='undefined'?BUILD:'—');
-  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k132 ← v132) */
+  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k133 ← v133) */
   try{
     var hb=document.getElementById('hbuild');
     if(hb){ var b=String(typeof BUILD!=='undefined'?BUILD:''); var m=b.match(/k(\d+)$/); hb.textContent=m?('v'+m[1]):b; }
