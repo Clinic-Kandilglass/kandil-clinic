@@ -2930,8 +2930,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k141"></script>
-<script src="cloud.js?v=20261223k141"></script>
+<script src="medterms.js?v=20261223k142"></script>
+<script src="cloud.js?v=20261223k142"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6516,6 +6516,8 @@ var SEV_LABEL={amput:'أي بتر',burn3:'حرق من الدرجة التالت�
 /* التهجئة الإنجليزية للأسماء في شريحة المقارنة: قاموس ثابت راجعه حمادة بنفسه.
    البحث بالكود أولاً، وبعدين بالاسم العربي، وبعدها بالاسم المخزَّن — مفيش أي تهجئة آلية. */
 var TFSL_NAMES=[
+  {code:'4471', ar:'محمود عبد العال', en:'Mahmoud Abdel Aal'},
+  {code:'', ar:'عبد الرحمن محمد السيد', en:'Abdelrahman Mohamed Elsayed'},
   {code:'', ar:'احمد سمير عبد العزيز', en:'Ahmed Samir Abdel Aziz'},
   {code:'525617898', ar:'محمد محسوب عبدالسميع محمد فرفور', en:'Mohamed Mahsoub Abdelsamie Mohamed Farfour'},
   {code:'176622',    ar:'احمد جمال صديق', en:'Ahmed Gamal Sadiq'},
@@ -12590,7 +12592,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k141';
+var BUILD='20261223k142';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
