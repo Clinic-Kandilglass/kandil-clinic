@@ -1131,6 +1131,7 @@ var I18N={
 "إجمالي الانقطاع": "Total absence",
 "التقرير": "Report",
 "استثناء من التقرير": "Excluded from the report",
+"المستثناة": "Excluded",
 "سجل المرضى — المتكررون": "Patients register — repeat visitors",
 "المرضى المتكررون": "Repeat patients",
 "مفيش تفاصيل.": "No details.",
@@ -2454,6 +2455,14 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
       </div>
       <div class="muted" id="qtfcount" style="font-size:12px;margin-top:6px"></div>
     </div>
+    <div id="exfrow" style="margin-top:10px;display:none">
+      <label>استثناء من التقرير</label>
+      <div class="seg" id="exfseg" style="margin-bottom:0">
+        <button data-ex="" class="on" onclick="setQEX('')">الكل</button>
+        <button data-ex="1" onclick="setQEX('1')">المستثناة</button>
+      </div>
+      <div class="muted" id="exfcount" style="font-size:12px;margin-top:6px"></div>
+    </div>
   </div>
   <div class="card" style="padding:6px 8px"><div id="listwrap"></div></div>
   </div>
@@ -2859,8 +2868,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261219k68"></script>
-<script src="cloud.js?v=20261219k68"></script>
+<script src="medterms.js?v=20261223k69"></script>
+<script src="cloud.js?v=20261223k69"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3375,6 +3384,7 @@ function uiSnap(){
     st.y=Math.round(window.scrollY||0);
     st.q=uiVal('q'); st.qfac=uiVal('qfac'); st.qfrom=uiVal('qfrom'); st.qto=uiVal('qto');
     st.qtf=(typeof QTF!=='undefined'?QTF:'');
+    st.qex=(typeof QEX!=='undefined'?QEX:'');
     /* sessionStorage: it survives a reload of this page and dies with the tab. A fresh open of the
        app is a new session, so it starts on الرئيسية like it always did. */
     sessionStorage.setItem(UI_KEY,JSON.stringify(st));
@@ -3387,6 +3397,7 @@ function uiRestore(s){
     if(!s || !s.t) return;
     uiSet('q',s.q); uiSet('qfac',s.qfac); uiSet('qfrom',s.qfrom); uiSet('qto',s.qto);
     if(typeof setQTF==='function' && s.qtf) setQTF(s.qtf);
+    if(typeof setQEX==='function' && s.qex) setQEX(s.qex);
     navApply(s);
     setTimeout(function(){ try{ window.scrollTo(0,s.y||0); }catch(e){} }, 150);
   }catch(e){}
@@ -3546,9 +3557,13 @@ function regFresh(){
     var e=document.getElementById(id); if(e) e.value='';
   });
   QTF='';
+  QEX='';
   var seg=document.getElementById('qtfseg');
   if(seg) [].forEach.call(seg.children,function(b){ b.classList.toggle('on',!(b.getAttribute('data-tf')||'')); });
+  var exseg=document.getElementById('exfseg');
+  if(exseg) [].forEach.call(exseg.children,function(b){ b.classList.toggle('on',!(b.getAttribute('data-ex')||'')); });
   var tf=document.getElementById('tfrow'); if(tf) tf.style.display='none';
+  var exf=document.getElementById('exfrow'); if(exf) exf.style.display='none';
   closeReg();
   try{ window.scrollTo(0,0); }catch(e){}
 }
@@ -3559,6 +3574,7 @@ function setReg(r){
   if(r==='inj' && !canSee('inj')) r=canSee('pat')?'pat':'inj';
   reg=r;
   if(r!=='inj' && QTF){ QTF=''; var qs=document.getElementById('qtfseg'); if(qs) [].forEach.call(qs.children,function(b){ b.classList.toggle('on',!b.getAttribute('data-tf')); }); }
+  if(r!=='inj' && QEX){ QEX=''; var xs=document.getElementById('exfseg'); if(xs) [].forEach.call(xs.children,function(b){ b.classList.toggle('on',!b.getAttribute('data-ex')); }); }
   ['segreg','segreg2'].forEach(id=>{ var el=document.getElementById(id); if(!el) return; [...el.children].forEach(b=>b.classList.toggle('on',(b.dataset.r||'')===r)); });
   var fb=document.getElementById('freqbtn'); if(fb) fb.textContent=(r==='pat'?'المترددون مرضى':'الإصابات المتكررة');
   if(!document.getElementById('tab-list').classList.contains('hide')) renderList();
@@ -6046,7 +6062,12 @@ function renderList(){
   const from=dateBox('qfrom'), to=dateBox('qto');
   var tfRow=document.getElementById('tfrow');
   if(tfRow) tfRow.style.display=(reg==='inj')?'':'none';
+  var exRow=document.getElementById('exfrow');
+  if(exRow) exRow.style.display=(reg==='inj')?'':'none';
   let rows=rows0.filter(r=>{
+    /* the exclusion filter: the cases he marked «استثناء من التقرير» and nothing else, so he can
+       review them in one list instead of hunting for the badge down the register */
+    if(reg==='inj' && QEX && !isExcluded(r)) return false;
     if(reg==='inj' && QTF){
       var tf=String(r[11]||'');
       /* «بدون» is the cases that carry no classification at all: not TF1, TF2 or TF3 */
@@ -6092,6 +6113,17 @@ function renderList(){
         : 'بيظهر <b>'+rows.length+'</b> من <b>'+allInj+'</b> حالة '+label+' في السجل — دوس «الكل» يشيل الفلتر');
     } else cntEl.innerHTML='';
   }
+  /* the same line for the exclusion filter: how many of the excluded cases are on screen, and how
+     many there are in the whole register */
+  var exCntEl=document.getElementById('exfcount');
+  if(exCntEl){
+    if(reg==='inj' && QEX){
+      var allEx=rows0.filter(isExcluded).length;
+      exCntEl.innerHTML=(LEN()
+        ? 'Showing <b>'+rows.length+'</b> of <b>'+allEx+'</b> cases excluded from the report — «All» clears the filter'
+        : 'بيظهر <b>'+rows.length+'</b> من <b>'+allEx+'</b> حالة مستثناة من التقرير — دوس «الكل» يشيل الفلتر');
+    } else exCntEl.innerHTML='';
+  }
   document.getElementById('stats').innerHTML=
     '<div><b>'+countedRows(rows0).length+'</b><span>'+regLabel(reg)+'</span></div>'+
     '<div><b>'+thisWeek+'</b><span>هذا الأسبوع</span></div>'+
@@ -6118,6 +6150,15 @@ function setQTF(v){
   QTF=String(v||'');
   var seg=document.getElementById('qtfseg');
   if(seg) [].forEach.call(seg.children,function(b){ b.classList.toggle('on',(b.getAttribute('data-tf')||'')===QTF); });
+  renderList();
+}
+/* the exclusion filter belongs to the injury register too, and to the same screen: it shows the
+   cases left out of the report so he can open one and bring it back from its own switch */
+var QEX='';
+function setQEX(v){
+  QEX=String(v||'');
+  var seg=document.getElementById('exfseg');
+  if(seg) [].forEach.call(seg.children,function(b){ b.classList.toggle('on',(b.getAttribute('data-ex')||'')===QEX); });
   renderList();
 }
 var _qT=null;
@@ -10831,7 +10872,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261219k68';
+var BUILD='20261223k69';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
