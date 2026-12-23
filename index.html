@@ -2929,8 +2929,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k129"></script>
-<script src="cloud.js?v=20261223k129"></script>
+<script src="medterms.js?v=20261223k131"></script>
+<script src="cloud.js?v=20261223k131"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7121,7 +7121,8 @@ function tfslBuild(ser,en){
   s.background={color:'F8F4EB'};
   var NAVY='1B2A4A', INK='45536E', GOLD='B99A55', CREAM='DCC99A', PAGE='F8F4EB', MUTED='7A7365';
   var TF1C='C00000', TF2C='ED7D31', TF3C='70AD47', SEVC='2B2B33';
-  var FATALC='6F4E37';   /* وفاة: أسمر، مستقل عن ألوان TF */
+  var FATALC='4E342E';   /* وفاة: أسمر غامق — لون واحد للعمود والشيب والاسم والرقم وصف الجدول */
+  var FATALLABEL=FATALC;
   var months=ser.map(function(x){ return tfslMName(x.key,en); });
   /* A one-month range is drawn on a padded category axis: the same chart, with the month in the
      middle and an empty category on either side. A chart whose category range is a single cell is
@@ -7149,6 +7150,11 @@ function tfslBuild(ser,en){
   /* الوفيات: الحالات اللي متصنّفة وفاة. مفيش خانة وفاة في السجل، فالرقم بيعدّ اللي متصنّف كده */
   var fatN=0;
   det.forEach(function(c){ if(String(c.tf||'').toUpperCase()==='FAT') fatN++; });
+  /* وفاة لكل شهر: نفس العدّ، بس مقسّم على الشهور — عشان يبقى ليها عمود في الرسم زي باقي التصنيفات */
+  var fatM=ser.map(function(x){
+    var n=0; (x.sevRows||[]).forEach(function(c){ if(String(c.tf||'').toUpperCase()==='FAT') n++; });
+    return n;
+  });
   det.sort(function(a,b){ return a.d<b.d?-1:(a.d>b.d?1:0); });
   var sevTot=det.length;
   var CH=2.56;                             /* الرسم بيقصر شوية عشان الجدول يدخل تحته */
@@ -7205,29 +7211,43 @@ function tfslBuild(ser,en){
   s.addShape(pptx.ShapeType.rect,{x:0.75,y:1.47,w:11.833,h:0.008,fill:{color:CREAM},line:{color:CREAM,width:0}});
   s.addShape(pptx.ShapeType.rect,{x:en?0.75:10.983,y:1.458,w:1.6,h:0.032,fill:{color:GOLD},line:{color:GOLD,width:0}});
   /* the legend is drawn by hand, not by the chart: the same chips in both languages */
-  var L=en
-    ? {t1:0.75,s1:1.136,t2:1.626,s2:2.013,t3:2.503,s3:2.889,tt:3.379,tl:3.963,tr:4.763,d:5.841}
-    : {t1:12.287,s1:12.047,t2:11.41,s2:11.17,t3:10.534,s3:10.294,tt:8.976,tl:8.426,tr:7.01,d:6.46};
-  /* صفّين: فوق بنود «جسيمة» وأولها وفاة، وتحت التصنيفات والإجمالي والاتجاه. مفيش شيب أسود خلاص:
-     البند الأسود كان بيدّي مفتاح لون مش موجود على الرسم، فاتشال. */
+  /* صفّين: فوق بنود «جسيمة» وأولها وفاة، وتحت التصنيفات والإجمالي والاتجاه. مفيش شيب أسود خلاص.
+     صف التصنيفات بيترتب على طول السطر من ناحية بداية القراءة، وأول واحد فيه وفاة بلونها. */
   var yTop=1.55, yBot=1.84;
-  function chip(x,txt,w,y){
-    s.addText([{text:txt,options:{fontSize:13,color:INK,fontFace:'Segoe UI'}}],
-      {x:x,y:(y||yBot),w:w||0.7,h:0.24,align:'left',rtlMode:false,margin:0,valign:'middle'});
-  }
-  chip(L.t1,'TF1',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s1,y:yBot+0.06,w:0.15,h:0.15,fill:{color:TF1C},line:{color:TF1C,width:0}});
-  chip(L.t2,'TF2',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s2,y:yBot+0.06,w:0.15,h:0.15,fill:{color:TF2C},line:{color:TF2C,width:0}});
-  chip(L.t3,'TF3',0.4); s.addShape(pptx.ShapeType.rect,{x:L.s3,y:yBot+0.06,w:0.15,h:0.15,fill:{color:TF3C},line:{color:TF3C,width:0}});
-  if(!oneM){
-    chip(L.tt,en?'Total':'الإجمالي',en?0.6:0.978);
-    s.addShape(pptx.ShapeType.rect,{x:L.tl,y:yBot+0.118,w:0.46,h:0.024,fill:{color:NAVY},line:{color:NAVY,width:0}});
-  }
-  if(ser.length>1){
-    chip(L.tr,en?'Trend line':'خط الاتجاه',en?0.99:1.076);
-    [0,0.165,0.33].forEach(function(dx){
-      s.addShape(pptx.ShapeType.rect,{x:L.d+dx,y:yBot+0.118,w:0.11,h:0.024,fill:{color:GOLD},line:{color:GOLD,width:0}});
+  (function(){
+    var y=yBot;
+    var items=[{t:(en?'Fatality':'وفاة'),c:FATALC,label:FATALLABEL},
+               {t:'TF1',c:TF1C},{t:'TF2',c:TF2C},{t:'TF3',c:TF3C}];
+    if(!oneM) items.push({t:(en?'Total':'الإجمالي'),line:NAVY});
+    if(ser.length>1) items.push({t:(en?'Trend line':'خط الاتجاه'),dash:GOLD});
+    var x=en?0.75:12.583;
+    items.forEach(function(it){
+      var latin=/^[A-Za-z0-9 ]+$/.test(it.t);
+      var w=latin?Math.max(0.42,it.t.length*0.098+0.10):Math.max(0.42,it.t.length*0.078+0.08);
+      var sw=(it.dash?0.44:(it.line?0.46:0.15));
+      if(en){
+        s.addText([{text:it.t,options:{fontSize:13,bold:!!it.bold,color:it.label||INK,fontFace:'Segoe UI'}}],
+          {x:x,y:y,w:w,h:0.24,align:'left',margin:0,valign:'middle'});
+        var sx=x+w+0.06;
+        if(it.c) s.addShape(pptx.ShapeType.rect,{x:sx,y:y+0.06,w:0.15,h:0.15,fill:{color:it.c},line:{color:it.c,width:0}});
+        if(it.line) s.addShape(pptx.ShapeType.rect,{x:sx,y:y+0.118,w:0.46,h:0.024,fill:{color:it.line},line:{color:it.line,width:0}});
+        if(it.dash) [0,0.165,0.33].forEach(function(dx){
+          s.addShape(pptx.ShapeType.rect,{x:sx+dx,y:y+0.118,w:0.11,h:0.024,fill:{color:GOLD},line:{color:GOLD,width:0}});
+        });
+        x=sx+sw+0.18;
+      }else{
+        s.addText([{text:it.t,options:{fontSize:13,bold:!!it.bold,color:it.label||INK,fontFace:'Segoe UI',rtlMode:true}}],
+          {x:x-w,y:y,w:w,h:0.24,align:'right',rtlMode:true,margin:0,valign:'middle',fit:'shrink'});
+        var ax=x-w-0.06;
+        if(it.c) s.addShape(pptx.ShapeType.rect,{x:ax-0.15,y:y+0.06,w:0.15,h:0.15,fill:{color:it.c},line:{color:it.c,width:0}});
+        if(it.line) s.addShape(pptx.ShapeType.rect,{x:ax-0.46,y:y+0.118,w:0.46,h:0.024,fill:{color:it.line},line:{color:it.line,width:0}});
+        if(it.dash) [0,0.165,0.33].forEach(function(dx){
+          s.addShape(pptx.ShapeType.rect,{x:ax-0.44+dx,y:y+0.118,w:0.11,h:0.024,fill:{color:GOLD},line:{color:GOLD,width:0}});
+        });
+        x=ax-sw-0.18;
+      }
     });
-  }
+  })();
   /* الصف اللي فوق من المفتاح: بنود «جسيمة» الأربعة، وفاة أولهم، كل بند بلونه */
   (function(){
     var y=yTop, x=en?0.75:12.583, lead=en?'Serious:':'جسيمة:', lw=lead.length*0.095+0.14;
@@ -7236,7 +7256,6 @@ function tfslBuild(ser,en){
     x=en?(x+lw):(x-lw);
     /* اسم «وفاة / Fatality» نفسه بيتكتب بالبني الغامق (أغمق من الشيب) — طلب حمادة؛ باقي
        الأسامي بتفضل كحلي زي ما هي، والشيب بيفضل بلون التصنيف. */
-    var FATALLABEL='5A3E2B';
     var legendCats=[{k:'fat',ar:'وفاة',en:'Fatality',c:FATALC}].concat(sevCats);
     legendCats.forEach(function(c){
       /* عرض العربي بيتقدّر أضيق من الإنجليزي: الحروف العربية بترسم أقصر، والتقدير الواسع كان
@@ -7246,11 +7265,11 @@ function tfslBuild(ser,en){
           tw=en?Math.max(0.62,t.length*0.105+0.10):Math.max(0.62,t.length*0.072+0.08);
       if(en){
         s.addShape(pptx.ShapeType.rect,{x:x,y:y+0.05,w:0.12,h:0.12,fill:{color:c.c},line:{color:c.c,width:0}});
-        s.addText([{text:t,options:{fontSize:11,bold:(c.k==='fat'),color:lc,fontFace:'Segoe UI'}}],
+        s.addText([{text:t,options:{fontSize:11,color:lc,fontFace:'Segoe UI'}}],
           {x:x+0.17,y:y,w:tw,h:0.22,align:'left',margin:0,valign:'middle'});
         x+=0.17+tw+0.14;
       }else{
-        s.addText([{text:t,options:{fontSize:11,bold:(c.k==='fat'),color:lc,fontFace:'Segoe UI',rtlMode:true}}],
+        s.addText([{text:t,options:{fontSize:11,color:lc,fontFace:'Segoe UI',rtlMode:true}}],
           {x:x-tw,y:y,w:tw,h:0.22,align:'right',rtlMode:true,margin:0,valign:'middle',fit:'shrink'});
         s.addShape(pptx.ShapeType.rect,{x:x-tw-0.17,y:y+0.05,w:0.12,h:0.12,fill:{color:c.c},line:{color:c.c,width:0}});
         x-=tw+0.17+0.14;
@@ -7259,7 +7278,7 @@ function tfslBuild(ser,en){
   })();
   /* the chart: three columns plus the total line, one plot area so the bars and the line sit on the
      same grid; the trend line is a third element so it can stay dashed with no markers */
-  var maxV=oneM?Math.max.apply(null,[1].concat(v1,v2,v3,v4)):Math.max.apply(null,vt.concat(v4,[1]));
+  var maxV=oneM?Math.max.apply(null,[1].concat(fatM,v1,v2,v3,v4)):Math.max.apply(null,vt.concat(fatM,v4,[1]));
   /* the total's number is printed in every month where it can stand clear of the columns'
      numbers: above the point when it clears the tallest column by 4 or more, below the point when
      it clears it by 2 or 3. Where the total is within 2 of the tallest column the two numbers would
@@ -7268,7 +7287,7 @@ function tfslBuild(ser,en){
      label series carry the two placements; a month's value lives in exactly one of them and the
      other is null, so the number appears once and only once. */
   var vtGap=vt.map(function(t,i){
-    return t-Math.max(v1[i]||0,v2[i]||0,v3[i]||0);
+    return t-Math.max(fatM[i]||0,v1[i]||0,v2[i]||0,v3[i]||0);
   });
   var top,unitStep;
   if(oneM){
@@ -7319,13 +7338,15 @@ function tfslBuild(ser,en){
        lineDataSymbolLineColor:NAVY,lineDataSymbolFillColor:PAGE,showValue:false}});
   chSeries.push(
     {type:'bar',data:[
+      /* وفاة أول التصنيفات: عمود بلونه البني، صفر لحد ما تتسجل وفاة */
+      {name:en?'Fatality':'وفاة',labels:catL,values:padV(fatM)},
       {name:'TF1',labels:catL,values:padV(v1)},
       {name:'TF2',labels:catL,values:padV(v2)},
       {name:'TF3',labels:catL,values:padV(v3)}],
      /* a number on every column of every classification: small, just above its own bar, and a
         zero prints nothing so the slide does not fill with 0s. The empty third section of the
         format is what hides the zero. */
-     options:{barGrouping:'clustered',chartColors:[TF1C,TF2C,TF3C],barGapWidthPct:45,showValue:true,
+     options:{barGrouping:'clustered',chartColors:[FATALC,TF1C,TF2C,TF3C],barGapWidthPct:45,showValue:true,
        dataLabelPosition:'outEnd',dataLabelFontSize:8,dataLabelFontFace:'Segoe UI',
        dataLabelColor:'2B3A55',dataLabelFormatCode:'#,##0;-#,##0;;'}});
   /* عمود «جسيمة»: عمود واحد متقسّم بالبنود، في خانته لوحده جنب أعمدة التصنيف */
@@ -7357,8 +7378,8 @@ function tfslBuild(ser,en){
      and clear of the line. The move is written into the chart's own XML after the file is built. */
   var dLabPatch=[];
   if(!oneM){
-    var uIn=(CH-0.4)/top, labLo=0.05/uIn, labHi=0.16/uIn, offC=0.282, bars=[v1,v2,v3];
-    for(var ci2=0;ci2<3;ci2++){
+    var uIn=(CH-0.4)/top, labLo=0.05/uIn, labHi=0.16/uIn, offC=0.282, bars=[fatM,v1,v2,v3];
+    for(var ci2=0;ci2<bars.length;ci2++){
       for(var pi=0;pi<ser.length;pi++){
         var bv=bars[ci2][pi]||0; if(bv<=0) continue;
         var hit=false, mid=(labLo+labHi)/2;
@@ -12489,7 +12510,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k129';
+var BUILD='20261223k131';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12723,7 +12744,7 @@ function gateUsersCard(){
 function stampBuild(){
   var el=document.getElementById('buildtag');
   if(el) el.textContent=String(typeof BUILD!=='undefined'?BUILD:'—');
-  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k129 ← v129) */
+  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k131 ← v131) */
   try{
     var hb=document.getElementById('hbuild');
     if(hb){ var b=String(typeof BUILD!=='undefined'?BUILD:''); var m=b.match(/k(\d+)$/); hb.textContent=m?('v'+m[1]):b; }
