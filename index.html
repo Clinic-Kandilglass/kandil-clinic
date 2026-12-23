@@ -2486,7 +2486,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <div id="slfrow" style="margin-top:10px">
       <label>شريحة المقارنة الشهرية</label>
       <div class="seg" style="margin-bottom:0">
-        <button class="on" onclick="tfslOpen()">اعمل شريحة PowerPoint</button>
+        <button class="on" style="width:100%;flex:1 1 auto" onclick="tfslOpen()">اعمل شريحة PowerPoint</button>
       </div>
     </div>
   </div>
@@ -2895,8 +2895,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k75"></script>
-<script src="cloud.js?v=20261223k75"></script>
+<script src="medterms.js?v=20261223k76"></script>
+<script src="cloud.js?v=20261223k76"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -11144,7 +11144,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k75';
+var BUILD='20261223k76';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
