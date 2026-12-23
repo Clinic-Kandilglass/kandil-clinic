@@ -1831,16 +1831,24 @@ tbody tr{transition:background-color .15s ease}
 </div>
 <div id="tfsldlg" class="langdlg noprint" onclick="if(event.target===this)tfslClose()">
   <div class="langbox">
-    <div class="langt">شريحة المقارنة الشهرية</div>
-    <div class="langh" style="line-height:1.9">الأرقام بقاعدة التقرير: نفس الموظف في نفس اليوم يُحسب حالة واحدة (مش عدد الصفوف الخام).</div>
+    <div class="langt" id="tfsl-title">شريحة المقارنة الشهرية</div>
+    <div class="langh" id="tfsl-hint" style="line-height:1.9">الأرقام بقاعدة التقرير: نفس الموظف في نفس اليوم يُحسب حالة واحدة (مش عدد الصفوف الخام).</div>
     <div style="display:flex;flex-direction:column;gap:8px">
       <div><label>من شهر</label><select id="tfsl-from" onchange="tfslPreview()" style="font-size:14px;padding:9px 10px"></select></div>
       <div><label>إلى شهر</label><select id="tfsl-to" onchange="tfslPreview()" style="font-size:14px;padding:9px 10px"></select></div>
     </div>
-    <label>لغة الشريحة</label>
-    <div class="seg" id="tfsl-lang" style="margin-bottom:0">
-      <button data-l="ar" class="on" onclick="tfslSetLang('ar')">عربي</button>
-      <button data-l="en" onclick="tfslSetLang('en')">English</button>
+    <div id="tfsl-langwrap">
+      <label>لغة الشريحة</label>
+      <div class="seg" id="tfsl-lang" style="margin-bottom:0">
+        <button data-l="ar" class="on" onclick="tfslSetLang('ar')">عربي</button>
+        <button data-l="en" onclick="tfslSetLang('en')">English</button>
+      </div>
+    </div>
+    <div id="tfsl-pyr" style="display:none">
+      <div style="font-weight:700;color:#1B2A4A;font-size:13px;margin:2px 0 2px">قاعدة «الحالات الجسيمة»</div>
+      <div class="muted" style="font-size:12px;margin-bottom:4px;line-height:1.8">بتتحدد آليًا من بيانات كل حالة. شيل علامة أي نوع مش عايزه يتحسب.</div>
+      <div id="tfsl-sev"></div>
+      <div id="tfsl-sevprev" class="muted" style="font-size:12.5px;margin-top:8px;font-weight:700">—</div>
     </div>
     <div class="muted" id="tfsl-prev" style="font-size:12px;margin-top:10px;line-height:1.8">—</div>
     <div style="display:flex;gap:8px;margin-top:10px">
@@ -2515,7 +2523,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     </div>
     <div class="newestblock"></div>
     <button class="primary noprint" onclick="askLang('print')">حفظ التقرير PDF</button>
-    <button class="ghost noprint" style="width:100%;margin:8px 0 12px" onclick="tfslOpen()">شريحة المقارنة الشهرية (PowerPoint)</button>
+    <button class="ghost noprint" style="width:100%;margin:8px 0 10px" onclick="tfslOpen()">شريحة المقارنة الشهرية (PowerPoint)</button>
+    <button class="ghost noprint" style="width:100%;margin:0 0 12px" onclick="tfslOpen('pyr')">هرم السلامة (بوربوينت)</button>
     <div class="stat" id="repstats"></div>
     <div id="curweek"></div>
     <div id="riskcard"></div>
@@ -2857,6 +2866,12 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <button class="ghost" style="width:100%" onclick="document.getElementById('visitfile').click()">اختر ملف السجل</button>
     <div id="imp-report" class="muted" style="margin-top:10px;line-height:1.9"></div>
   </div>
+  <div class="card" id="exp-card-sev">
+    <div class="setrow-t">قاعدة «الحالات الجسيمة» (هرم السلامة)</div>
+    <div class="muted" style="margin:4px 0 10px">دي القاعدة اللي زرار «هرم السلامة» بيعد بيها الحالات الجسيمة من بيانات كل حالة. شيل علامة أي نوع مش عايزه يتحسب. التغيير بيتحفظ على الجهاز.</div>
+    <div id="set-sev"></div>
+    <div id="set-sevprev" class="muted" style="margin-top:10px;font-weight:700;font-size:12.5px">—</div>
+  </div>
   <div class="card" id="exp-card-backup">
     <div class="setrow-t">النسخة الاحتياطية</div>
     <div class="muted" style="margin:4px 0 12px">نسخة احتياطية من كل بياناتك على الجهاز.</div>
@@ -2889,8 +2904,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k89"></script>
-<script src="cloud.js?v=20261223k89"></script>
+<script src="medterms.js?v=20261223k90"></script>
+<script src="cloud.js?v=20261223k90"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3528,6 +3543,7 @@ function tab(name,silent){
   const sub={home:'',add:'تسجيل زيارة جديدة',list:'السجل والبحث',rep:'التقارير والمعدلات',users:'حسابات الدخول',emp:'الموظفين والقائمة',exp:'الإعدادات',cloud:'السحابة والمزامنة',io:'التصدير والاستيراد'}[name];
   document.getElementById('hsub').textContent=sub;
   if(name==='home') homeFill();
+  if(name==='exp' && typeof sevPaint==='function'){ try{ sevPaint(); }catch(e){} }
   if(name==='users' && typeof refreshUsers==='function') refreshUsers();
   if(name==='list'){
     /* arriving at the register from another section starts fresh; inside one visit nothing resets */
@@ -6014,7 +6030,7 @@ function mrgReviewHtml(){
    device by PptxGenJS, which ships with the app — no service in the path, works offline. The layout
    is the one he approved: cream page, navy title, the three TF colours as columns, the total as a
    navy line, a dashed trend line, the navy band with the trend sentence, and the source line. */
-var TFSL={lang:'ar',from:'',to:''};
+var TFSL={lang:'ar',from:'',to:'',kind:'tf'};
 var TFSL_AR_M=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 var TFSL_EN_M=['January','February','March','April','May','June','July','August','September','October','November','December'];
 function tfslKey(y,m){ return y+'-'+String(m).padStart(2,'0'); }
@@ -6061,7 +6077,243 @@ function tfslFit(vals){
   var slope=den?num/den:0, icept=my-slope*mx;
   return {slope:slope, mean:my, line:vals.map(function(_,i){ return Math.round(icept+slope*i); })};
 }
-function tfslOpen(){
+/* ---------- safety pyramid: the «serious case» rule and the two-slide deck ---------- */
+var SEV_KEY='knd_sev';
+var SEV_RULES={
+  fracture:{ar:/(كسر|كسور)/,en:/fractur/,guard:/(مج|زجاج|زجاجه|كوب|كاس|cup)/,extra:/اعوجاج/},
+  amputation:{ar:/بتر/,en:/amputat/},
+  burn:{ar:/(حرق|حروق)/,deg:/(ثانيه|تانيه|ثالثه|تالته|درجه 2|درجه 3|ال2|ال3)/,en:/(burn|scald)/,endeg:/(second|third|2nd|3rd)[ -]?degree/},
+  surgery:{ar:/(عمليه|عمليات|جراحه|جراحي|جراحى)/,guard:/(غيار جراحي|غيار جراحى|غيار جراح)/,en:/(operation|surgery|surgical|operative)/,enguard:/(surgical (stitches|dressing)|stitches)/},
+  eyehead:{ar:/(عين|راس)/,need:/(حجز|عمليه|جراحه)/,en:/(eye|head)/,enneed:/(operation|surgery|surgical)/},
+  fall:{ar:/(سقوط|سقط)/,mech:/(مرتفع|سلم)/,bruise:/(كدمه|التواء|تورم)/,en:/(fall|fell)/,enmech:/(height|elevated|ladder)/,enbruise:/(bruise|sprain|swelling)/}
+};
+var SEV_LABEL={fracture:'كسور',amputation:'بتر',burn:'حروق درجة تانية أو تالتة',surgery:'عمليات جراحية',eyehead:'إصابة عين أو راس (حجز أو عملية)',fall:'سقوط من مرتفع'};
+function sevNorm(s){
+  return String(s==null?'':s).toLowerCase()
+    .replace(/[\u064B-\u0652\u0670\u0640]/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+    .replace(/[٠-٩]/g,function(d){ return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+    .replace(/\s+/g,' ');
+}
+function sevState(){
+  var d={fracture:1,amputation:1,burn:1,surgery:1,eyehead:1,fall:1};
+  try{
+    var s=JSON.parse(localStorage.getItem(SEV_KEY)||'null');
+    if(s&&typeof s==='object'){ Object.keys(d).forEach(function(k){ if(s[k]!=null) d[k]=s[k]?1:0; }); }
+  }catch(e){}
+  return d;
+}
+function sevSave(st){ try{ localStorage.setItem(SEV_KEY,JSON.stringify(st)); }catch(e){} }
+function sevHit(o,rule,on){
+  if(!on) return false;
+  var t=sevNorm(o.dx+' | '+o.det+' | '+o.tx);
+  var R=SEV_RULES[rule]; if(!R) return false;
+  if(rule==='fracture'){
+    if((R.ar.test(t)&&!R.guard.test(t))||(R.en.test(t)&&!/cup/.test(t))) return true;
+    return R.extra.test(t);
+  }
+  if(rule==='amputation') return R.ar.test(t)||R.en.test(t);
+  if(rule==='burn'){
+    if(R.ar.test(t)&&R.deg.test(t)) return true;
+    return R.en.test(t)&&R.endeg.test(t);
+  }
+  if(rule==='surgery'){
+    if((R.ar.test(t)&&!R.guard.test(t))||(R.en.test(t)&&!R.enguard.test(t))) return true;
+    return false;
+  }
+  if(rule==='eyehead') return ((R.ar.test(t)&&R.need.test(t))||(R.en.test(t)&&R.enneed.test(t)));
+  if(rule==='fall'){
+    var mech=(R.ar.test(t)&&R.mech.test(t))||(R.en.test(t)&&R.enmech.test(t));
+    if(!mech) return false;
+    var dx=sevNorm(o.dx);
+    var minor=R.bruise.test(dx)||R.enbruise.test(dx);
+    return !minor;
+  }
+  return false;
+}
+function sevHitRow(r,on){
+  var o={dx:String(r[6]==null?'':r[6]),tx:String(r[7]==null?'':r[7]),det:String(r[10]==null?'':r[10])};
+  return Object.keys(SEV_RULES).some(function(k){ return sevHit(o,k,on[k]); });
+}
+function sevPaint(){
+  var on=sevState();
+  var html=Object.keys(SEV_RULES).map(function(k){
+    return '<label style="display:flex;align-items:center;gap:9px;font-size:13.5px;padding:3px 0;cursor:pointer">'
+      +'<input type="checkbox" style="width:17px;height:17px;margin:0;flex:0 0 auto"'+(on[k]?' checked':'')
+      +' onchange="sevSet(\''+k+'\',this.checked)"><span>'+SEV_LABEL[k]+'</span></label>';
+  }).join('');
+  ['tfsl-sev','set-sev'].forEach(function(id){ var el=document.getElementById(id); if(el) el.innerHTML=html; });
+  sevPrev();
+}
+function sevSet(k,v){ var st=sevState(); st[k]=v?1:0; sevSave(st); sevPaint(); if(typeof tfslPreview==='function') tfslPreview(); }
+function sevPrev(){
+  var st=sevState(), txt='';
+  try{
+    var p=(document.getElementById('tfsldlg')&&document.getElementById('tfsldlg').classList.contains('on')&&typeof tfslPick==='function')?tfslPick():null;
+    if(!p) p=(typeof pyrDefault==='function')?pyrDefault():null;
+    if(p){ var s=pyrStats(p.from,p.to,st); txt='الحالات الجسيمة دلوقتي: <b>'+s.sev+'</b>'; }
+    else { txt='الحالات الجسيمة دلوقتي: —'; }
+  }catch(e){ txt='الحالات الجسيمة دلوقتي: —'; }
+  ['tfsl-sevprev','set-sevprev'].forEach(function(id){ var el=document.getElementById(id); if(el) el.innerHTML=txt; });
+}
+function pyrDefault(){
+  var m=tfslRange(); if(!m.length) return null;
+  return {from:m[0],to:m.length>1?m[m.length-2]:m[0]};
+}
+function pyrStats(fromK,toK,on){
+  on=on||sevState();
+  var o={total:0,tf1:0,tf2:0,tf3:0,other:0,days:0,sev:0,minor:0};
+  var rows=injReportRows(DB.i||[]);
+  rows.forEach(function(r){
+    var t=dtOf(r[4]); if(!t||isNaN(t.getTime())) return;
+    var k=tfslKey(t.getFullYear(),t.getMonth()+1);
+    if(k<fromK||k>toK) return;
+    var tf=String(r[11]==null?'':r[11]);
+    o.total++;
+    if(tf==='TF1'){ o.tf1++; o.days+=num(r[9]); }
+    else if(tf==='TF2') o.tf2++;
+    else if(tf==='TF3') o.tf3++;
+    else o.other++;
+    if(sevHitRow(r,on)) o.sev++;
+  });
+  o.minor=o.tf2+o.tf3;
+  return o;
+}
+function pyrBuild(st,opt){
+  var P=window.PptxGenJS; if(!P) throw new Error('مكتبة الشريحة مش محمّلة');
+  var pptx=new P();
+  pptx.defineLayout({name:'KND16',width:13.333,height:7.5});
+  pptx.layout='KND16';
+  var NAVY='1B2A4A', INK='45536E', GOLD='B99A55', PAGE='F8F4EB', MUTED='7A7365', FAINT='E7DFC9', BLUE='8CA0B8';
+  var cx=6.667;
+  var src='سجل إصابات العمل · عيادة قنديل · '+(opt.yearLabel||'');
+  var note1='الحالات الجسيمة ليست خانة مستقلة: هي جزء من LTI وتصنيف الإسعاف الأولي';
+  var note2='عرض الأعمدة توضيحي وليس بمقياس الأعداد';
+  var H=0.82, Y0=1.66, W5=[3.9,5.0,6.1,7.2,8.3];
+  var adjOf=function(w,apex){ return apex?Math.round((w/2)/H*100000):Math.round(0.55/H*100000); };
+  var slideAdjs=[];
+  function head(s,title,sub){
+    s.background={color:PAGE};
+    s.addText([{text:title,options:{fontSize:30,bold:true,color:NAVY,fontFace:'Arial',rtlMode:true}}],
+      {x:0.75,y:0.34,w:11.833,h:0.58,align:'right',rtlMode:true,margin:0,valign:'middle'});
+    s.addText([{text:sub,options:{fontSize:14,color:INK,fontFace:'Arial',rtlMode:true}}],
+      {x:0.75,y:0.94,w:11.833,h:0.3,align:'right',rtlMode:true,margin:0,valign:'middle'});
+    s.addShape(pptx.ShapeType.rect,{x:0.75,y:1.34,w:11.833,h:0.008,fill:{color:'E2DAC6'},line:{color:'E2DAC6',width:0}});
+    s.addShape(pptx.ShapeType.rect,{x:10.983,y:1.324,w:1.6,h:0.028,fill:{color:GOLD},line:{color:GOLD,width:0}});
+  }
+  function foot(s){
+    s.addText([{text:note1,options:{fontSize:11,color:INK,fontFace:'Arial',rtlMode:true}}],
+      {x:0.75,y:5.98,w:11.833,h:0.26,align:'right',rtlMode:true,margin:0,valign:'middle'});
+    s.addText([{text:note2,options:{fontSize:11,color:MUTED,fontFace:'Arial',rtlMode:true}}],
+      {x:0.75,y:6.26,w:11.833,h:0.26,align:'right',rtlMode:true,margin:0,valign:'middle'});
+    s.addText([{text:src,options:{fontSize:10,color:MUTED,fontFace:'Arial',rtlMode:true}}],
+      {x:0.75,y:6.56,w:11.833,h:0.24,align:'right',rtlMode:true,margin:0,valign:'middle'});
+  }
+  function band(s,top,w,fill,ink,name,en,val,valSize,flip,apex){
+    slideAdjs[slideAdjs.length-1].push(adjOf(w,apex));
+    s.addShape(pptx.ShapeType.trapezoid,{x:cx-w/2,y:top,w:w,h:H,rotate:flip?180:0,
+      fill:{color:fill},line:{color:fill,width:0}});
+    var runs,bw=w-0.2;
+    if(apex){
+      bw=w*0.56;
+      runs=[{text:name,options:{fontSize:11,bold:true,color:ink,fontFace:'Arial',rtlMode:true,breakLine:true}},
+            {text:en||'',options:{fontSize:8,color:ink,fontFace:'Arial',rtlMode:true,breakLine:true}},
+            {text:val||'',options:{fontSize:13,bold:true,color:ink,fontFace:'Arial',rtlMode:true}}];
+    }else{
+      var p1={text:name+(en?' ('+en+')':''),options:{fontSize:12.5,bold:true,color:ink,fontFace:'Arial',rtlMode:true,breakLine:!!val}};
+      runs=val?[p1,{text:val,options:{fontSize:valSize||17,bold:true,color:ink,fontFace:'Arial',rtlMode:true}}]:[p1];
+    }
+    s.addText(runs,{x:cx-bw/2,y:top,w:bw,h:H,align:'center',margin:0,valign:'middle'});
+  }
+  slideAdjs.push([]);
+  var s1=pptx.addSlide();
+  head(s1,'هرم السلامة','هرم كونوكو فيليبس · '+opt.range);
+  band(s1,Y0+0*H,W5[0],NAVY,PAGE,'الحالات الجسيمة','Serious injuries',st.sev+' حالة');
+  band(s1,Y0+1*H,W5[1],GOLD,NAVY,'انقطاع عن العمل','LTI · TF1',st.tf1+' حالة · '+st.days+' يوم',15);
+  band(s1,Y0+2*H,W5[2],BLUE,NAVY,'إصابات بسيطة / إسعاف أولي','TF2 + TF3',st.minor+' حالة');
+  band(s1,Y0+3*H,W5[3],FAINT,MUTED,'حوادث كادت تقع','Near Miss','لا توجد بيانات',12);
+  band(s1,Y0+4*H,W5[4],FAINT,MUTED,'سلوكيات غير آمنة','Unsafe Acts','لا توجد بيانات',12);
+  foot(s1);
+  slideAdjs.push([]);
+  var s2=pptx.addSlide();
+  head(s2,'مثلث بيرد (مقلوب)','نموذج بيرد · '+opt.range);
+  band(s2,Y0+0*H,W5[4],FAINT,MUTED,'سلوكيات غير آمنة','Unsafe Acts','لا توجد بيانات',12,true);
+  band(s2,Y0+1*H,W5[3],FAINT,MUTED,'حوادث كادت تقع','Near Miss','لا توجد بيانات',12,true);
+  band(s2,Y0+2*H,W5[2],FAINT,MUTED,'تلف ممتلكات','Property Damage','لا توجد بيانات',12,true);
+  band(s2,Y0+3*H,W5[1],BLUE,NAVY,'إصابات بسيطة / إسعاف أولي','TF2 + TF3',st.minor+' حالة',17,true);
+  band(s2,Y0+4*H,W5[0],NAVY,PAGE,'الحالات الجسيمة','Serious injuries',st.sev+' حالة',13,true,true);
+  s2.addShape(pptx.ShapeType.roundRect,{x:0.6,y:4.5,w:3.3,h:1.2,rectRadius:0.06,fill:{color:GOLD},line:{color:GOLD,width:0}});
+  s2.addText([
+    {text:'انقطاع عن العمل (LTI · TF1)',options:{fontSize:11.5,bold:true,color:NAVY,fontFace:'Arial',rtlMode:true,breakLine:true}},
+    {text:st.tf1+' حالة · '+st.days+' يوم انقطاع',options:{fontSize:12,bold:true,color:NAVY,fontFace:'Arial',rtlMode:true,breakLine:true}},
+    {text:'ليست خانة في نموذج بيرد',options:{fontSize:9.5,color:'5A4A22',fontFace:'Arial',rtlMode:true}}],
+    {x:0.7,y:4.5,w:3.1,h:1.2,align:'center',rtlMode:true,margin:0,valign:'middle'});
+  foot(s2);
+  /* the slope of every band lives in the shape's own adjustment value, written after the build */
+  function patch(xml,slideIdx){
+    var list=slideAdjs[slideIdx]||[], k=0, last=0, res='', m;
+    var re=/<a:prstGeom prst="trapezoid"><a:avLst><\/a:avLst><\/a:prstGeom>/g;
+    while((m=re.exec(xml))!==null){
+      res+=xml.slice(last,m.index);
+      res+='<a:prstGeom prst="trapezoid"><a:avLst><a:gd name="adj" fmla="val '+(list[k++]||adjOf(W5[0]))+'"/></a:avLst></a:prstGeom>';
+      last=m.index+m[0].length;
+    }
+    return res+xml.slice(last);
+  }
+  return {pptx:pptx, patchXml:patch, slideCount:2};
+}
+
+function tfslModePaint(){
+  var pyr=(TFSL.kind==='pyr');
+  var tEl=document.getElementById('tfsl-title'); if(tEl) tEl.textContent=pyr?'هرم السلامة (بوربوينت)':'شريحة المقارنة الشهرية';
+  var hEl=document.getElementById('tfsl-hint'); if(hEl) hEl.textContent=pyr
+    ? 'شريحتين: هرم كونوكو فيليبس، ومثلث بيرد مقلوب. الأرقام بقاعدة التقرير: نفس الموظف في نفس اليوم يُحسب حالة واحدة (مش عدد الصفوف الخام).'
+    : 'الأرقام بقاعدة التقرير: نفس الموظف في نفس اليوم يُحسب حالة واحدة (مش عدد الصفوف الخام).';
+  var lw=document.getElementById('tfsl-langwrap'); if(lw) lw.style.display=pyr?'none':'';
+  var pb=document.getElementById('tfsl-pyr'); if(pb) pb.style.display=pyr?'':'none';
+  var go=document.getElementById('tfsl-go'); if(go) go.textContent=pyr?'اعمل هرم السلامة':'اعمل الشريحة';
+  if(pyr) sevPaint();
+}
+async function pyrMake(p){
+  var st=pyrStats(p.from,p.to,sevState());
+  if(!st.total){ toast('الفترة دي مفيش فيها حالات'); return; }
+  var btn=document.getElementById('tfsl-go'); if(btn){ btn.disabled=true; btn.textContent='بيتعمل…'; }
+  try{
+    var ok=await ensurePptx();
+    if(!ok) throw new Error('ملف المكتبة مش موجود على الجهاز');
+    var y1=p.from.slice(0,4), y2=p.to.slice(0,4);
+    var built=pyrBuild(st,{range:tfslRangeText(p.from,p.to,false),yearLabel:(y1===y2?y1:y1+'–'+y2)});
+    var b64=await built.pptx.write({outputType:'base64'});
+    /* the slope of every band is written into its own slide's XML after the build; a viewer that
+       ignores the adjustment still draws the band, just at the shape's default slope */
+    if(built.patchXml && window.JSZip){
+      try{
+        var zip=await window.JSZip.loadAsync(b64,{base64:true});
+        var changed=false;
+        var names=Object.keys(zip.files).filter(function(n){ return /^ppt\/slides\/slide\d+\.xml$/.test(n); })
+          .sort(function(a,b){ return (+a.replace(/\D+/g,''))-(+b.replace(/\D+/g,'')); });
+        for(var zi=0;zi<names.length;zi++){
+          var x0=await zip.file(names[zi]).async('string');
+          var x1=built.patchXml(x0,zi);
+          if(x1!==x0){ zip.file(names[zi],x1); changed=true; }
+        }
+        if(changed) b64=await zip.generateAsync({type:'base64'});
+      }catch(e){}
+    }
+    var bin=atob(b64), arr=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    var nm='Safety-Pyramid-'+p.from+'-'+(y1===y2?p.to.slice(5,7):p.to)+'.pptx';
+    download(new Blob([arr],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}), nm);
+    toast('هرم السلامة اتنزل — '+st.total+' حالة · جسيمة '+st.sev);
+    tfslClose();
+  }catch(e){
+    toast('مش قادر أعمل هرم السلامة: '+String((e&&e.message)||e));
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent='اعمل هرم السلامة'; }
+  }
+}
+function tfslOpen(kind){
+  TFSL.kind=(kind==='pyr')?'pyr':'tf';
   if(!canWrite() && !canSee('inj')){ toast('الحساب ده مش شايف سجل الإصابات'); return; }
   var months=tfslRange(); if(!months.length){ toast('مفيش حالات في السجل'); return; }
   var fs=document.getElementById('tfsl-from'), ts=document.getElementById('tfsl-to');
@@ -6074,6 +6326,7 @@ function tfslOpen(){
   fs.value=months[0];
   ts.value=months.length>1?months[months.length-2]:months[0];
   TFSL.from=fs.value; TFSL.to=ts.value;
+  tfslModePaint();
   tfslLangPaint();
   tfslPreview();
   var d=document.getElementById('tfsldlg'); if(d) d.classList.add('on');
@@ -6095,6 +6348,12 @@ function tfslPick(){
 function tfslPreview(){
   var p=tfslPick(); var el=document.getElementById('tfsl-prev'); if(!el) return;
   if(!p){ el.textContent='—'; return; }
+  if(TFSL.kind==='pyr'){
+    var ps=pyrStats(p.from,p.to,sevState());
+    el.innerHTML='هتطلع شريحتين · <b>'+ps.total+'</b> حالة · TF1 <b>'+ps.tf1+'</b> · TF2 <b>'+ps.tf2+'</b> · TF3 <b>'+ps.tf3+'</b> · <b>'+ps.days+'</b> يوم انقطاع · جسيمة <b>'+ps.sev+'</b>';
+    sevPrev();
+    return;
+  }
   var ser=tfslSeries(p.from,p.to);
   var tot=ser.reduce(function(a,x){ return a+x.total; },0);
   var en=(TFSL.lang==='en');
@@ -6346,6 +6605,7 @@ function tfslBuild(ser,en){
 }
 async function tfslMake(){
   var p=tfslPick(); if(!p){ toast('اختار الشهرين'); return; }
+  if(TFSL.kind==='pyr'){ await pyrMake(p); return; }
   var ser=tfslSeries(p.from,p.to);
   if(!ser.length){ toast('مفيش شهور في الفترة دي'); return; }
   var total=ser.reduce(function(a,x){ return a+x.total; },0);
@@ -11288,7 +11548,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k89';
+var BUILD='20261223k90';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
