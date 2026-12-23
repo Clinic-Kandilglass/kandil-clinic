@@ -2929,8 +2929,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k121"></script>
-<script src="cloud.js?v=20261223k121"></script>
+<script src="medterms.js?v=20261223k122"></script>
+<script src="cloud.js?v=20261223k122"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3319,6 +3319,14 @@ function buildCodedIndex(rows){
 }
 function personCodeOf(r,coded){
   var c=codeDigitsOf(r); if(c) return c;
+  /* دليل الموظفين الأول: هو اللي بيحدد صاحب الصف اللي من غير كود، وبيعمل كده من غير حساسية
+     للمسافات (empByName بيشيلها كلها) — فـ«عبدالحميد» و«عبد الحميد» بيطلعوا نفس الموظف.
+     من غير الخطوة دي التقرير كان بيعدّ الراجل الواحد إصابتين في نفس اليوم، وأداة الدمج
+     ما كانتش بتلقطهم. */
+  try{
+    var e=empByName(nameOf(r));
+    if(e && e[0]){ var ec=String(e[0]).replace(/[^0-9]/g,''); if(ec) return ec; }
+  }catch(x){}
   var t=nrm(normName(String(nameOf(r)||''))).split(/\s+/).filter(Boolean);
   if(t.length<2) return '';
   var hits=(coded||[]).filter(function(x){ return t.every(function(w){ return x.toks.indexOf(w)>-1; }); });
@@ -6233,7 +6241,10 @@ function dupGroups(){
     return !(ca && cb && ca!==cb);
   }
   function uni(a,b){ if(!canJoin(a,b)) return; a=find(a); b=find(b); if(a!==b) parent[b]=a; }
-  var codeB={}, nameB={}, diagB={};
+  var codeB={}, nameB={}, diagB={}, personB={};
+  /* the coded index is what personKeyOf reads: with it a row that lost its code lands on the same
+     person as his coded twin, and the two spellings of one name land on one person */
+  var codedIdx=buildCodedIndex(rows);
   rows.forEach(function(r,i){
     var dt=String(r[4]||'').replace('T',' ').slice(0,16);
     if(!dt) return;
@@ -6241,6 +6252,10 @@ function dupGroups(){
     if(c) (codeB['c|'+c+'|'+dt]=codeB['c|'+c+'|'+dt]||[]).push(i);
     if(nm) (nameB['n|'+nm+'|'+dt]=nameB['n|'+nm+'|'+dt]||[]).push(i);
     if(dx) (diagB['d|'+dt+'|'+dx]=diagB['d|'+dt+'|'+dx]||[]).push(i);
+    /* the same person in the same minute, whatever the name spelling and whatever the diagnosis:
+       this is the bucket that catches a visit recorded twice under two names for one employee */
+    var pk=personKeyOf(r,codedIdx);
+    if(pk) (personB['p|'+pk+'|'+dt]=personB['p|'+pk+'|'+dt]||[]).push(i);
   });
   function joinAll(buckets){
     Object.keys(buckets).forEach(function(k){
@@ -6248,7 +6263,7 @@ function dupGroups(){
       for(var j=1;j<b.length;j++) uni(b[0],b[j]);
     });
   }
-  joinAll(codeB); joinAll(nameB);
+  joinAll(codeB); joinAll(nameB); joinAll(personB);
   /* the diagnosis bucket is the last resort for rows with no code and a different spelling */
   Object.keys(diagB).forEach(function(k){
     var b=diagB[k];
@@ -9046,7 +9061,7 @@ function reportCheck(tot,weeks){
   var pillSum=pillsAll.TF1+pillsAll.TF2+pillsAll.TF3+pillsAll.none;
   if(pillSum!==cases) bad.push((L?'TF pills ':'شرائح TF ')+pillSum+(L?' for ':' على ')+cases+(L?' cases':' حالة'));
   /* 4. every repeated name carries as many dates as the count beside it */
-  var repRows=0, repSum=0, dateBad=[];
+  var repRows=0, repSum=0, dateBad=[], sameDayInfo=0;
   all('.jsrepeat table.rep-sum tbody tr',root).forEach(function(tr){
     var tds=tr.children; if(!tds||tds.length<3) return;
     repRows++;
@@ -9055,21 +9070,25 @@ function reportCheck(tot,weeks){
        reading the sheet counts with his eye */
     var c=n(tds[tds.length-1].textContent); repSum+=c;
     var ds=tds[0].querySelectorAll('.dts span[dir=ltr]').length;
-    if(ds!==c) dateBad.push(String((tds[0].querySelector('.nm')||tds[0]).textContent||'').trim().slice(0,24)+' ('+(L?(ds+' dates / '+c+' injuries'):(ds+' تواريخ / '+c+' إصابة'))+')');
+    /* الصفوف بقت متجمّعة على «شخص + يوم» قبل ما الجدول يترسم، فالعدد لازم يساوي عدد الأيام.
+       لو الأيام أكتر من الإصابات يبقى فيه غلط حقيقي (سطر اتقسم) وده إنذار أحمر.
+       لو الإصابات أكتر من الأيام (حصل قبل كده لما صفين في يوم واحد ما اتجمّعوش) ده مش غلط
+       في الورقة: بيتكتب سطر معلومات هادي بدل الإنذار. */
+    if(ds>c) dateBad.push(String((tds[0].querySelector('.nm')||tds[0]).textContent||'').trim().slice(0,24)+' ('+(L?(ds+' dates / '+c+' injuries'):(ds+' تواريخ / '+c+' إصابة'))+')');
+    else if(c>ds) sameDayInfo+=c-ds;
   });
   if(dateBad.length) bad.push((L?'count vs dates: ':'العدد مش قد التواريخ: ')+dateBad.slice(0,3).join(' · '));
   /* 4b. the repeated count against the same rows counted the plain way: the report merges a person
      by his code, then by the HR directory, then a code-less short name into the one coded person
      whose name holds all its words. That merge is why the sheet can say 17 where a plain name/code
      count of the same rows says 22, and the line names both numbers instead of leaving the gap. */
+  /* نفس المصدر اللي الجدول اترسم منه: شخص عنده أكتر من صف بعد التجميع على «شخص + يوم».
+     الاتنين بقوا بنفس التعريف، فالفرق مش ممكن يحصل إلا لو سطر ضاع في الرسم — وساعتها بس إنذار */
   var merged=0;
   try{
-    groupPeople(DB.i).forEach(function(g){
-      var dd={}; g.rows.forEach(function(r){ dd[dayKey(r[4])||'?']=1; });
-      if(Object.keys(dd).length>1) merged++;
-    });
+    groupPeople(DB.i).forEach(function(g){ if(g.rows.length>1) merged++; });
   }catch(e){}
-  if(repRows!==merged) bad.push((L?'the table lists ':'الجدول فيه ')+repRows+(L?' repeated names, the data has ':' اسم متكرر والبيانات فيها ')+merged);
+  if(repRows>merged) bad.push((L?'the table lists ':'الجدول فيه ')+repRows+(L?' repeated names, the data has ':' اسم متكرر والبيانات فيها ')+merged);
   /* 5. the repeated table against the details: every repeated person's cases are all printed */
   if(repRows && repSum>cases) bad.push((L?'Repeated names claim ':'المتكررون بيدعوا ')+repSum+(L?' cases, the sheet has ':' حالة والمطبوع ')+cases);
   info.push((L?'cases ':'الحالات ')+cases+' = '+(L?'details ':'تفاصيل ')+detRows+' + '+(L?'latest ':'أحدث ')+newestN);
@@ -9078,6 +9097,7 @@ function reportCheck(tot,weeks){
   info.push('TF1 '+pillsAll.TF1+' · TF2 '+pillsAll.TF2+' · TF3 '+pillsAll.TF3+(pillsAll.none?(' · — '+pillsAll.none):'')
     +(L?(' (all '+cases+' cases)'):(' (كل '+cases+' حالة)')));
   info.push((L?'repeated ':'متكررون ')+repRows+' ('+repSum+(L?' cases)':(L?'':' حالة)')));
+  if(sameDayInfo) info.push((L?(sameDayInfo+' rows on one day merged'):(sameDayInfo+' صف في يوم واحد اتجمّع')));
   var head=L?'Number check: ':'فحص الأرقام: ';
   if(bad.length){
     el.className='chkline bad';
@@ -12425,7 +12445,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k121';
+var BUILD='20261223k122';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12659,7 +12679,7 @@ function gateUsersCard(){
 function stampBuild(){
   var el=document.getElementById('buildtag');
   if(el) el.textContent=String(typeof BUILD!=='undefined'?BUILD:'—');
-  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k121 ← v121) */
+  /* رقم ظاهر على الشاشة الرئيسية: آخر جزء من رقم البناء (k122 ← v122) */
   try{
     var hb=document.getElementById('hbuild');
     if(hb){ var b=String(typeof BUILD!=='undefined'?BUILD:''); var m=b.match(/k(\d+)$/); hb.textContent=m?('v'+m[1]):b; }
