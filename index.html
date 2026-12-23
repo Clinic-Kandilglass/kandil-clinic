@@ -2917,8 +2917,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k102"></script>
-<script src="cloud.js?v=20261223k102"></script>
+<script src="medterms.js?v=20261223k104"></script>
+<script src="cloud.js?v=20261223k104"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5727,7 +5727,7 @@ function tfWhy(r,shown){
    another device already classified. This is his hand on it — the choice is remembered (DB.tfm) and
    the automatic rule leaves it alone from then on. */
 function csSetTF(v){
-  var r=CS.row; if(!r) return;
+  var r=csRow(); if(!r) return;
   if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
   if(v==='auto'){
     try{
@@ -5764,6 +5764,19 @@ function csLeaveHtml(per){
       +'<span dir="ltr">'+(Number(p.days||0)||0)+'</span></div>';
   });
   return h;
+}
+/* الصف اللي الشاشة شغالة عليه، بيتجاب بالمعرّف كل مرة: المزامنة بتبدّل صفوف DB.i بصفوف جديدة
+   من السحابة، فالكائن اللي اتفتحت بيه الشاشة ممكن ما يبقاش هو اللي السجل بيعرضه. الحفظ على الكائن
+   القديم كان بيضيع: القيم تتكتب في صف مش موجود في السجل، والسجل يفضل فاضي. */
+function csRow(){
+  var r=CS.row; if(!r) return null;
+  var id=String(r[13]==null?'':r[13]); if(!id) return r;
+  var pools=[DB.i||[],DB.p||[]];
+  for(var p=0;p<pools.length;p++){
+    var arr=pools[p];
+    for(var i=0;i<arr.length;i++){ if(arr[i] && String(arr[i][13])===id){ CS.row=arr[i]; return arr[i]; } }
+  }
+  return r;
 }
 function csRender(){
   var r=CS.row; if(!r) return;
@@ -5901,7 +5914,7 @@ function sevPick(v){
 function sevPickReset(){ sevPick(''); }
 /* تغيير «حادث جسيم» من داخل الحالة: بيتحفظ على طول وبيتزامن، زي أي تعديل في الحالة */
 function csSetSev(v){
-  var r=CS.row; if(!r) return;
+  var r=csRow(); if(!r) return;
   if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
   var want=String(v||'');
   var noteEl=document.getElementById('cs-sevnote');
@@ -5948,7 +5961,7 @@ function csArmGuards(r){
 function csRetryLoad(){ if(CS.row) csRender(); }
 /* رجوع القيم اللي كانت قبل آخر حفظ، لو الحفظ مسح حاجة بالغلط */
 function csRestorePrev(){
-  var r=CS.row; if(!r || !r[13]) return;
+  var r=csRow(); if(!r || !r[13]) return;
   if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
   var pv=DB.csPrev&&DB.csPrev[String(r[13])];
   if(!pv||!pv.v) return;
@@ -5977,7 +5990,7 @@ async function saveCaseEdits(){
   if(CS.busy || !CS.row) return;
   if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
   if(CS.loadFail){ toast('الشاشة ما اتحملتش — اقفلها وافتحها تاني قبل الحفظ'); return; }
-  var r=CS.row;
+  var r=csRow();
   /* the date field only exists for a case that has no date. An impossible date is refused here
      exactly as the form refuses it; an empty box just leaves the case without a date. */
   var wEl=document.getElementById('cs-when');
@@ -5988,7 +6001,14 @@ async function saveCaseEdits(){
   var hs=document.getElementById('cs-hosp'), hd=document.getElementById('cs-hdiag'), hp=document.getElementById('cs-hproc');
   var dgEl=document.getElementById('cs-diag');
   var f0=document.getElementById('f-absstart'), d0=document.getElementById('f-leave');
-  if(d0 && (Number(d0.value||0)||0)>0 && f0 && !f0.value){ toast('اكتب تاريخ أول انقطاع'); return; }
+  /* مدة إجازة من غير تاريخ بداية مش سبب لرفض الحفظ: الانقطاع بيبدأ من تاريخ الإصابة، فالتاريخ
+     بيتحط لوحده. الرفض بيفضل بس لو الحالة نفسها من غير تاريخ إصابة. قبل كده كان بيوقف الحفظ كله،
+     فأي حاجة تانية مكتوبة في الشاشة — زي تشخيص المستشفى وإجراؤه — كانت بتضيع مع الرفض. */
+  if(d0 && (Number(d0.value||0)||0)>0 && f0 && !f0.value){
+    var _dd=String(r[4]==null?'':r[4]).slice(0,10);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(_dd)) f0.value=dmyOf(_dd);
+    else { toast('اكتب تاريخ أول انقطاع'); return; }
+  }
   lvFillDates();
   var list=lvList();
   /* فترات الإجازة: قايمة فاضية من غير أي لمس معناها الشاشة ما حمّلتش، مش إنه شالها */
@@ -11906,7 +11926,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k102';
+var BUILD='20261223k104';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
