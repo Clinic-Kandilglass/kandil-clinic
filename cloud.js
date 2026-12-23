@@ -1161,6 +1161,22 @@ window.Cloud=(function(){
     var rows=await api('/rest/v1/clinic_med_term?select=ar,en&limit=5000');
     return rows||[];
   }
+  /* قاموس الأسماء اللي المستخدم بيصلّحه بنفسه من نافذة الشريحة: الاسم العربي -> التهجئة الإنجليزية.
+     بيتقرأ بعد الدخول عشان التهجئة اللي اتحفظت على جهاز تبان على كل الأجهزة. */
+  async function nameTranslations(){
+    var rows=await api('/rest/v1/name_translation?select=name_ar,name_en&limit=5000');
+    return rows||[];
+  }
+  async function saveNameTranslations(list){
+    var uid=(S&&S.uid)||null;
+    var rows=(list||[]).map(function(x){
+      return {name_ar:String(x.ar==null?'':x.ar).trim(), name_en:String(x.en==null?'':x.en).trim(), updated_by:uid};
+    }).filter(function(x){ return x.name_ar && x.name_en; });
+    if(!rows.length) return 0;
+    await api('/rest/v1/name_translation?on_conflict=name_ar',{method:'POST',
+      headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
+    return rows.length;
+  }
   async function wipeImported(){
     // only rows that an import created; anything entered by hand is left alone
     await api('/rest/v1/clinic_case?import_batch=not.is.null',{method:'DELETE'});
@@ -1176,6 +1192,7 @@ window.Cloud=(function(){
           phoneSync:function(){ return PHONE_COL; },
   pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, deleteUser:deleteUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, hardDelete:hardDelete, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, listCasesSince:listCasesSince, deletedSince:deletedSince, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           medTerms:medTerms,
+          nameTranslations:nameTranslations, saveNameTranslations:saveNameTranslations,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
           mapCaseType:mapCaseType, typeReport:typeReport, lastBatch:lastBatch, setLastBatch:setLastBatch,
           toRow:toRow, toRecord:toRecord, friendly:friendly,

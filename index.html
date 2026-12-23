@@ -450,6 +450,16 @@ html,body{overscroll-behavior-y:contain}
 .langdlg{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(16,32,64,.45);display:none;align-items:center;justify-content:center;z-index:10000;padding:18px}
 .langdlg.on{display:flex}
 .langbox{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:330px;max-height:84vh;overflow:auto;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+.nmbox{max-width:440px}
+.nmlist{max-height:42vh;overflow:auto;margin:4px 0 8px;padding:2px}
+.nmrow{margin-bottom:9px}
+.nmname{font-size:12.5px;color:#1f3864;font-weight:700;line-height:1.55;margin-bottom:3px;word-break:break-word}
+.nmcode{font-weight:400;color:#8a7f66;font-size:11px}
+.nmin{width:100%;box-sizing:border-box;border:1px solid #d5deec;border-radius:9px;padding:9px 10px;font-size:13px;
+  font-family:inherit;direction:ltr;text-align:left;color:#12233f;background:#fff}
+.nmin:focus{outline:none;border-color:#1f3864;box-shadow:0 0 0 3px rgba(31,56,100,.12)}
+.nmhint{font-size:11px;color:#7a879e;line-height:1.65;margin-bottom:8px}
+.nmerr{font-size:11.5px;color:#a0442a;line-height:1.6;margin-bottom:6px;display:none}
 body.dlgopen{overflow:hidden}
 .langt{font-weight:700;color:#1f3864;margin-bottom:4px;text-align:center;font-size:16px}
 .langh{font-size:12px;color:#7a879e;text-align:center;margin-bottom:10px}
@@ -1811,12 +1821,18 @@ tbody tr{transition:background-color .15s ease}
   </div>
 </div>
 <div id="nmdlg" class="langdlg noprint" onclick="if(event.target===this)nmCancel()">
-  <div class="langbox">
+  <div class="langbox nmbox">
     <div class="langt">أسماء مش في القاموس</div>
-    <div class="langh" id="nmmsg" style="line-height:1.9"></div>
+    <div class="langh" id="nmmsg" style="line-height:1.7">التهجئة اللي تحت مقترحة — صحّحها لو محتاجة، و«احفظ» هيحفظها في القاموس على السيرفر.</div>
+    <div class="nmlist" id="nmlist"></div>
+    <div class="nmerr" id="nmerr"></div>
+    <div class="nmhint" id="nmhint">اللي هتحفظه بيتحفظ في القاموس على السيرفر، فبعد كده بيتقرأ على أي جهاز من غير ما يسأل تاني.</div>
     <div style="display:flex;gap:8px">
-      <button class="primary" style="flex:1;margin:0" onclick="nmProceed()">كمّل بالتحويل الصوتي</button>
-      <button class="ghost" style="flex:1" onclick="nmCancel()">رجّع</button>
+      <button class="primary" id="nmsave" style="flex:1;margin:0" onclick="nmSave()">احفظ الأسماء وأكمل</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="ghost" style="flex:1;margin:0" onclick="nmProceed()">كمّل بالتحويل الصوتي</button>
+      <button class="ghost" style="flex:1;margin:0" onclick="nmCancel()">رجّع</button>
     </div>
   </div>
 </div>
@@ -2930,8 +2946,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k142"></script>
-<script src="cloud.js?v=20261223k142"></script>
+<script src="medterms.js?v=20261223k143"></script>
+<script src="cloud.js?v=20261223k143"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6515,6 +6531,21 @@ var SEV_LABEL={amput:'أي بتر',burn3:'حرق من الدرجة التالت�
    جوه التطبيق، عشان اللي يشوف الشريحة يلاقي نفس الحاجة على الشاشة */
 /* التهجئة الإنجليزية للأسماء في شريحة المقارنة: قاموس ثابت راجعه حمادة بنفسه.
    البحث بالكود أولاً، وبعدين بالاسم العربي، وبعدها بالاسم المخزَّن — مفيش أي تهجئة آلية. */
+/* التهجئة اللي حمادة حفظها بنفسه من نافذة الشريحة، مفتاحها الاسم بعد التطبيع.
+   دي بتغلب القاموس المكتوب في الملف، وبتتقرأ من السيرفر عند الدخول فتشتغل على أي جهاز. */
+var NM_USER={};
+function nmUserKey(nm){ return tfslNormName(nm); }
+function nmUserEn(nm){
+  try{ var k=nmUserKey(nm); return (k&&NM_USER[k])?String(NM_USER[k]):''; }catch(e){ return ''; }
+}
+function nmUserSet(nm,en){
+  var k=nmUserKey(nm), v=String(en==null?'':en).trim();
+  if(!k || !v) return false;
+  NM_USER[k]=v;
+  try{ DB.en=DB.en||{}; DB.en.n=DB.en.n||{}; DB.en.n[String(nm)]=v; }catch(e){}
+  try{ _namesBuilt=false; _nameKeys=null; _nameRe=null; }catch(e){}
+  return true;
+}
 var TFSL_NAMES=[
   {code:'4471', ar:'محمود عبد العال', en:'Mahmoud Abdel Aal'},
   {code:'', ar:'عبد الرحمن محمد السيد', en:'Abdelrahman Mohamed Elsayed'},
@@ -6554,6 +6585,9 @@ function tfslNormName(v){
 }
 function tfslNameFor(c){
   var nm=String(c&&c.name==null?'':(c?c.name:'')), code=String(c&&c.code==null?'':(c?c.code:'')).trim();
+  /* التهجئة اللي المستخدم كتبها بنفسه بتيجي قبل أي حاجة: هي الصح عنده */
+  var uen=nmUserEn(nm);
+  if(uen) return {ar:nm, en:uen, unknown:false, latinOnly:false};
   var hit=null,i,e;
   if(code) for(i=0;i<TFSL_NAMES.length;i++){ e=TFSL_NAMES[i]; if(e.code&&e.code===code){ hit=e; break; } }
   if(!hit){
@@ -7614,23 +7648,92 @@ function tfslUnknownNames(ser){
   }
   return out;
 }
-var NM_RES=null;
+var NM_RES=null, NM_LIST=[];
+function nmClose(){ var d=document.getElementById('nmdlg'); if(d) d.classList.remove('on'); }
 function nmShow(list){
   return new Promise(function(resolve){
-    var d=document.getElementById('nmdlg'), box=document.getElementById('nmmsg');
+    var d=document.getElementById('nmdlg'), box=document.getElementById('nmlist'), err=document.getElementById('nmerr');
     if(!d||!box){ resolve(true); return; }
-    NM_RES=resolve;
-    box.innerHTML=list.map(function(x){
-      return '• '+esc(x.name)+(x.code?(' — كود '+esc(x.code)):' — من غير كود')
-        +'<span style="color:#8a7f66"> (هيتكتب: '+esc(x.en)+')</span>';
-    }).join('<br>')
-      +'<br><br>الأسماء دي مش في قاموس الأسماء. لو كمّلت، هتتكتب في الإنجليزي بتحويل صوتي تقريبي — '
-      +'مش مضمون. الأفضل تقولي الأسماء دي وأنا أضيفها بالتهجئة الصح.';
+    NM_RES=resolve; NM_LIST=list||[];
+    box.innerHTML=NM_LIST.map(function(x,i){
+      return '<div class="nmrow"><div class="nmname">'+esc(x.name)
+        +(x.code?' <span class="nmcode">— كود '+esc(x.code)+'</span>':'')
+        +'</div><input class="nmin" id="nmin'+i+'" dir="ltr" spellcheck="false" autocomplete="off" '
+        +'value="'+esc(x.en||'')+'"></div>';
+    }).join('');
+    if(err){ err.style.display='none'; err.textContent=''; }
+    var sv=document.getElementById('nmsave'), hint=document.getElementById('nmhint');
+    var w=false; try{ w=canWrite(); }catch(e){ w=false; }
+    if(sv){
+      sv.disabled=false; sv.textContent='احفظ الأسماء وأكمل';
+      sv.style.display=w?'':'none';
+    }
+    if(hint) hint.textContent=w
+      ? 'اللي هتحفظه بيتحفظ في القاموس على السيرفر، فبعد كده بيتقرأ على أي جهاز من غير ما يسأل تاني.'
+      : 'الحساب ده للعرض بس، فمش هينفع يحفظ في القاموس — «كمّل بالتحويل الصوتي» بيكمّل من غير حفظ.';
     d.classList.add('on');
+    setTimeout(function(){ var f=document.getElementById('nmin0'); if(f){ try{ f.focus(); }catch(e){} } },80);
   });
 }
-function nmProceed(){ var d=document.getElementById('nmdlg'); if(d) d.classList.remove('on'); if(NM_RES){ var r=NM_RES; NM_RES=null; r(true); } }
-function nmCancel(){ var d=document.getElementById('nmdlg'); if(d) d.classList.remove('on'); if(NM_RES){ var r=NM_RES; NM_RES=null; r(false); } }
+function nmRead(){
+  var out=[], bad=-1;
+  for(var i=0;i<NM_LIST.length;i++){
+    var el=document.getElementById('nmin'+i);
+    var v=el?String(el.value||'').trim():'';
+    if(!v && bad<0) bad=i;
+    out.push({ar:NM_LIST[i].name, en:v, code:NM_LIST[i].code});
+  }
+  return {rows:out, bad:bad};
+}
+async function nmSave(){
+  var r=nmRead(), err=document.getElementById('nmerr');
+  if(r.bad>=0){
+    if(err){ err.textContent='اكتب التهجئة الإنجليزية لكل اسم، أو اضغط «كمّل بالتحويل الصوتي».'; err.style.display='block'; }
+    var f0=document.getElementById('nmin'+r.bad); if(f0){ try{ f0.focus(); }catch(e){} }
+    return;
+  }
+  var btn=document.getElementById('nmsave');
+  if(btn){ btn.disabled=true; btn.textContent='بيتحفظ…'; }
+  if(err){ err.style.display='none'; err.textContent=''; }
+  try{
+    if(!(window.Cloud && Cloud.saveNameTranslations)) throw new Error('مفيش اتصال بالسحابة');
+    await Cloud.saveNameTranslations(r.rows.map(function(x){ return {ar:x.ar, en:x.en}; }));
+    r.rows.forEach(function(x){ nmUserSet(x.ar, x.en); });
+    nmClose();
+    var res=NM_RES; NM_RES=null; NM_LIST=[];
+    try{ toast('اتحفظت '+r.rows.length+' أسماء في القاموس ✓'); }catch(e){}
+    if(res) res(true);
+  }catch(e){
+    if(btn){ btn.disabled=false; btn.textContent='احفظ الأسماء وأكمل'; }
+    if(err){ err.textContent='مش قادر أحفظ على السيرفر: '+String((e&&e.message)||e); err.style.display='block'; }
+  }
+}
+/* «كمّل بالتحويل الصوتي»: بيكمّل زي الأول. لو هو صحّح التهجئة وكتب حاجة، بنستخدم اللي كتبه
+   للتصدير ده بس من غير ما يتحفظ في القاموس. */
+function nmProceed(){
+  var r=nmRead();
+  if(r.bad<0) r.rows.forEach(function(x){ nmUserSet(x.ar, x.en); });
+  nmClose();
+  if(NM_RES){ var f=NM_RES; NM_RES=null; NM_LIST=[]; f(true); }
+}
+function nmCancel(){
+  nmClose();
+  if(NM_RES){ var f=NM_RES; NM_RES=null; NM_LIST=[]; f(false); }
+}
+/* قاموس الأسماء من السيرفر: بيتقرأ عند الدخول وعند فتح التطبيق، فالتهجئة اللي اتحفظت على جهاز
+   بتشتغل على كل الأجهزة. لو القراءة فشلت (الجدول لسه مش موجود) التطبيق بيكمل عادي. */
+async function nmLoadCloud(){
+  try{
+    if(!(window.Cloud && Cloud.nameTranslations)) return 0;
+    var rows=await Cloud.nameTranslations();
+    var n=0;
+    (rows||[]).forEach(function(r){
+      var ar=r.name_ar!=null?r.name_ar:r.nameAr, en=r.name_en!=null?r.name_en:r.nameEn;
+      if(ar && en && nmUserSet(ar,en)) n++;
+    });
+    return n;
+  }catch(e){ return -1; }
+}
 async function tfslMake(){
   var p=tfslPick(); if(!p){ toast('اختار الشهرين'); return; }
   if(TFSL.kind==='pyr'){ await pyrMake(p); return; }
@@ -12592,7 +12695,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k142';
+var BUILD='20261223k143';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -13101,6 +13204,7 @@ async function bootCloud(){
   await loadRole();          /* who this session is decides what it may see and do, before anything else runs */
   if(STOPPED) return;
   applyRoleUI();
+  try{ await nmLoadCloud(); }catch(e){}   /* قاموس الأسماء المحفوظ على السيرفر، قبل أي تصدير */
   armRefresh();              /* renew the token before it lapses, not after the screen goes quiet */
   try{
     await tombFlush();
@@ -13253,6 +13357,7 @@ async function doLogin(){
     if(STOPPED) return;
     OFFLINE=!!_postErr;
     hideLogin(); liveStart(); clUI();
+    try{ nmLoadCloud(); }catch(e){}   /* قاموس الأسماء المحفوظ على السيرفر */
     try{ RT_TRIES=0; rtStop(); rtBoot(); }catch(e){}
     SESS_FLAG=false; syncBtn('حاول تاني','syncRetryNow()'); armRefresh(); scheduleSync(300);
     if(_postErr){
