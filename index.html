@@ -1797,6 +1797,70 @@ tbody tr{transition:background-color .15s ease}
 
 
 
+<style id="sld-css">
+/* ===== صفحة الشرائح: مسرح 1280×720 بيتصغّر على عرض الشاشة، والخلفية فيها التوقيع ===== */
+#tab-slides{padding:10px 12px 40px}
+.sldtop{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:4px 2px 12px}
+.sldtop h2{font-size:20px;margin:0;color:#1B2A4A}
+.sldtop .sldsub2{font-size:12.5px;color:#7A7365;margin-top:4px;line-height:1.5}
+.sldbtns{display:flex;gap:8px;flex-wrap:wrap}
+.sldbtns button{font-size:13px;padding:8px 12px;border-radius:10px}
+.sldcard{margin:0 0 18px}
+.sldcap{font-size:13px;font-weight:700;color:#1B2A4A;margin:0 2px 6px}
+.sldbox{position:relative;width:100%;overflow:hidden;border-radius:12px;background:#FBF7EE;
+  box-shadow:0 6px 18px rgba(27,42,74,.12);border:1px solid #E2DAC6}
+.sld{position:absolute;top:0;left:0;width:1280px;height:720px;transform-origin:top left;
+  background-size:100% 100%;background-repeat:no-repeat;font-family:Arial,'Segoe UI',sans-serif;color:#14304A}
+.sldempty{padding:40px;text-align:center;color:#7A7365}
+#sld-full{position:fixed;inset:0;background:#0d1420;z-index:10050;display:none;align-items:center;justify-content:center}
+#sld-full.on{display:flex}
+#sld-full .sld{position:relative;transform-origin:center center;border-radius:10px;box-shadow:0 12px 50px rgba(0,0,0,.55)}
+#sld-full .sldx{position:absolute;top:14px;inset-inline-end:16px;background:rgba(255,255,255,.14);color:#fff;
+  border:0;border-radius:10px;padding:9px 14px;font-size:15px;font-weight:700;cursor:pointer}
+.sld .sh{position:absolute;left:72px;right:72px;top:34px}
+.sld .sh-t{font-size:42px;font-weight:700;line-height:1.12;color:#1B2A4A}
+.sld .sh-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin-top:4px}
+.sld .sh-s{font-size:18px;color:#45536E}
+.sld .sh-tot{font-size:15.5px;font-weight:700;color:#45536E;white-space:nowrap}
+.sld .sh-ln{height:3px;background:#DCC99A;margin-top:9px}
+.sld .sl-key{display:flex;flex-wrap:wrap;gap:16px;align-items:center;font-size:14.5px;color:#45536E;margin-top:7px}
+.sld .sl-k{display:inline-flex;align-items:center;gap:6px}
+.sld .sl-k i{width:14px;height:14px;display:inline-block;border-radius:2px}
+.sld .sl-k i.ln,.sld .sl-k i.ds{height:4px;width:22px;border-radius:2px}
+.sld .sch{position:absolute;left:50px;width:1180px}
+.sld .sband{position:absolute;left:72px;right:72px;background:#1B2A4A;color:#F8F4EB;border-radius:10px;
+  padding:11px 18px;font-size:18.5px;font-weight:700;text-align:center;line-height:1.3}
+.sld .sstrip{position:absolute;left:66px;top:356px;width:1180px;background:#F7F3E8;border:1px solid #E2DAC6;border-radius:8px;padding:5px 0 2px}
+.sld .sstrip-t{font-size:13.5px;font-weight:700;color:#2B2B33;padding:0 14px 1px}
+.sld .stab{position:absolute;left:66px;top:478px;width:1180px}
+.sld .stab-t{font-size:13.5px;font-weight:700;color:#2B2B33;margin:0 0 4px}
+.sldt{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}
+.sldt th{background:#1B2A4A;color:#F8F4EB;padding:2px 5px;text-align:center;font-weight:700}
+.sldt td{padding:2px 5px;background:#FDFAF3;color:#1B2A4A;vertical-align:middle;text-align:center;line-height:1.3}
+.sldt td:nth-child(3){text-align:inherit}
+.sldt tr.alt td{background:#EFE6D3}
+.sldt tr.tot td{background:#E9E1CE;font-weight:700;font-size:12.5px}
+.sldt th:nth-child(1),.sldt td:nth-child(1){width:9%}
+.sldt th:nth-child(2),.sldt td:nth-child(2){width:15%}
+.sldt th:nth-child(3),.sldt td:nth-child(3){width:42%}
+.sldt th:nth-child(4),.sldt td:nth-child(4){width:14%}
+.sldt th:nth-child(5),.sldt td:nth-child(5){width:11%}
+.sldt th:nth-child(6),.sldt td:nth-child(6){width:9%}
+.sld .sp{position:absolute}
+.sld .sp-sm{font-size:12.5px;font-weight:700;color:#C0A24C}
+.sld .sp-tt{font-size:26px;font-weight:700;color:#14304A;line-height:1.16;margin-top:8px}
+.sld .sp-gd{font-size:15px;font-weight:700;color:#C0A24C;margin-top:9px}
+.sld .sp-fg{font-size:13.5px;color:#5A6670;margin-top:5px}
+.sld .sp-ln{height:1px;background:#C0A24C}
+.sld .sp-bl{margin:12px 0 0;padding-inline-start:18px}
+.sld .sp-bl li{font-size:14px;color:#14304A;margin-bottom:13px;line-height:1.45}
+.sld .sp-fs{font-size:12.5px;color:#14304A;margin-top:5px;line-height:1.75}
+.sld .sf{position:absolute;bottom:16px;font-size:11px;color:#83795C;line-height:1.5}
+.sld .sf-ln{position:absolute;left:52px;right:52px;top:646px;height:1px;background:#C0A24C}
+.sld .sf2{position:absolute;bottom:18px;font-size:13px;color:#7A7365}
+.sld[dir="ltr"] .sf2{right:26px;text-align:right}
+.sld[dir="rtl"] .sf2{left:26px;text-align:left}
+</style>
 </head>
 <body>
 <header>
@@ -1937,6 +2001,9 @@ tbody tr{transition:background-color .15s ease}
 
     <div class="dgh" data-staff="1">الموظفون</div>
     <button class="ditem" data-staff="1" onclick="drawerGo('emp')"><span class="dic">&#9783;</span><span><b>الموظفون</b><i>القائمة وتحديثها</i></span></button>
+
+    <div class="dgh">الشرائح</div>
+    <button class="ditem" onclick="drawerGo('slides')"><span class="dic">&#9635;</span><span><b>الشرائح</b><i>هرم السلامة والشهور والتفاصيل</i></span></button>
 
     <div class="dgh" data-staff="1" data-cloud="1">التصدير</div>
     <button class="ditem" data-staff="1" data-cloud="1" onclick="drawerGo('io')"><span class="dic">&#8595;</span><span><b>تصدير البيانات</b><i>إكسل وCSV ونسخة احتياطية</i></span></button>
@@ -2939,6 +3006,21 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
     <div class="err" id="lg-err" style="color:#c00000;font-size:13px;font-weight:700;margin-top:10px;min-height:18px;text-align:center;white-space:pre-line"></div>
   </div>
 </div>
+<section id="tab-slides" class="hide">
+  <div class="sldtop">
+    <div>
+      <h2>الشرائح</h2>
+      <div class="sldsub2" id="sld-range">—</div>
+    </div>
+    <div class="sldbtns">
+      <button class="ghost" id="sld-lng" onclick="sldLang()">English</button>
+      <button class="primary" id="sld-pptx" onclick="sldGet('pptx')">تنزيل PPTX</button>
+      <button class="ghost" onclick="sldGet('pdf')">تنزيل PDF</button>
+    </div>
+  </div>
+  <div id="sld-list"></div>
+</section>
+<div id="sld-full" onclick="sldCloseFull(event)"><button class="sldx" onclick="sldCloseFull(event,1)">&#10005;</button><div id="sld-full-in"></div></div>
 <nav class="tabs">
   <button id="t-home" onclick="tab('home')"><span class="ic">&#8962;</span>الرئيسية</button>
   <button id="t-list" onclick="tab('list')"><span class="ic">&#8801;</span>السجل</button>
@@ -2946,8 +3028,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k145"></script>
-<script src="cloud.js?v=20261223k145"></script>
+<script src="medterms.js?v=20261223k147"></script>
+<script src="cloud.js?v=20261223k147"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3612,21 +3694,23 @@ function tab(name,silent){
   var need={add:'add',rep:'rep',emp:'set',exp:'set',cloud:'cl',io:'cl'};
   if(need[name] && !canSee(need[name])) name='home';
   if(name==='users' && MY_ROLE!=='owner') name='home';
+  /* الشرائح بتقرأ السجل، فاللي مش شايف السجل مش هيفتحها */
+  if(name==='slides' && !canSee('inj')) name='home';
   if(name==='list' && !canSee('inj') && !canSee('pat')) name='home';
   /* the screen he leaves is remembered before the swap, then faded out over the new one */
   var prevSec=null;
-  ['home','add','list','rep','emp','exp','cloud','io','users'].forEach(function(n){
+  ['home','add','list','rep','emp','exp','cloud','io','users','slides'].forEach(function(n){
     var s2=document.getElementById('tab-'+n);
     if(s2 && !s2.classList.contains('hide')) prevSec=s2;
   });
   if(MY_ROLE==='manager' && (name==='add'||name==='emp')) name='home';
   var wasTab=CUR_TAB; CUR_TAB=name;
-  ['home','add','list','rep','emp','exp','cloud','io','users'].forEach(n=>{
+  ['home','add','list','rep','emp','exp','cloud','io','users','slides'].forEach(n=>{
     var sec=document.getElementById('tab-'+n); if(sec) sec.classList.toggle('hide', n!==name);
     var bt=document.getElementById('t-'+n); if(bt) bt.classList.toggle('on', n===name);
   });
   var navEl=document.querySelector('.tabs'); if(navEl) navEl.style.display='flex';
-  const sub={home:'',add:'تسجيل زيارة جديدة',list:'السجل والبحث',rep:'التقارير والمعدلات',users:'حسابات الدخول',emp:'الموظفين والقائمة',exp:'الإعدادات',cloud:'السحابة والمزامنة',io:'التصدير والاستيراد'}[name];
+  const sub={home:'',add:'تسجيل زيارة جديدة',list:'السجل والبحث',rep:'التقارير والمعدلات',users:'حسابات الدخول',emp:'الموظفين والقائمة',exp:'الإعدادات',cloud:'السحابة والمزامنة',io:'التصدير والاستيراد',slides:'الشرائح'}[name];
   document.getElementById('hsub').textContent=sub;
   if(name==='home') homeFill();
   if(name==='exp' && typeof sevPaint==='function'){ try{ sevPaint(); }catch(e){} }
@@ -3645,6 +3729,7 @@ function tab(name,silent){
   }
   if(name==='rep'){ _chartSig=''; renderReports(); try{ chartReplay(); }catch(e){} }
   if(name==='emp') renderEmps();
+  if(name==='slides'){ try{ sldPaint(); }catch(e){ console.error('slides',e); } }
   if(name==='exp'||name==='cloud'||name==='io'){ try{ updateCount(); }catch(e){} try{ clUI(); }catch(e){} setTimeout(function(){ try{ mrgRefresh(); }catch(e){} },0); }
   if(!silent) navPush();
   try{ uiSnap(); }catch(e){}
@@ -6490,6 +6575,7 @@ function tfslSeries(fromK,toK){
         :(hits[0].indexOf('عجز')===0?'dis':'multi')));
       x.sev++; x['s_'+ck]=(x['s_'+ck]||0)+1;
       x.sevRows.push({k:k,d:sevDay(r),name:String(r[0]==null?'':r[0]),code:String(r[1]==null?'':r[1]),
+        dept:String(r[2]==null?'':r[2]),
         why:hits.length?hits.join(' · '):(sevManual(r)==='yes'?'يدوي':'—'),
         whyEn:he.length?he.join(' · '):'Manual',tf:tf,ck:ck});
     }
@@ -6773,9 +6859,9 @@ function pyrRangeShort(fromK,toK,en){
 function pyrBuild(st,opt){
   var P=window.PptxGenJS; if(!P) throw new Error('مكتبة الشريحة مش محمّلة');
   var en=!!opt.en;
-  var pptx=new P();
-  pptx.defineLayout({name:'KND16',width:13.333,height:7.5});
-  pptx.layout='KND16';
+  /* الشريحة بتنضاف على ملف موجود لما opt.into يتبعت (صفحة «الشرائح» بتجمع 3 شرائح في ملف واحد) */
+  var pptx=opt.into||new P();
+  if(!opt.into){ pptx.defineLayout({name:'KND16',width:13.333,height:7.5}); pptx.layout='KND16'; }
   var PAGE='FBF7EE', NAVY='14304A', MID='1C4763', BLUE='2E6A88', FAINT='ECE5D2', MUTED='7E7458',
       CREAM='FBF7EE', GOLD='C0A24C', GOLD2='D9BC6A', GREY='5A6670', OLIVE='83795C';
   /* the pyramid stands on the left of the panel: same five bands, same slope, top of the apex at 0.82in */
@@ -6873,16 +6959,19 @@ function pyrBuild(st,opt){
     });
     s.addText(runs,{x:8.30,y:5.78,w:4.55,h:0.86,align:A,rtlMode:RT,margin:0,valign:'top',lineSpacingMultiple:1.3});
   }
+  /* سطور الهامش بتقف كلها في ناحية واحدة، والناحية التانية بتفضل فاضية للتوقيع اللي في خلفية
+     الشريحة (شمال في الإنجليزي، يمين في العربي). الترتيب من فوق: المصدر، ثم الملاحظة، ثم المقاول. */
   function foot(s){
+    var FX=(en?6.95:0.55), FW=5.90, FA=(en?'right':'left');
     s.addShape(pptx.ShapeType.line,{x:0.55,y:6.72,w:12.30,h:0,line:{color:GOLD,width:0.75}});
-    s.addText([{text:T.note2,options:{fontSize:9,color:OLIVE,fontFace:'Arial',rtlMode:!en}}],
-      {x:0.55,y:6.80,w:6.20,h:0.26,align:'left',rtlMode:!en,margin:0,valign:'top'});
     s.addText([{text:T.src,options:{fontSize:9,color:GREY,fontFace:'Arial',rtlMode:!en}}],
-      {x:6.95,y:6.80,w:5.90,h:0.26,align:'right',rtlMode:!en,margin:0,valign:'top'});
+      {x:FX,y:6.78,w:FW,h:0.22,align:FA,rtlMode:!en,margin:0,valign:'top'});
+    s.addText([{text:T.note2,options:{fontSize:8.5,color:OLIVE,fontFace:'Arial',rtlMode:!en}}],
+      {x:FX,y:7.02,w:FW,h:0.22,align:FA,rtlMode:!en,margin:0,valign:'top'});
     /* contractor day workers stay inside every band above: this line only says how many of the
        range's cases they are */
-    s.addText([{text:T.contractors,options:{fontSize:9,color:OLIVE,fontFace:'Arial',rtlMode:!en}}],
-      {x:0.55,y:7.06,w:6.20,h:0.24,align:'left',rtlMode:!en,margin:0,valign:'top'});
+    s.addText([{text:T.contractors,options:{fontSize:8.5,color:OLIVE,fontFace:'Arial',rtlMode:!en}}],
+      {x:FX,y:7.26,w:FW,h:0.20,align:FA,rtlMode:!en,margin:0,valign:'top'});
   }
   /* one band: a value on its own line, the band's name, and an optional small line under it */
   /* شريط الـFatality: الرقم الإجمالي، وتحته «Fatality · TF1»، وتحته البنود الأربعة بعدد كل واحد.
@@ -6931,6 +7020,7 @@ function pyrBuild(st,opt){
   band(s1,Y0+4*H,W5[4],FAINT,T.noData,14,MUTED,T.unsafe,12.5,MUTED,'',MUTED,false);
   foot(s1);
   slideAdjs.push([]);
+  if(!opt.oneSlide){
   var s2=pptx.addSlide();
   panel(s2,T.title2,T.gold2,T.bullets2);
   band(s2,Y0+0*H,W5[4],FAINT,T.noData,14,MUTED,T.unsafe,12.5,MUTED,'',MUTED,true);
@@ -6940,6 +7030,7 @@ function pyrBuild(st,opt){
   band(s2,Y0+4*H,W5[0],NAVY,st.sev+'',33,GOLD2,T.sev,13,CREAM,sevSub,CREAM,true);
   sevPanel(s2,st);
   foot(s2);
+  }
   function patch(xml,slideIdx){
     var list=slideAdjs[slideIdx]||[], k=0, last=0, res='', m;
     var re=/<a:prstGeom prst="trapezoid"><a:avLst><\/a:avLst><\/a:prstGeom>/g;
@@ -6950,7 +7041,8 @@ function pyrBuild(st,opt){
     }
     return res+xml.slice(last);
   }
-  return {pptx:pptx, patchXml:patch, slideCount:2};
+  /* نفس خلفية شريحة المقارنة: التوقيع مدموج في الخلفية مش نص، والاتنين شريحتين بياخدوه في pyrMake */
+  return {pptx:pptx, patchXml:patch, slideCount:(opt.oneSlide?1:2), bgPng:(en?SIG_BG_EN:SIG_BG_AR)};
 }
 
 function tfslModePaint(){
@@ -6978,10 +7070,16 @@ async function pyrMake(p){
     var b64=await built.pptx.write({outputType:'base64'});
     /* the slope of every band is written into its own slide's XML after the build; a viewer that
        ignores the adjustment still draws the band, just at the shape's default slope */
-    if(built.patchXml && window.JSZip){
+    if((built.patchXml||built.bgPng) && window.JSZip){
       try{
         var zip=await window.JSZip.loadAsync(b64,{base64:true});
         var changed=false;
+        /* التوقيع خلفية على كل شريحة في الملف: الهرم والمقلوب */
+        if(built.bgPng){
+          for(var bi=1;bi<=(built.slideCount||1);bi++){
+            try{ await patchSlideBg(zip,built.bgPng,bi); changed=true; }catch(eBg){}
+          }
+        }
         var names=Object.keys(zip.files).filter(function(n){ return /^ppt\/slides\/slide\d+\.xml$/.test(n); })
           .sort(function(a,b){ return (+a.replace(/\D+/g,''))-(+b.replace(/\D+/g,'')); });
         for(var zi=0;zi<names.length;zi++){
@@ -7181,11 +7279,11 @@ function tfslEnName(v){
   if(!out || ar(out)){ try{ out=translitAR(raw); }catch(e){} }
   return String(out).replace(/\s+/g,' ').trim();
 }
-function tfslBuild(ser,en){
+function tfslBuild(ser,en,opt){
+  opt=opt||{};
   var P=window.PptxGenJS; if(!P) throw new Error('مكتبة الشريحة مش محمّلة');
-  var pptx=new P();
-  pptx.defineLayout({name:'KND16',width:13.333,height:7.5});
-  pptx.layout='KND16';
+  var pptx=opt.into||new P();
+  if(!opt.into){ pptx.defineLayout({name:'KND16',width:13.333,height:7.5}); pptx.layout='KND16'; }
   var s=pptx.addSlide();
   s.background={color:'F8F4EB'};
   var NAVY='1B2A4A', INK='45536E', GOLD='B99A55', CREAM='DCC99A', PAGE='F8F4EB', MUTED='7A7365';
@@ -7226,7 +7324,8 @@ function tfslBuild(ser,en){
   });
   det.sort(function(a,b){ return a.d<b.d?-1:(a.d>b.d?1:0); });
   var sevTot=det.length;
-  var CH=1.86;                             /* الرسم بيقصر عشان شريط الوفيات والجدول يدخلوا تحته */
+  /* شريحة «الاتجاه الشهري» لوحدها بتاخد رسم أطول، لأن مفيش شريط جسيمة ولا جدول تحته */
+  var CH=(opt.chartOnly?3.34:1.86);        /* الرسم بيقصر عشان شريط الوفيات والجدول يدخلوا تحته */
   var fit=tfslFit(vt);
   var fromK=ser[0].key, toK=ser[ser.length-1].key;
   var range=tfslRangeText(fromK,toK,en);
@@ -7502,12 +7601,18 @@ function tfslBuild(ser,en){
         oneEn=months[0]+' total · '+vt[0]+(vt[0]===1?' case':' cases');
     bandTxt=en?oneEn:oneAr;
   }
+  /* شريحة الاتجاه لوحدها محايدة: بتقول المتوسط ومن فين الخط، من غير حكم على الاتجاه */
+  if(opt.chartOnly){
+    bandTxt=en
+      ? ('Monthly average '+Math.round(fit.mean)+' cases \u00b7 the trend line is drawn from the period\u2019s own numbers')
+      : ('المتوسط '+Math.round(fit.mean)+' حالة شهرياً \u00b7 خط الترند مرسوم من أرقام الفترة');
+  }
   /* شريط الحوادث الجسيمة: 12 مجموعة شهرية، وفي كل شهر 4 أعمدة بالترتيب الثابت
      وفاة · بتر · حرق من الدرجة التالتة · أكتر من عامل، بنفس ألوان الليجند.
      الأرقام من نفس أعمدة الأنواع الجسيمة اللي الجدول بيقرأ منها.
      مرسوم بالإيد مش بالرسم البياني، لأن الرسم مش بيرسم عمود قيمته صفر — وهنا مطلوب
      العمود يبان حتى وهو صفر. */
-  (function(){
+  if(!opt.chartOnly)(function(){
     var bw=11.833, bx=0.75, slot=bw/12, barW=0.15, gap=0.05, step=barW+gap;
     var yTitle=4.04, yTop=4.24, yBase=4.90, numH=0.22;
     var SER=[{v:fatM,c:FATALC},
@@ -7545,73 +7650,113 @@ function tfslBuild(ser,en){
       }
     }
   })();
-  /* الحالات الجسيمة بالتفصيل: ملخّص أعداد بدل الأسماء.
-     التصنيف الأول (Fatality ← TF1 ← TF2 ← TF3)، وتحت كل تصنيف عدد كل نوع حادث جسيم موجود.
-     الأسماء اتشالت من الجدول بطلب حمادة، وفضلت كاملة في ملاحظات الشريحة. */
-  if(sevTot){
-    var cnt={}, totBy={};
+  /* الحالات الجسيمة بالتفصيل: سطر لكل حالة جسيمة — اليوم · البند اللي اتحسبت بيه · الاسم · القسم · TF.
+     والمجموعة اللي في نفس اليوم وبنفس البند سطر واحد بعدد حالاتها وأسماء أصحابها.
+     الأرقام من نفس det اللي الشريط والهرم بيقرأوا منه، فمفيش رقم بيتحسب مرتين. */
+  if(sevTot && !opt.chartOnly){
+    var HDR='1B2A4A', B1='FDFAF3', B2='EFE6D3', TOT='E9E1CE';
+    var bx=0.75, bw=11.833;
+    var AR_M=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    var EN_M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    function dayLabel(d){
+      var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||''));
+      if(!m) return String(d||'');
+      var mo=parseInt(m[2],10)-1, dd=parseInt(m[3],10);
+      return en? (dd+' '+(EN_M[mo]||'')) : ('\u200F'+dd+' '+(AR_M[mo]||''));
+    }
+    /* تجميع: نفس اليوم + نفس البند = سطر واحد */
+    var gg={}, ord=[];
     det.forEach(function(c){
-      var k=String(c.ck||'man'); cnt[k]=(cnt[k]||0)+1; totBy[k]=(totBy[k]||0)+1;
+      var gk=String(c.d||'')+'|'+String(c.ck||'man');
+      if(!gg[gk]){ gg[gk]={d:c.d,why:c.why,whyEn:c.whyEn,names:[],depts:{},tf:{},n:0,ck:c.ck}; ord.push(gk); }
+      var g=gg[gk]; g.n++;
+      var nm=String(c.name==null?'':c.name);
+      if(nm){
+        var show=nm;
+        try{ var nfo=tfslNameFor({name:nm,code:c.code}); show=en?nfo.en:nfo.ar; }catch(e){}
+        if(g.names.indexOf(show)<0) g.names.push(show);
+      }
+      var dp=String(c.dept==null?'':c.dept).trim(); if(dp) g.depts[dp]=1;
+      var tf=String(c.tf==null?'':c.tf).toUpperCase(); if(tf) g.tf[tf]=(g.tf[tf]||0)+1;
     });
-    var cats=TFSL_SEVCAT.filter(function(cat){ return (cnt[cat.k]||0)>0; });
-    /* جزئين واضحين: الحوادث الجسيمة بأنواعها فوق، وتصنيف السنة (إجمالي كل الإصابات) تحت.
-       كل جزء بإجماليه — 17 للجسيمة، وإجمالي السنة للتصنيف. */
-    var annN=(tot1||0)+(tot2||0)+(tot3||0)+(totO||0);
-    var bx=0.75, bw=11.833, cw0=1.85, cwT=0.95;
-    var cwRest=cats.length?((bw-cw0-cwT)/cats.length):0;
-    var cw=[cw0].concat(cats.map(function(){ return cwRest; })).concat([cwT]);
-    var HDR='1B2A4A', B1='FDFAF3', B2='EFE6D3', TOT='E9E1CE', SEC='E4D9C0';
+    ord.sort(function(a,b){ var A=String(gg[a].d||''),B=String(gg[b].d||''); return A<B?-1:(A>B?1:0); });
+    var body=ord.map(function(gk){
+      var g=gg[gk];
+      var depts=Object.keys(g.depts);
+      var tfK=Object.keys(g.tf).sort();
+      return {
+        day:dayLabel(g.d),
+        why:en?(g.whyEn||'—'):(g.why||'—'),
+        names:g.names.join('  ·  '),
+        dept:(depts.length>1)?(en?'Mixed':'أقسام مختلفة'):(depts[0]||'—'),
+        tf:(tfK.length>1)?tfK.map(function(k){ return k+' '+g.tf[k]; }).join(' · '):(tfK[0]||'—'),
+        n:g.n
+      };
+    });
+    var cw=[1.00,1.35,5.70,1.75,1.10,0.93];   /* يوم · بند · اسم · قسم · TF · حالات */
     var cell=function(t,o){
-      return {text:String(t==null?'':t),options:Object.assign({fontSize:9,color:INK,fontFace:'Segoe UI',
-        valign:'middle',margin:[0,0.02,0,0.02],align:'center'},o||{})};
+      return {text:String(t==null?'':t),options:Object.assign({fontSize:8.5,color:INK,fontFace:'Segoe UI',
+        valign:'middle',margin:[0,0.02,0,0.02],align:'center',rtlMode:!en},o||{})};
     };
-    var head=[cell(en?'Classification':'التصنيف',{bold:true,fontSize:9.5,color:'FFFFFF',fill:{color:HDR},align:'center'})];
-    cats.forEach(function(cat){
-      head.push(cell(en?cat.en:cat.ar,{bold:true,fontSize:8,color:'FFFFFF',fill:{color:cat.c}}));
-    });
-    head.push(cell(en?'Total':'الإجمالي',{bold:true,fontSize:9.5,color:'FFFFFF',fill:{color:HDR}}));
+    var head=[
+      cell(en?'Day':'اليوم',{bold:true,fontSize:8.5,color:'FFFFFF',fill:{color:HDR}}),
+      cell(en?'Item':'البند',{bold:true,fontSize:8.5,color:'FFFFFF',fill:{color:HDR}}),
+      cell(en?'Name':'الاسم',{bold:true,fontSize:8.5,color:'FFFFFF',fill:{color:HDR}}),
+      cell(en?'Dept':'القسم',{bold:true,fontSize:8.5,color:'FFFFFF',fill:{color:HDR}}),
+      cell('TF',{bold:true,fontSize:8.5,color:'FFFFFF',fill:{color:HDR}}),
+      cell(en?'Cases':'حالات',{bold:true,fontSize:8.5,color:'FFFFFF',fill:{color:HDR}})
+    ];
+    /* ارتفاع كل سطر من طول خانة الاسم: الجدول لازم يفضل جوه المساحة من غير ما يكسر الصفحة */
+    var nameW=cw[2], avail=0.98;   /* المساحة المتاحة لسطور الحالات بعد الهيدر وصف الإجمالي */
+    function build(fs){
+      var cpl=Math.max(24,Math.floor(nameW/(0.0068*fs)));
+      var hs=body.map(function(r,i){
+        var lines=Math.max(1,Math.ceil((r.names.length+2)/cpl));
+        return Math.max(0.18,lines*fs*0.0165+0.06);
+      });
+      return {cpl:cpl,hs:hs,total:hs.reduce(function(a,b){return a+b;},0),fs:fs};
+    }
+    var fitT=null;
+    [8.5,8,7.5,7,6.5,6].some(function(fs){ var t=build(fs); if(t.total<=avail){ fitT=t; return true; } return false; });
+    if(!fitT) fitT=build(6);
     var rows=[en?head:head.slice().reverse()];
-    /* الجزء الأول: الحوادث الجسيمة — صف واحد بأنواعها وإجماليها */
-    var r1=[cell(en?'Serious injuries':'الحوادث الجسيمة',{bold:true,fontSize:8.5,color:'FFFFFF',fill:{color:SEVC}})];
-    cats.forEach(function(cat){ r1.push(cell(totBy[cat.k]||0,{bold:true,fontSize:10,color:cat.c,fill:{color:B1}})); });
-    r1.push(cell(sevTot,{bold:true,fontSize:11,color:NAVY,fill:{color:B1}}));
-    rows.push(en?r1:r1.slice().reverse());
-    /* فاصل بعنوان الجزء التاني: خلية واحدة بتاخد عرض الجدول كله */
-    rows.push([cell(en?'Annual classification · all injuries':'تصنيف السنة · إجمالي الإصابات',
-      {bold:true,fontSize:8.5,color:NAVY,fill:{color:SEC},align:en?'left':'right',
-       colspan:1+cats.length+1,margin:[0,0.06,0,0.06]})]);
-    /* الجزء التاني: تصنيف السنة — إجمالي كل الإصابات، وخانات الأنواع الجسيمة فاضية */
-    [['TF1',tot1,TF1C],['TF2',tot2,TF2C],['TF3',tot3,TF3C]].forEach(function(x,ci){
-      var bg=(ci%2)?B2:B1;
-      var r=[cell(x[0],{bold:true,fontSize:9.5,color:'FFFFFF',fill:{color:x[2]}})];
-      cats.forEach(function(){ r.push(cell('—',{fontSize:9.5,color:'A79C82',fill:{color:bg}})); });
-      r.push(cell(x[1]||0,{bold:true,fontSize:10.5,color:x[2],fill:{color:bg}}));
-      rows.push(en?r:r.slice().reverse());
+    body.forEach(function(r,i){
+      var bg=(i%2)?B2:B1;
+      var cells=[
+        cell(r.day,{bold:true,fontSize:fitT.fs,color:NAVY,fill:{color:bg}}),
+        cell(r.why,{fontSize:fitT.fs,color:SEVC,fill:{color:bg}}),
+        cell(r.names,{fontSize:fitT.fs,color:INK,fill:{color:bg},align:en?'left':'right'}),
+        cell(r.dept,{fontSize:fitT.fs,color:INK,fill:{color:bg}}),
+        cell(r.tf,{bold:true,fontSize:fitT.fs,color:INK,fill:{color:bg}}),
+        cell(r.n,{bold:true,fontSize:fitT.fs+0.5,color:NAVY,fill:{color:bg}})
+      ];
+      rows.push(en?cells:cells.slice().reverse());
     });
-    var tr=[cell(en?'Total':'الإجمالي',{bold:true,fontSize:9.5,color:NAVY,fill:{color:TOT},align:'center'})];
-    cats.forEach(function(){ tr.push(cell('—',{fontSize:9.5,color:'A79C82',fill:{color:TOT}})); });
-    tr.push(cell(annN,{bold:true,fontSize:11,color:NAVY,fill:{color:TOT}}));
+    var tr=[
+      cell(en?'Serious cases · total':'الحوادث الجسيمة · الإجمالي',{bold:true,fontSize:9,color:NAVY,fill:{color:TOT},
+        align:en?'left':'right',colspan:5}),
+      cell(sevTot,{bold:true,fontSize:11,color:NAVY,fill:{color:TOT}})
+    ];
     rows.push(en?tr:tr.slice().reverse());
     s.addText([{text:(en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل'),
       options:{fontSize:11,bold:true,color:SEVC,fontFace:'Segoe UI',rtlMode:!en}}],
       {x:en?0.75:6.583,y:5.44,w:6.0,h:0.18,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
-    var ty2=5.64, rh2=0.175, rhS=0.20, rhH=0.23;
-    s.addTable(rows,{x:bx,y:ty2,w:bw,colW:(en?cw:cw.slice().reverse()),rowH:[rhH,rh2,rhS,rh2,rh2,rh2,rh2],
+    var ty2=5.62;
+    s.addTable(rows,{x:bx,y:ty2,w:bw,colW:(en?cw:cw.slice().reverse()),rowH:[0.20].concat(fitT.hs).concat([0.20]),
       border:{type:'none'},fontFace:'Segoe UI',valign:'middle',margin:0,autoPage:false});
-    s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+rhH,w:bw,h:0,line:{color:'A79C82',width:1.25}});
-    s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+rhH+rh2+rhS+rh2*3,w:bw,h:0,line:{color:'A79C82',width:1.25}});
+    s.addShape(pptx.ShapeType.line,{x:bx,y:ty2+0.20,w:bw,h:0,line:{color:'A79C82',width:1.25}});
     /* ملاحظات الشريحة: إجماليات بس. الملف بيتصدّر وبيتبعت بره العيادة، فممنوع فيه أي اسم
        موظف أو كود أو تاريخ حالة فردية أو نوع إصابة شخصي — كانت الأسماء الكاملة هنا لحد k125
-       واتشالت في k126. نفس الأعداد اللي في الجدول، مفيش غيرها. */
+       واتشالت في k126. الجدول على الشريحة بقى فيه الأسماء بطلب حمادة، والملاحظات لأ. */
     try{
       var noteLine=(en?'Serious cases in detail: ':'الحالات الجسيمة بالتفصيل: ')
         +sevTot+(en?(sevTot===1?' case':' cases'):' حالة');
-      noteLine+=(en?' · amputation ':' · بتر ')+(totBy['amp']||0)
-        +(en?' · 3rd-degree burn ':' · حرق من الدرجة التالتة ')+(totBy['burn']||0)
-        +(en?' · multi-worker ':' · أكتر من عامل ')+(totBy['multi']||0);
-      noteLine+='\n'+(en?'Annual classification: ':'تصنيف السنة: ')
-        +'TF1 '+(tot1||0)+' · TF2 '+(tot2||0)+' · TF3 '+(tot3||0)+(en?' · total ':' · الإجمالي ')+annN;
-      cats.forEach(function(cat){ noteLine+=' · '+(en?cat.en:cat.ar)+' '+(totBy[cat.k]||0); });
+      noteLine+=(en?' · amputation ':' · بتر ')+(det.filter(function(c){return c.ck==='amp';}).length)
+        +(en?' · 3rd-degree burn ':' · حرق من الدرجة التالتة ')+(det.filter(function(c){return c.ck==='burn';}).length)
+        +(en?' · multi-worker ':' · أكتر من عامل ')+(det.filter(function(c){return c.ck==='multi';}).length);
+      noteLine+='\n'+(en?'Rows on the slide: ':'سطور الشريحة: ')+body.map(function(r){
+        return r.day+' — '+r.n+(en?(r.n===1?' case':' cases'):' حالة');
+      }).join(' · ');
       s.addNotes(noteLine
         +'\n\nbuild: '+String(typeof BUILD!=='undefined'?BUILD:'—')
         +' · cases: '+ser.reduce(function(a,x){ return a+(x.total||0); },0)
@@ -7621,12 +7766,13 @@ function tfslBuild(ser,en){
   }
   var bandW=Math.min(11.833,Math.max(5.6,1.7+bandTxt.length*0.098));
   var bandX=en?0.75:(12.583-bandW);
-  s.addShape(pptx.ShapeType.roundRect,{x:bandX,y:4.99,w:bandW,h:0.44,rectRadius:0.08,fill:{color:NAVY},line:{color:NAVY,width:0}});
-  s.addText(oneM
-    ? [{text:bandTxt,options:{fontSize:15,bold:true,color:PAGE,fontFace:'Segoe UI'}}]
+  var bandY=(opt.chartOnly?5.90:4.99);
+  s.addShape(pptx.ShapeType.roundRect,{x:bandX,y:bandY,w:bandW,h:0.44,rectRadius:0.08,fill:{color:NAVY},line:{color:NAVY,width:0}});
+  s.addText((oneM||opt.chartOnly)
+    ? [{text:bandTxt,options:{fontSize:14,bold:true,color:PAGE,fontFace:'Segoe UI',rtlMode:!en}}]
     : [{text:en?headEn:headAr,options:{fontSize:15,bold:true,color:PAGE,fontFace:'Segoe UI'}},
        {text:en?tailEn:tailAr,options:{fontSize:13,bold:false,color:CREAM,fontFace:'Segoe UI'}}],
-    {x:bandX+0.12,y:4.99,w:bandW-0.24,h:0.44,align:'center',rtlMode:!en,margin:0,valign:'middle'});
+    {x:bandX+0.12,y:bandY,w:bandW-0.24,h:0.44,align:'center',rtlMode:!en,margin:0,valign:'middle'});
   /* التوقيع جزء من خلفية الشريحة نفسها: بيتحط في <p:bg> بعد التصدير (patchSlideBg)،
      فمفيش عنصر على الشريحة يتحدد أو يتحرك أو يتمسح. المكتبة نفسها ما بتنفعش هنا:
      بتدي للصورة rId1 وبيتصادم مع rId بتاع الشارت. */
@@ -7741,8 +7887,11 @@ async function nmLoadCloud(){
 }
 /* خلفية الشريحة: صورة فيها لون الصفحة + التوقيع مدموج. بتتحقن في الـ pptx بعد التصدير،
    لأن صورة الخلفية في المكتبة بتاخد rId ثابت بيتصادم مع الشارت. */
-async function patchSlideBg(zip, b64){
-  var sld='ppt/slides/slide1.xml', rels='ppt/slides/_rels/slide1.xml.rels', media='ppt/media/clinic-signature.png';
+/* التوقيع بيتحط كخلفية للشريحة نفسها، مش عنصر يقدر يتحرك أو يتمسح. بيشتغل على أي رقم شريحة،
+   فكل شرائح الملف بتاخد نفس الخلفية (هرم السلامة شريحتين، شريحة المقارنة شريحة واحدة). */
+async function patchSlideBg(zip, b64, slideNo){
+  var n=+slideNo||1;
+  var sld='ppt/slides/slide'+n+'.xml', rels='ppt/slides/_rels/slide'+n+'.xml.rels', media='ppt/media/clinic-signature.png';
   var rid='rId900';
   if(!zip.file(media)) zip.file(media, b64, {base64:true});
   var ct=await zip.file('[Content_Types].xml').async('string');
@@ -12725,7 +12874,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k145';
+var BUILD='20261223k147';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -14581,5 +14730,423 @@ function ensureXlsx(){
     <div class="busyhint" id="busyhint">المتصفح بيجهز الصفحات — ثواني على الموبايل.</div>
   </div>
 </div>
+<script>
+/* ======================= صفحة «الشرائح» =======================
+   الشريحة بتترسم جوه البرنامج بنفس ألوان وترتيب الملف اللي بيتنزّل، وكل رقم فيها بيتحسب
+   من السجل لحظة العرض: نفس pyrStats و tfslSeries اللي الشريحة والهرم والتقرير بيقروا منهم.
+   التنزيل بيطلع نفس الشرائح الثلاثة في ملف واحد (PPTX)، أو PDF من نفس الرسم اللي على الشاشة. */
+var SLD={lang:null, from:'', to:'', busy:false};
+function sldYear(){
+  var rows=injReportRows((DB&&DB.i)?DB.i:[]), y='';
+  rows.forEach(function(r){ var t=dtOf(r[4]); if(t&&!isNaN(t.getTime())){ var k=String(t.getFullYear()); if(k>y) y=k; } });
+  if(!y) y=String(new Date().getFullYear());
+  return y;
+}
+function sldRange(){
+  var y=sldYear();
+  return {from:y+'-01', to:y+'-12', year:y};
+}
+function sldEn(){ return SLD.lang==='en'; }
+function sldLang(){
+  SLD.lang=sldEn()?'ar':'en';
+  var b=document.getElementById('sld-lng');
+  if(b) b.textContent=sldEn()?'العربية':'English';
+  sldPaint();
+}
+function sldEsc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+/* الأسماء اللي في الشريحة: نفس مصدر شريحة المقارنة (tfslNameFor) */
+function sldName(c,en){
+  try{ var f=tfslNameFor(c); return en?f.en:f.ar; }catch(e){ return String((c&&(en?c.nen:c.name))||(c&&c.name)||''); }
+}
+function sldMName(k,en){ try{ return tfslMName(k,en); }catch(e){ return String(k||''); } }
+function sldFitLine(ser){
+  var vt=ser.map(function(x){ return x.total; });
+  var f={line:vt.slice(), slope:0, mean:0};
+  try{ f=tfslFit(vt); }catch(e){}
+  return f;
+}
+/* ---------- رسم الشهور: أعمدة TF1/TF2/TF3 + عمود الإجمالي + خط الإجمالي + خط الترند ---------- */
+function sldChart(ser,en,W,H,opts){
+  opts=opts||{};
+  var NAVY='#1B2A4A', GOLD='#B99A55', GRID='#DCD3BE', MUTED='#7A7365';
+  var C1='#C00000', C2='#ED7D31', C3='#70AD47', TOT='#2E6A88';
+  var padL=54, padR=18, padT=26, padB=30;
+  var w=W-padL-padR, h=H-padT-padB;
+  var maxV=1;
+  ser.forEach(function(x){ [x.tf1,x.tf2,x.tf3,x.total].forEach(function(v){ if(v>maxV) maxV=v; }); });
+  var top=Math.ceil(maxV/5)*5; if(top<5) top=5;
+  var unit=h/top;
+  var slot=w/ser.length;
+  var bw=Math.max(5,Math.min(13,slot/6.2));
+  var fit=sldFitLine(ser);
+  var out=['<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" style="display:block">'];
+  /* خطوط القيمة */
+  for(var g=0;g<=top;g+=5){
+    var y=padT+h-g*unit;
+    out.push('<line x1="'+padL+'" y1="'+y.toFixed(1)+'" x2="'+(padL+w)+'" y2="'+y.toFixed(1)+'" stroke="'+GRID+'" stroke-width="1"/>');
+    out.push('<text x="'+(padL-8)+'" y="'+(y+4).toFixed(1)+'" font-family="Arial" font-size="12" fill="'+MUTED+'" text-anchor="end">'+g+'</text>');
+  }
+  /* الأعمدة */
+  ser.forEach(function(x,i){
+    var cx=padL+slot*(i+0.5);
+    var vals=[x.tf1,x.tf2,x.tf3];
+    var cols=[C1,C2,C3];
+    var gap=2.5, gw=vals.length*bw+(vals.length-1)*gap;
+    vals.forEach(function(v,j){
+      var bx=cx-gw/2+j*(bw+gap);
+      var bh=(v>0)?v*unit:0;
+      if(v>0){
+        out.push('<rect x="'+bx.toFixed(1)+'" y="'+(padT+h-bh).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="'+cols[j]+'"/>');
+      }
+      if(v>0 && bw>=7){
+        out.push('<text x="'+(bx+bw/2).toFixed(1)+'" y="'+(padT+h-bh-4).toFixed(1)+'" font-family="Arial" font-size="10.5" fill="'+cols[j]+'" text-anchor="middle">'+v+'</text>');
+      }
+    });
+    out.push('<text x="'+cx.toFixed(1)+'" y="'+(padT+h+20)+'" font-family="Arial" font-size="12.5" fill="'+NAVY+'" text-anchor="middle">'+sldEsc(sldMName(x.key,en))+'</text>');
+  });
+  /* خط الإجمالي: الرقم بيتكتب فوق النقطة زي في الملف، والعمود نفسه مش موجود —
+     الإجمالي بيتقري من الخط مش من عمود رابع */
+  var pts=ser.map(function(x,i){ return [(padL+slot*(i+0.5)), padT+h-x.total*unit]; });
+  out.push('<polyline points="'+pts.map(function(p){ return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(' ')+'" fill="none" stroke="'+NAVY+'" stroke-width="2.2"/>');
+  pts.forEach(function(p,i){
+    out.push('<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="3.6" fill="#F8F4EB" stroke="'+NAVY+'" stroke-width="2"/>');
+    out.push('<text x="'+p[0].toFixed(1)+'" y="'+(p[1]-11).toFixed(1)+'" font-family="Arial" font-size="11.5" font-weight="700" fill="'+NAVY+'" text-anchor="middle">'+ser[i].total+'</text>');
+  });
+  /* خط الترند (متقطّع) */
+  if(ser.length>1 && fit.line){
+    var tp=fit.line.map(function(v,i){ return [(padL+slot*(i+0.5)), padT+h-v*unit]; });
+    out.push('<polyline points="'+tp.map(function(p){ return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(' ')+'" fill="none" stroke="'+GOLD+'" stroke-width="2.4" stroke-dasharray="9 7"/>');
+  }
+  out.push('</svg>');
+  return out.join('');
+}
+/* شريط الحالات الجسيمة حسب الشهر (زيرو بيبان زي باقي الأعمدة) */
+function sldStrip(ser,en){
+  var W=1180,H=56, FAT='#000000', AMP='#5B3E96', BURN='#9C2B6E', MULTI='#0E7C86', MUTED='#7A7365';
+  var slot=W/ser.length, base=H-16, usable=H-40, bw=9, gap=3;
+  var mx=1;
+  ser.forEach(function(x){ [x.s_fat||0,x.s_amp||0,x.s_burn||0,x.s_multi||0].forEach(function(v){ if(v>mx) mx=v; }); });
+  var out=['<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">'];
+  ser.forEach(function(x,i){
+    var cx=slot*(i+0.5);
+    var vals=[x.s_fat||0,x.s_amp||0,x.s_burn||0,x.s_multi||0];
+    var cols=[FAT,AMP,BURN,MULTI];
+    var gw=vals.length*bw+(vals.length-1)*gap;
+    vals.forEach(function(v,j){
+      var bx=cx-gw/2+j*(bw+gap);
+      var bh=Math.max(4,v/mx*usable);
+      out.push('<rect x="'+bx.toFixed(1)+'" y="'+(base-bh).toFixed(1)+'" width="'+bw+'" height="'+bh.toFixed(1)+'" fill="'+cols[j]+'"/>');
+      out.push('<text x="'+(bx+bw/2).toFixed(1)+'" y="'+(base-bh-3).toFixed(1)+'" font-family="Arial" font-size="10" fill="'+cols[j]+'" text-anchor="middle">'+v+'</text>');
+    });
+    /* أسماء الشهور مش مكتوبة هنا: الرسم فوقه هو اللي بيسمّي الشهور، والشريط بيقف تحت كل شهر */
+  });
+  out.push('</svg>');
+  return out.join('');
+}
+/* جدول الحالات الجسيمة بالتفصيل: سطر لكل حالة، والمجموعة في نفس اليوم وبنفس البند سطر واحد */
+function sldTable(ser,en){
+  var det=[];
+  ser.forEach(function(x){ (x.sevRows||[]).forEach(function(c){ det.push(c); }); });
+  if(!det.length) return '';
+  det.sort(function(a,b){ return String(a.d)<String(b.d)?-1:(String(a.d)>String(b.d)?1:0); });
+  var ord=[], gg={};
+  det.forEach(function(c){
+    var k=String(c.d)+'|'+String(c.ck||'');
+    if(!gg[k]){ gg[k]=[c]; ord.push(k); } else gg[k].push(c);
+  });
+  var rows=ord.map(function(k){
+    var g=gg[k], f=g[0];
+    var depts={}, tfs={};
+    g.forEach(function(c){ depts[c.dept||'']=1; tfs[String(c.tf||'')]=1; });
+    var dk=Object.keys(depts), tk=Object.keys(tfs).filter(function(t){ return t; });
+    var dept=(dk.length>1)?(en?'Mixed':'أقسام مختلفة'):(dk[0]||'—');
+    var tf=(tk.length>1)?tk.sort().map(function(t){ return t+' '+(g.filter(function(c){ return String(c.tf||'')===t; }).length); }).join(' · '):(tk[0]||'—');
+    var names=g.map(function(c){ return sldEsc(sldName(c,en)); }).join(' ·  ');
+    var t=new Date(String(f.d).replace(' ','T'));
+    var day=isNaN(t.getTime())?String(f.d):(t.getDate()+' '+sldMName(tfslKey(t.getFullYear(),t.getMonth()+1),en));
+    return {day:day,why:en?(f.whyEn||f.why):(f.why||''),names:names,dept:dept,tf:tf,n:g.length};
+  });
+  var H=['Day','Item','Name','Dept','TF','Cases'], HAR=['اليوم','البند','الاسم','القسم','TF','حالات'];
+  var head=en?H:HAR;
+  var html=['<table class="sldt"><thead><tr>'];
+  head.forEach(function(t){ html.push('<th>'+sldEsc(t)+'</th>'); });
+  html.push('</tr></thead><tbody>');
+  rows.forEach(function(r,i){
+    var cells=[r.day,r.why,r.names,r.dept,r.tf,String(r.n)];
+    html.push('<tr class="'+(i%2?'alt':'')+'">'+cells.map(function(c){ return '<td>'+c+'</td>'; }).join('')+'</tr>');
+  });
+  html.push('<tr class="tot"><td colspan="5">'+(en?'Serious cases · total':'الحوادث الجسيمة · الإجمالي')+'</td><td>'+det.length+'</td></tr>');
+  html.push('</tbody></table>');
+  return html.join('');
+}
+/* ---------- الشريحة 1: هرم السلامة ---------- */
+function sldSlide1(st,en){
+  var u=96, H=1.13*u, Y0=0.82*u, cx=4.35*u;
+  var W5=[3.02,4.19,5.36,6.53,7.70].map(function(v){ return v*u; });
+  var STEP=0.585*u;
+  var NAVY='#14304A', MID='#1C4763', BLUE='#2E6A88', FAINT='#ECE5D2', GOLD='#C0A24C', GOLD2='#D9BC6A',
+      CREAM='#FBF7EE', MUTED='#7E7458', GREY='#5A6670', OLIVE='#83795C';
+  var bands=[
+    {v:st.sev, lab:(en?'Fatality':'الوفيات / Fatality'), sub:(en?'Serious cases · 0 fatalities':'الحوادث الجسيمة · وفيات 0'), fill:NAVY, vc:GOLD2},
+    {v:st.tf1, lab:(en?'Lost Time Injury (LTI)':'انقطاع عن العمل (LTI)'), sub:'TF1 · '+st.days+(en?' days lost':' يوم انقطاع'), fill:MID, vc:CREAM},
+    {v:st.minor, lab:(en?'First Aid':'إسعافات أولية (First Aid)'), sub:'TF2 + TF3', fill:BLUE, vc:CREAM},
+    {v:'', lab:(en?'No data':'لا توجد بيانات'), sub:(en?'Near Miss':'حوادث وشيكة'), fill:FAINT, vc:MUTED, mut:1},
+    {v:'', lab:(en?'No data':'لا توجد بيانات'), sub:(en?'Unsafe Acts':'سلوكيات غير آمنة'), fill:FAINT, vc:MUTED, mut:1}
+  ];
+  /* الرسم لازم يبقى بلوك مطلق في الشمال: في العربي الحاوية rtl فالعنصر الـinline بيتزح لك اليمين */
+  var svg=['<svg style="position:absolute;left:0;top:0" width="'+Math.round(8.3*u)+'" height="'+Math.round(7.2*u)+'" viewBox="0 0 '+Math.round(8.3*u)+' '+Math.round(7.2*u)+'" xmlns="http://www.w3.org/2000/svg">'];
+  bands.forEach(function(b,i){
+    var y0=Y0+i*H, y1=y0+H;
+    var wTop=W5[i]-2*STEP, wBot=W5[i];   /* نفس مقاس الشكل في الملف: القاعدة بعرض W5 والسقف أضيق بميل الـadj */
+    var p=[[cx-wTop/2,y0],[cx+wTop/2,y0],[cx+wBot/2,y1],[cx-wBot/2,y1]];
+    svg.push('<polygon points="'+p.map(function(q){ return q[0].toFixed(1)+','+q[1].toFixed(1); }).join(' ')+'" fill="'+b.fill+'" stroke="'+GOLD+'" stroke-width="1.6"/>');
+    var cyp=(y0+y1)/2;
+    if(b.v!==''){
+      svg.push('<text x="'+cx.toFixed(1)+'" y="'+(cyp-6).toFixed(1)+'" font-family="Arial" font-size="40" font-weight="700" fill="'+b.vc+'" text-anchor="middle">'+b.v+'</text>');
+      svg.push('<text x="'+cx.toFixed(1)+'" y="'+(cyp+18).toFixed(1)+'" font-family="Arial" font-size="15" font-weight="700" fill="'+b.vc+'" text-anchor="middle">'+sldEsc(b.lab)+'</text>');
+      svg.push('<text x="'+cx.toFixed(1)+'" y="'+(cyp+34).toFixed(1)+'" font-family="Arial" font-size="11.5" fill="'+b.vc+'" text-anchor="middle" opacity="0.9">'+sldEsc(b.sub)+'</text>');
+    }else{
+      svg.push('<text x="'+cx.toFixed(1)+'" y="'+(cyp-2).toFixed(1)+'" font-family="Arial" font-size="15" font-weight="700" fill="'+b.vc+'" text-anchor="middle">'+sldEsc(b.lab)+'</text>');
+      svg.push('<text x="'+cx.toFixed(1)+'" y="'+(cyp+16).toFixed(1)+'" font-family="Arial" font-size="12.5" fill="'+b.vc+'" text-anchor="middle">'+sldEsc(b.sub)+'</text>');
+    }
+  });
+  svg.push('</svg>');
+  var A=en?'left':'right';
+  var fig=(en?'Kandil Glass factory figures · ':'أرقام مصنع قنديل · ')+st.total+(en?' cases':' حالة')
+    +' ('+(en?'January–December ':'يناير–ديسمبر ')+sldYear()+')';
+  var bullets=en
+    ? ['Lost Time Injury (LTI), TF1: '+st.tf1+' cases · '+st.days+' days lost.',
+       'Minor injuries / First Aid: '+st.minor+' cases (TF2 + TF3).',
+       'Near Miss and Unsafe Acts: no data recorded in the register up to December '+sldYear()+'.']
+    : ['إصابة بانقطاع عن العمل (LTI)، تصنيف TF1: '+st.tf1+' حالة · '+st.days+' يوم انقطاع عن العمل.',
+       'إصابات بسيطة / إسعاف أولي، بعدد '+st.minor+' حالة (TF2 + TF3).',
+       'حوادث وشيكة (Near Miss) وسلوكيات غير آمنة (Unsafe Acts): لا توجد بيانات مسجلة في السجل حتى ديسمبر '+sldYear()+'.'];
+  var sevRows=en
+    ? ['Amputation — '+st.amput,'3rd-degree+ burns — '+st.burn3,'Multi-worker incident — '+st.multi,'Permanent disability 35%+ — '+st.disab]
+    : ['بتر — '+st.amput,'حرق درجة التالتة أو أعلى — '+st.burn3,'أكتر من عامل في حادث واحد — '+st.multi,'عجز مستديم ٣٥٪ أو أكتر — '+st.disab];
+  var panel=''
+    +'<div class="sp" style="left:797px;top:70px;width:437px;text-align:'+A+'">'
+    +'<div class="sp-sm">'+(en?'Kandil Glass Clinic · Work Injuries Register '+sldYear():'عيادة قنديل · سجل إصابات العمل '+sldYear())+'</div>'
+    +'<div class="sp-tt">'+(en?'ConocoPhillips Safety Pyramid':'هرم كونوكو فيليبس')+'</div>'
+    +'<div class="sp-gd">'+(en?'Safety Pyramid Model':'نموذج هرم السلامة')+'</div>'
+    +'<div class="sp-fg">'+sldEsc(fig)+'</div>'
+    +'<div class="sp-ln" style="margin-top:14px"></div>'
+    +'<ul class="sp-bl">'+bullets.map(function(b){ return '<li>'+sldEsc(b)+'</li>'; }).join('')+'</ul>'
+    +'<div class="sp-ln" style="margin-top:26px"></div>'
+    +'<div class="sp-gd" style="margin-top:6px">'+(en?'Fatality summary':'تلخيص Fatality')+'</div>'
+    +'<div class="sp-fs">'+sevRows.map(function(r){ return '<div>'+sldEsc(r)+'</div>'; }).join('')+'</div>'
+    +'</div>';
+  var foot=''
+    +'<div class="sf-ln"></div>'
+    +'<div class="sf" style="'+(en?'right:18px;text-align:right':'left:18px;text-align:left')+'">'
+    +'<div>'+(en?'Source: Work Injuries Register · Kandil Glass Clinic · January–December '+sldYear():'المصدر: سجل إصابات العمل · عيادة قنديل · يناير–ديسمبر '+sldYear())+'</div>'
+    +'<div>'+(en?'Bar widths are illustrative, not to scale':'عرض الأعمدة توضيحي وليس بمقياس الأعداد')+'</div>'
+    +'<div>'+(en?'of which contractor day workers: '+st.contractors:'منهم مقاول (عمال يومية): '+st.contractors)+'</div>'
+    +'</div>';
+  return svg.join('')+panel+foot;
+}
+/* ---------- الشريحة 2 و3: العنوان والمفتاح ---------- */
+function sldHead(ser,en,st){
+  var fromK=ser[0].key, toK=ser[ser.length-1].key;
+  var sameYear=fromK.slice(0,4)===toK.slice(0,4);
+  var title=sameYear
+    ? (en?('Work Injuries '+fromK.slice(0,4)+' · '+sldMName(fromK,true)+' to '+sldMName(toK,true))
+        :('إصابات العمل '+fromK.slice(0,4)+' · من '+sldMName(fromK,false)+' إلى '+sldMName(toK,false)))
+    : (en?'Work Injuries':'إصابات العمل');
+  var t1=ser.reduce(function(a,x){ return a+x.tf1; },0), t2=ser.reduce(function(a,x){ return a+x.tf2; },0),
+      t3=ser.reduce(function(a,x){ return a+x.tf3; },0);
+  var sev=ser.reduce(function(a,x){ return a+(x.sev||0); },0);
+  var tot=(en?'Period total: ':'إجمالي الفترة: ')+(en?'Fatality ':'وفاة ')+0
+    +' · TF1 '+t1+' · TF2 '+t2+' · TF3 '+t3+(sev?(' · '+(en?'Serious ':'جسيمة ')+sev):'');
+  var A=en?'left':'right';
+  var cats=[{t:(en?'Fatality':'وفاة'),c:'#000000'},{t:(en?'Amputation':'بتر'),c:'#5B3E96'},
+            {t:(en?'3rd-degree burn':'حرق من الدرجة التالتة'),c:'#9C2B6E'},{t:(en?'Multi-worker incident':'أكتر من عامل في حادث واحد'),c:'#0E7C86'},
+            {t:(en?'35%+ disability':'عجز ٣٥٪ أو أكتر'),c:'#5B5B5B'}];
+  var row1='<div class="sl-key"><b>'+(en?'Serious:':'جسيمة:')+'</b>'+cats.map(function(c){
+      return '<span class="sl-k"><i style="background:'+c.c+'"></i>'+sldEsc(c.t)+'</span>'; }).join('')+'</div>';
+  var row2='<div class="sl-key"><span class="sl-k"><i style="background:#C00000"></i>TF1</span>'
+    +'<span class="sl-k"><i style="background:#ED7D31"></i>TF2</span>'
+    +'<span class="sl-k"><i style="background:#70AD47"></i>TF3</span>'
+    +'<span class="sl-k"><i class="ln" style="background:#1B2A4A"></i>'+(en?'Total line':'خط الإجمالي')+'</span>'
+    +'<span class="sl-k"><i class="ds" style="background:#B99A55"></i>'+(en?'Trend line':'خط الترند')+'</span></div>';
+  return '<div class="sh" style="text-align:'+A+'">'
+    +'<div class="sh-t">'+sldEsc(title)+'</div>'
+    +'<div class="sh-row"><div class="sh-s">'+(en?'Monthly case counts by classification: TF1 · TF2 · TF3 · Serious':'أعداد الحالات شهرياً حسب التصنيف TF1 · TF2 · TF3 · جسيمة')+'</div>'
+    +'<div class="sh-tot">'+sldEsc(tot)+'</div></div>'
+    +'<div class="sh-ln"></div>'+row1+row2+'</div>';
+}
+function sldSlide2(ser,en){
+  var fit=sldFitLine(ser);
+  var note=(en?'Monthly average '+Math.round(fit.mean)+' cases · the trend line is drawn from the period\u2019s own numbers'
+              :'المتوسط '+Math.round(fit.mean)+' حالة شهرياً · خط الترند مرسوم من أرقام الفترة');
+  return sldHead(ser,en)
+    +'<div class="sch" style="top:196px">'+sldChart(ser,en,1180,330)+'</div>'
+    +'<div class="sband" style="top:566px">'+sldEsc(note)+'</div>'
+    +sldFoot(ser,en);
+}
+function sldSlide3(ser,en){
+  var fit=sldFitLine(ser);
+  var dir=fit.slope>0.15?'up':(fit.slope<-0.15?'down':'flat');
+  var band=(en
+      ? ({up:'Overall trend: rising ↑',down:'Overall trend: falling ↓',flat:'Overall trend: flat →'}[dir])
+      : ({up:'الاتجاه العام: طالع ↑',down:'الاتجاه العام: نازل ↓',flat:'الاتجاه العام: شبه ثابت →'}[dir]))
+    +(dir==='flat'
+      ? (en?('   ·   an average of '+Math.round(fit.mean)+' cases a month'):('   ·   المتوسط '+Math.round(fit.mean)+' حالة شهرياً'))
+      : (en?('   ·   about '+Math.abs(fit.slope).toFixed(1)+' cases '+(fit.slope<0?'fewer':'more')+' each month · an average of '+Math.round(fit.mean)+' cases a month')
+          :('   ·   '+(fit.slope<0?'نقصان':'زيادة')+' حوالي '+Math.abs(fit.slope).toFixed(1)+' حالة كل شهر · المتوسط '+Math.round(fit.mean)+' حالة شهرياً')));
+  var tbl=sldTable(ser,en);
+  return sldHead(ser,en)
+    +'<div class="sch" style="top:184px">'+sldChart(ser,en,1180,166)+'</div>'
+    +'<div class="sstrip"><div class="sstrip-t">'+(en?'Serious cases by month':'الحوادث الجسيمة حسب الشهر')+'</div>'+sldStrip(ser,en)+'</div>'
+    +'<div class="sband" style="top:424px">'+sldEsc(band)+'</div>'
+    +(tbl?('<div class="stab"><div class="stab-t">'+(en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل')+'</div>'+tbl+'</div>'):'')
+    +sldFoot(ser,en);
+}
+function sldFoot(ser,en){
+  var fromK=ser[0].key, toK=ser[ser.length-1].key;
+  var range=(fromK.slice(0,4)===toK.slice(0,4))
+    ? (en?('January–December '+fromK.slice(0,4)):('يناير–ديسمبر '+fromK.slice(0,4)))
+    : (fromK+' – '+toK);
+  return '<div class="sf2">'+(en?'Source: Work Injuries Register · Kandil Glass Clinic · '+range
+                                 :'المصدر: سجل إصابات العمل · عيادة قنديل · '+range)+'</div>';
+}
+/* ---------- بناء الصفحة ---------- */
+function sldPaint(){
+  var sec=document.getElementById('tab-slides'); if(!sec) return;
+  var r=sldRange(); SLD.from=r.from; SLD.to=r.to;
+  var en=sldEn();
+  var st=pyrStats(r.from,r.to,sevState());
+  var ser=tfslSeries(r.from,r.to);
+  var host=document.getElementById('sld-list'); if(!host) return;
+  if(!st.total||!ser.length){
+    host.innerHTML='<div class="sldempty">'+(en?'No cases in this period':'مفيش حالات في الفترة دي')+'</div>';
+    return;
+  }
+  var slides=[
+    {t:(en?'1 · Safety pyramid':'١ · هرم السلامة'),h:sldSlide1(st,en)},
+    {t:(en?'2 · Monthly TF with the trend line':'٢ · TF الشهرية مع خط الترند'),h:sldSlide2(ser,en)},
+    {t:(en?'3 · Monthly comparison with the details table':'٣ · المقارنة الشهرية وجدول التفاصيل'),h:sldSlide3(ser,en)}
+  ];
+  SLD.parts=slides.map(function(s){ return s.h; });
+  host.innerHTML=slides.map(function(s,i){
+    return '<div class="sldcard"><div class="sldcap">'+sldEsc(s.t)+'</div>'
+      +'<div class="sldbox" onclick="sldOpenFull('+i+')"><div class="sld" dir="'+(en?'ltr':'rtl')+'" style="background-image:url('+((en?SIG_BG_EN:SIG_BG_AR)&&('data:image/png;base64,'+(en?SIG_BG_EN:SIG_BG_AR)))+')">'+s.h+'</div></div></div>';
+  }).join('');
+  var sub=document.getElementById('sld-range');
+  if(sub) sub.textContent=(en?'January–December ':'يناير–ديسمبر ')+r.year+' · '+st.total+(en?' cases':' حالة')
+    +' · '+(en?'serious ':'جسيمة ')+st.sev+' · '+(en?'every number is computed from the register when the page opens':'كل رقم محسوب من السجل لحظة فتح الصفحة');
+  sldScale();
+}
+/* الضغط على شريحة بيفتحها على الشاشة كلها بمقاس أكبر — على الموبايل الكارت لوحده صغير */
+function sldOpenFull(i){
+  var parts=SLD.parts||[]; if(!parts[i]) return;
+  var en=sldEn(), box=document.getElementById('sld-full'), inn=document.getElementById('sld-full-in');
+  if(!box||!inn) return;
+  inn.innerHTML='<div class="sld" dir="'+(en?'ltr':'rtl')+'" style="transform:none;background-image:url(data:image/png;base64,'
+    +(en?SIG_BG_EN:SIG_BG_AR)+')">'+parts[i]+'</div>';
+  box.classList.add('on');
+  sldFitFull();
+}
+function sldFitFull(){
+  var inn=document.getElementById('sld-full-in'); if(!inn) return;
+  var sld=inn.querySelector('.sld'); if(!sld) return;
+  var k=Math.min((window.innerWidth-16)/1280,(window.innerHeight-16)/720);
+  sld.style.transform='scale('+k+')';
+  inn.style.width=(1280*k)+'px'; inn.style.height=(720*k)+'px';
+  sld.style.left=((1280*k-1280)/2)+'px'; sld.style.top=((720*k-720)/2)+'px';
+}
+function sldCloseFull(ev,force){
+  var box=document.getElementById('sld-full'); if(!box) return;
+  if(!force && ev && ev.target && ev.target.closest && ev.target.closest('.sld')) return;
+  box.classList.remove('on');
+  var inn=document.getElementById('sld-full-in'); if(inn) inn.innerHTML='';
+}
+window.addEventListener('resize',function(){ try{ sldFitFull(); }catch(e){} });
+function sldScale(){
+  [].forEach.call(document.querySelectorAll('#tab-slides .sldbox'),function(box){
+    var sld=box.querySelector('.sld'); if(!sld) return;
+    var w=box.clientWidth||1, k=w/1280;
+    sld.style.transform='scale('+k+')';
+    box.style.height=Math.round(720*k)+'px';
+  });
+}
+window.addEventListener('resize',function(){ try{ sldScale(); }catch(e){} });
+/* ---------- التنزيل ---------- */
+async function sldGet(kind){
+  if(SLD.busy) return;
+  var r=sldRange(), en=sldEn();
+  var ser=tfslSeries(r.from,r.to);
+  if(!ser.length){ toast(en?'No cases in this period':'مفيش حالات في الفترة دي'); return; }
+  if(kind==='pdf'){ sldPrint(); return; }
+  var unk=tfslUnknownNames(ser);
+  if(unk.length){ var cont=await nmShow(unk); if(!cont) return; }
+  var btn=document.getElementById('sld-pptx');
+  SLD.busy=true; if(btn){ btn.disabled=true; btn.textContent=(en?'Building…':'بيتعمل…'); }
+  try{
+    var ok=await ensurePptx();
+    if(!ok) throw new Error(en?'the library file is not on the device':'ملف المكتبة مش موجود على الجهاز');
+    var P=window.PptxGenJS, pptx=new P();
+    pptx.defineLayout({name:'KND16',width:13.333,height:7.5}); pptx.layout='KND16';
+    var st=pyrStats(r.from,r.to,sevState());
+    var y1=r.from.slice(0,4), y2=r.to.slice(0,4);
+    var p=pyrBuild(st,{en:en,range:pyrRangeShort(r.from,r.to,en),yearLabel:(y1===y2?y1:y1+'–'+y2),
+      lastMonth:tfslMName(r.to,en)+' '+y2,into:pptx,oneSlide:true});
+    tfslBuild(ser,en,{into:pptx,chartOnly:true});
+    var c=tfslBuild(ser,en,{into:pptx});
+    var b64=await pptx.write({outputType:'base64'});
+    if(window.JSZip){
+      try{
+        var zip=await window.JSZip.loadAsync(b64,{base64:true});
+        var changed=false;
+        var slides=Object.keys(zip.files).filter(function(n){ return /^ppt\/slides\/slide\d+\.xml$/.test(n); })
+          .sort(function(a,b){ return (+a.replace(/\D+/g,''))-(+b.replace(/\D+/g,'')); });
+        for(var i=0;i<slides.length;i++){ try{ await patchSlideBg(zip,p.bgPng,i+1); changed=true; }catch(eBg){} }
+        if(slides.length){
+          var x0=await zip.file(slides[0]).async('string');
+          var x1=p.patchXml(x0,0); if(x1!==x0){ zip.file(slides[0],x1); changed=true; }
+        }
+        var charts=Object.keys(zip.files).filter(function(n){ return /^ppt\/charts\/chart\d+\.xml$/.test(n); })
+          .sort(function(a,b){ return (+a.replace(/\D+/g,''))-(+b.replace(/\D+/g,'')); });
+        for(var j=0;j<charts.length;j++){
+          var a0=await zip.file(charts[j]).async('string');
+          var a1=c.patchXml(a0); if(a1!==a0){ zip.file(charts[j],a1); changed=true; }
+        }
+        if(changed) b64=await zip.generateAsync({type:'base64'});
+      }catch(e){}
+    }
+    var bin=atob(b64), arr=new Uint8Array(bin.length);
+    for(var k=0;k<bin.length;k++) arr[k]=bin.charCodeAt(k);
+    download(new Blob([arr],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'}),
+      'Kandil-Slides-'+y1+'-'+(en?'EN':'AR')+'.pptx');
+    toast(en?'The three slides are downloading':'الشرائح التلاتة بتتنزّل');
+  }catch(e){
+    toast((en?'Could not build the file: ':'مش قادر أعمل الملف: ')+String((e&&e.message)||e));
+  }finally{
+    SLD.busy=false;
+    if(btn){ btn.disabled=false; btn.textContent=(sldEn()?'Download PPTX':'تنزيل PPTX'); }
+  }
+}
+/* PDF: نفس الشرائح اللي على الشاشة، كل واحدة صفحة أفقية، والمتصفح بيحفظها PDF */
+function sldPrint(){
+  var host=document.getElementById('sld-list'); if(!host) return;
+  var en=sldEn();
+  var css='@page{size:13.333in 7.5in;margin:0}'
+    +'body{margin:0;background:#fff;font-family:Arial,Segoe UI,sans-serif}'
+    +'.pg{width:13.333in;height:7.5in;page-break-after:always;position:relative;overflow:hidden;background-size:100% 100%}'
+    +'*{-webkit-print-color-adjust:exact;print-color-adjust:exact}';
+  var sheets=[].map.call(host.querySelectorAll('.sld'),function(s){
+    return '<div class="pg" style="background-image:'+s.style.backgroundImage+'">'+s.innerHTML+'</div>';
+  }).join('');
+  var w=window.open('','_blank');
+  if(!w){ toast(en?'Allow pop-ups to save the PDF':'اسمح بالنوافذ المنبثقة عشان تحفظ PDF'); return; }
+  w.document.write('<!doctype html><html dir="'+(en?'ltr':'rtl')+'"><head><meta charset="utf-8">'
+    +'<title>'+(en?'Kandil Slides':'شرائح قنديل')+'</title><style>'
+    +document.getElementById('sld-css')?document.getElementById('sld-css').textContent:''
+    +'</style><style>'+css+'</style></head><body>'+sheets
+    +'<script>window.onload=function(){setTimeout(function(){window.print();},350);};<\/script></body></html>');
+  w.document.close();
+}
+
+</script>
 </body>
 </html>
