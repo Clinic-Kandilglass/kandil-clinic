@@ -2929,8 +2929,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k134"></script>
-<script src="cloud.js?v=20261223k134"></script>
+<script src="medterms.js?v=20261223k135"></script>
+<script src="cloud.js?v=20261223k135"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7432,25 +7432,47 @@ function tfslBuild(ser,en){
         oneEn=months[0]+' total · '+vt[0]+(vt[0]===1?' case':' cases');
     bandTxt=en?oneEn:oneAr;
   }
-  /* شريط الوفيات: 12 عمود، شهر لكل عمود، تحت الرسم الرئيسي وفوق الجدول. مرسوم بالإيد مش
-     بالرسم البياني، لأن الرسم مش بيرسم عمود قيمته صفر — وهنا مطلوب العمود يبان حتى وهو صفر.
-     نفس أرقام الشهور اللي في الرسم الرئيسي (fatM)، وبيطول لوحده أول ما تتسجل وفاة. */
+  /* شريط الحوادث الجسيمة: 12 مجموعة شهرية، وفي كل شهر 4 أعمدة بالترتيب الثابت
+     وفاة · بتر · حرق من الدرجة التالتة · أكتر من عامل، بنفس ألوان الليجند.
+     الأرقام من نفس أعمدة «جسيمة» في الرسم الرئيسي (s_amp/s_burn/s_multi) + الوفيات (fatM).
+     مرسوم بالإيد مش بالرسم البياني، لأن الرسم مش بيرسم عمود قيمته صفر — وهنا مطلوب
+     العمود يبان حتى وهو صفر. */
   (function(){
-    var bw=11.833, bx=0.75, slot=bw/12, barW=0.30;
-    var yTitle=3.98, yTop=4.14, yBase=4.72, numH=0.20;
-    s.addText([{text:(en?'Fatality by month':'وفيات حسب الشهر'),
+    var bw=11.833, bx=0.75, slot=bw/12, barW=0.13, gap=0.028, step=barW+gap;
+    var yTitle=4.07, yTop=4.36, yBase=4.80, numH=0.16;
+    var SER=[{v:fatM,c:FATALC},
+             {v:ser.map(function(x){ return x.s_amp||0; }),c:'5B3E96'},
+             {v:ser.map(function(x){ return x.s_burn||0; }),c:'9C2B6E'},
+             {v:ser.map(function(x){ return x.s_multi||0; }),c:'0E7C86'}];
+    var gw=SER.length*barW+(SER.length-1)*gap;
+    /* خلفية فاتحة للشريط عشان يبان بلوك لوحده بين الرسم والجدول */
+    s.addShape(pptx.ShapeType.rect,{x:bx-0.06,y:4.03,w:bw+0.12,h:0.87,
+      fill:{color:'F7F3E8'},line:{color:'E2DAC6',width:0.75}});
+    s.addText([{text:(en?'Serious cases by month':'الحوادث الجسيمة حسب الشهر'),
       options:{fontSize:11,bold:true,color:INK,fontFace:'Segoe UI',rtlMode:!en}}],
-      {x:en?bx:bx+bw-3.2,y:yTitle,w:3.2,h:0.18,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
+      {x:en?bx:bx+bw-4.0,y:yTitle,w:4.0,h:0.18,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
     s.addShape(pptx.ShapeType.rect,{x:bx,y:yBase,w:bw,h:0.01,fill:{color:'C9BFA8'},line:{color:'C9BFA8',width:0}});
-    var mx=1; fatM.forEach(function(v){ if(v>mx) mx=v; });
+    /* خطوط فاصلة خفيفة بين الشهور عشان كل 4 أعمدة تبان مجموعة شهر واحدة */
+    for(var g=0;g<=12;g++){
+      var gx=bx+g*slot;
+      s.addShape(pptx.ShapeType.line,{x:gx,y:yTop-0.06,w:0,h:(yBase-yTop)+0.06,
+        line:{color:'E2DAC6',width:0.75}});
+    }
+    var mx=1;
+    SER.forEach(function(se){ se.v.forEach(function(v){ if(v>mx) mx=v; }); });
     var usable=yBase-yTop-numH;
-    fatM.forEach(function(v,i){
+    for(var i=0;i<12;i++){
       var cx=en?(bx+(i+0.5)*slot):(bx+bw-(i+0.5)*slot);   /* العربي من اليمين للشمال */
-      var h=(v>0)?Math.max(0.07,v/mx*usable):0.07;   /* صفر = عمود قصير ثابت عشان يبان */
-      s.addShape(pptx.ShapeType.rect,{x:cx-barW/2,y:yBase-h,w:barW,h:h,fill:{color:FATALC},line:{color:FATALC,width:0}});
-      s.addText([{text:String(v),options:{fontSize:9.5,bold:true,color:FATALC,fontFace:'Segoe UI'}}],
-        {x:cx-0.30,y:yBase-h-numH,w:0.60,h:numH,align:'center',margin:0,valign:'bottom'});
-    });
+      for(var k=0;k<SER.length;k++){
+        var v=SER[k].v[i]||0, col=SER[k].c;
+        var off=(gw/2)-(barW/2)-k*step;                  /* أول عمود في المجموعة على إيد البداية */
+        var xc=en?(cx-off):(cx+off);                     /* في العربي المجموعة نفسها بتتعكس */
+        var h=(v>0)?Math.max(0.07,v/mx*usable):0.07;     /* صفر = عمود قصير ثابت عشان يبان */
+        s.addShape(pptx.ShapeType.rect,{x:xc-barW/2,y:yBase-h,w:barW,h:h,fill:{color:col},line:{color:col,width:0}});
+        s.addText([{text:String(v),options:{fontSize:8,bold:true,color:col,fontFace:'Segoe UI'}}],
+          {x:xc-0.12,y:yBase-h-numH,w:0.24,h:numH,align:'center',margin:0,valign:'bottom'});
+      }
+    }
   })();
   /* الحالات الجسيمة بالتفصيل: ملخّص أعداد بدل الأسماء.
      التصنيف الأول (Fatality ← TF1 ← TF2 ← TF3)، وتحت كل تصنيف عدد كل نوع حادث جسيم موجود.
@@ -12530,7 +12552,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k134';
+var BUILD='20261223k135';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
