@@ -2919,8 +2919,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k116"></script>
-<script src="cloud.js?v=20261223k116"></script>
+<script src="medterms.js?v=20261223k117"></script>
+<script src="cloud.js?v=20261223k117"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6405,7 +6405,9 @@ function tfslSeries(fromK,toK){
     if(sevHitRow(r,on)){
       var hits=sevWhich(r,on).map(function(t){
         /* نفس لفظ مفتاح الألوان بالظبط: «حرق من الدرجة التالتة» مش «حرق درجة تالتة» */
-        return t.indexOf('حرق')===0?'حرق من الدرجة التالتة':t;
+        if(t.indexOf('حرق')===0) return 'حرق من الدرجة التالتة';
+        if(t.indexOf('أكتر من عامل')===0) return TFSL_SEVCAT[2].ar;
+        return t;
       }), he=hits.map(function(t){
         if(t.indexOf('بتر')===0) return TFSL_SEVCAT[0].en;
         if(t.indexOf('حرق')===0) return TFSL_SEVCAT[1].en;
@@ -6460,7 +6462,7 @@ var SEV_LABEL={amput:'أي بتر',burn3:'حرق من الدرجة التالت�
    جوه التطبيق، عشان اللي يشوف الشريحة يلاقي نفس الحاجة على الشاشة */
 var TFSL_SEVCAT=[{k:'amp',ar:'بتر',en:'Amputation',c:'8C2B2B'},
                  {k:'burn',ar:'حرق من الدرجة التالتة',en:'3rd-degree burn',c:'C1642E'},
-                 {k:'multi',ar:'أكتر من عامل',en:'Multi-worker',c:'6B3F6B'},
+                 {k:'multi',ar:'أكتر من عامل في حادث واحد',en:'Multi-worker incident',c:'6B3F6B'},
                  {k:'dis',ar:'عجز ٪35 أو أكتر',en:'35%+ disability',c:'2E6A6A'},
                  {k:'man',ar:'يدوي',en:'Manual',c:'5A6670'}];
 function sevNorm(s){
@@ -6710,7 +6712,7 @@ function pyrBuild(st,opt){
     var rows=[
       (en?'Amputation':'بتر')+' — '+st.amput,
       (en?'3rd-degree+ burns':'حرق درجة التالتة أو أعلى')+' — '+st.burn3,
-      (en?'Multi-worker incident':'حادث فيه أكتر من عامل')+' — '+st.multi,
+      (en?'Multi-worker incident':'أكتر من عامل في حادث واحد')+' — '+st.multi,
       (en?'Permanent disability 35%+':'عجز مستديم ٪35 أو أكتر')+' — '+st.disab
     ];
     var runs=rows.map(function(t,i){
@@ -6734,7 +6736,7 @@ function pyrBuild(st,opt){
      الأرقام من نفس pyrStats على المدى المختار، مش ثابتة. */
   function sevLines(st){
     var L1=(en?'Amputation ':'بتر ')+st.amput+' · '+(en?'3rd-degree+ burns ':'حرق درجة تالتة ')+st.burn3;
-    var L2=(en?'Multi-worker incident ':'أكتر من عامل ')+st.multi+' · '+(en?'Disability 35%+ ':'عجز 35 بالمئة وأكتر ')+st.disab;
+    var L2=(en?'Multi-worker incident ':'أكتر من عامل في حادث واحد ')+st.multi+' · '+(en?'Disability 35%+ ':'عجز 35 بالمئة وأكتر ')+st.disab;
     return [L1,L2];
   }
   function apexBand(s,top,w,fill,num,label,lines,flip){
@@ -7274,7 +7276,7 @@ function tfslBuild(ser,en){
   if(sevTot){
     var half=Math.ceil(sevTot/2), blocks=[det.slice(0,half),det.slice(half)];
     var hdr=en?['Month','Name','Code','Criterion','TF']:['الشهر','الاسم','الكود','البند','TF'];
-    var cwBase=[0.58,2.86,0.86,1.31,0.29], bw=5.90, bgap=0.03, ty=5.00;
+    var cwBase=[0.55,2.86,0.80,1.44,0.25], bw=5.90, bgap=0.03, ty=5.00;
     s.addText([{text:(en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل'),
       options:{fontSize:11,bold:true,color:SEVC,fontFace:'Segoe UI',rtlMode:!en}}],
       {x:en?0.75:6.583,y:4.76,w:6.0,h:0.20,align:en?'left':'right',rtlMode:!en,margin:0,valign:'middle'});
@@ -7289,7 +7291,7 @@ function tfslBuild(ser,en){
       list.forEach(function(c){
         var cells=[tfslMName(c.k,en),c.name,c.code,en?c.whyEn:c.why,c.tf];
         var cr=cells.map(function(t,i){
-          return {text:String(t==null?'':t),options:{fontSize:7.5,color:i===4?SEVC:INK,bold:i===4,
+          return {text:String(t==null?'':t),options:{fontSize:i===3?7:7.5,color:i===4?SEVC:INK,bold:i===4,
             align:en?'left':'right',valign:'middle',margin:0}};
         });
         rows.push(en?cr:cr.reverse());
@@ -12274,7 +12276,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k116';
+var BUILD='20261223k117';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
