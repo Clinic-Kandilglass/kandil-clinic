@@ -147,6 +147,7 @@ th{background:#f5f8fd;color:#3b4a66;font-size:11.5px}
 .accbtn.danger{color:#a3170f;border-color:#e7c9c6}
 .tfbtn{padding:5px 12px;font-size:12px;border-radius:8px;border:1px solid #d8dbe2;background:#fff;color:#3d4f68;font-weight:700;cursor:pointer}
 .tfbtn.on{background:#1f3864;border-color:#1f3864;color:#fff}
+.tfbtn.off{opacity:.45;cursor:not-allowed}
 .csrow{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed #f1e8d8}
 .csrow:last-child{border-bottom:0}
 .cslbl{color:#8a7f6d;font-size:12px;flex:0 0 40%;max-width:40%}
@@ -2917,8 +2918,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k105"></script>
-<script src="cloud.js?v=20261223k105"></script>
+<script src="medterms.js?v=20261223k106"></script>
+<script src="cloud.js?v=20261223k106"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5679,6 +5680,31 @@ function tfFixOld(){
     try{ renderList(); renderReports(); dashRender(true); pendingCard(); }catch(e){}
   }catch(e){}
 }
+/* مرة واحدة: أي حالة محسوبة TF1 بسبب إجازة وعليها علامة اختيار يدوي TF2 أو TF3 — العلامة غلط
+   (اتكتبت من مسار قديم بيسجل أي «change» على خانة التصنيف)، فبتتشال والتصنيف يرجع TF1. */
+function tfLeaveHeal(){
+  try{
+    if(!DB || DB.tfLeaveV1) return;
+    var changed=[];
+    (DB.i||[]).forEach(function(r){
+      if(!r || r[5]!=='ادعاء اصابة عمل') return;
+      if(tfLeaveDays(r)<=0) return;
+      if(!tfManualHas(r) && String(r[11]||'')==='TF1') return;
+      if(tfManualHas(r)){
+        if(DB.tfm && r[13]) delete DB.tfm[r[13]];
+        if(DB.tfmK){ var k=recKeyOf(r); if(k) delete DB.tfmK[k]; }
+      }
+      if(String(r[11]||'')!=='TF1'){ changed.push({name:r[0],code:r[1]||'',id:r[13]||'',from:String(r[11]||'—'),to:'TF1'}); r[11]='TF1'; }
+    });
+    DB.tfLeaveV1=1;
+    if(changed.length){
+      DB.tfLeaveLog=(DB.tfLeaveLog||[]).concat([{at:new Date().toISOString(),changes:changed}]);
+      save();
+      try{ scheduleSync(400); }catch(e){}
+      try{ renderList(); renderReports(); dashRender(true); pendingCard(); }catch(e){}
+    } else save();
+  }catch(e){}
+}
 function tfManualHas(r){
   try{
     if(DB && DB.tfm && r && r[13] && DB.tfm[r[13]]) return true;
@@ -5690,7 +5716,17 @@ function tfManualHas(r){
    تتحسب لوحدها لو الوقائع اتغيرت بعد كده */
 function tfUnstick(r){
   try{
-    if(!r || !tfManualHas(r)) return;
+    if(!r) return;
+    /* إجازة + علامة يدوي = العلامة غلط، بتتشال والتصنيف يرجع TF1 */
+    if(tfLeaveDays(r)>0){
+      if(tfManualHas(r)){
+        if(DB.tfm && r[13]) delete DB.tfm[r[13]];
+        if(DB.tfmK){ var kk=recKeyOf(r); if(kk) delete DB.tfmK[kk]; }
+      }
+      r[11]='TF1';
+      return;
+    }
+    if(!tfManualHas(r)) return;
     if(String(r[11]||'')!==tfFacts(r).tf) return;
     if(DB.tfm && r[13]) delete DB.tfm[r[13]];
     if(DB.tfmK){ var k=recKeyOf(r); if(k) delete DB.tfmK[k]; }
@@ -5705,8 +5741,11 @@ function tfManualSet(r){
 }
 function tfApply(r,force){
   if(!r || r[5]!=='ادعاء اصابة عمل') return '';
-  if(!force && tfManualHas(r)) return 'manual';
   var f=tfFacts(r);
+  /* الإجازة هي الكلمة الأخيرة: أي إجازة بأي مدة = TF1، حتى لو فيه علامة اختيار يدوي قديمة.
+     ده اللي بيمنع TF2 أو TF3 إنها تفضل مسجلة على حالة فيها إجازة. */
+  if(f.leave>0){ r[11]='TF1'; return 'TF1'; }
+  if(!force && tfManualHas(r)) return 'manual';
   r[11]=f.tf;
   return f.tf;
 }
@@ -5717,6 +5756,7 @@ function tfWhy(r,shown){
   /* the pill shows what is stored; when that differs from what the rule computes, say both,
      so a signed register never reads as a contradiction */
   if(cur && f.tf && cur!==f.tf) return EN?('Computed '+f.tf+' — you chose '+cur):('التصنيف المحسوب '+f.tf+' — انت اخترت '+cur);
+  if(tfManualHas(r) && f.leave>0) return 'فيه إجازة — التصنيف TF1، وأي اختيار تاني بيتشال';
   if(tfManualHas(r)) return 'تصنيف يدوي — مش بيتغير أوتوماتيك';
   if(f.leave>0) return EN?'Classified TF1 automatically — days of leave':'اتصنفت TF1 تلقائيًا — فيه أيام إجازة';
   if(f.transfer) return EN?'Classified TF2 automatically — referred to hospital':'اتصنفت TF2 تلقائيًا — اتحول لمستشفى';
@@ -5732,6 +5772,7 @@ function tfWhy(r,shown){
 function csSetTF(v){
   var r=csRow(); if(!r) return;
   if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
+  if(tfLeaveDays(r)>0 && v && v!=='auto' && v!=='TF1'){ toast('فيه إجازة — التصنيف TF1'); return; }
   CS.tfPick=String(v||'');
   csTfPaint(r);
   toast(CS.tfPick==='auto'?'التصنيف هيرجع أوتوماتيك مع «حفظ»':'التصنيف هيتحفظ مع «حفظ»');
@@ -5876,13 +5917,16 @@ function csRender(){
     /* the classification is his to correct: the rule reads the facts, and when the facts are not
        what he means he picks it here instead of leaving a dressing filed as a referral */
     if(r[5]==='ادعاء اصابة عمل'){
+      var _lv=tfLeaveDays(r);
       var _tfb=['TF1','TF2','TF3'].map(function(v){
-        return '<button type="button" class="tfbtn" data-tf="'+v+'" onclick="csSetTF(\''+v+'\')">'+v+'</button>';
+        var off=(_lv>0 && v!=='TF1');
+        return '<button type="button" class="tfbtn'+(off?' off':'')+'" data-tf="'+v+'"'+(off?' disabled':'')+' onclick="csSetTF(\''+v+'\')">'+v+'</button>';
       }).join('');
       h+='<label>تصنيف TF</label><div id="cs-tfbtns" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
         +_tfb+'<button type="button" class="tfbtn" data-tf="auto" onclick="csSetTF(\'auto\')">أوتوماتيك</button>'
         +(r[20]==='1'?'<span class="pill" style="background:#fdf3e0;color:#a0442a">معلقة</span>':'')
-        +'</div><div class="muted" id="cs-tfhint" style="font-size:11px;line-height:1.35;margin-top:4px">'+esc(tfWhy(r,r[11]))+'</div>';
+        +'</div><div class="muted" id="cs-tfhint" style="font-size:11px;line-height:1.35;margin-top:4px">'+esc(tfWhy(r,r[11]))
+        +(_lv>0?'<div style="font-size:11px;color:#8a5a12;margin-top:2px">فيه إجازة ('+_lv+' يوم) — التصنيف TF1، وTF2 وTF3 مقفولين.</div>':'')+'</div>';
     }
     h+='<div id="lvwrap"><label>الإجازة</label>'
       +'<div class="lvrow" id="lvrow1">'
@@ -11955,7 +11999,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k105';
+var BUILD='20261223k106';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12106,7 +12150,7 @@ function applyCloudRows(rows, quiet, deleted){
   var res=mergeCloud(recs);
   /* a case that reaches the device after the app has opened is looked at here too: the one pass at
      boot only ever saw the rows that were already on the phone */
-  try{ pendHeal(); tfFixOld(); }catch(e){}
+  try{ pendHeal(); tfFixOld(); tfLeaveHeal(); }catch(e){}
   if(res && (res.dropped || res.adopted) && before && !quiet){
     try{ localStorage.setItem('clinic_db_prerepair', before); }catch(e){}
   }
@@ -13518,6 +13562,7 @@ function perfLine(){
   });
 })();
 try{ tfMigrate(); }catch(e){}
+try{ tfLeaveHeal(); }catch(e){}
 try{ pendHeal(); }catch(e){}
 try{ tfFixOld(); }catch(e){}
 try{ setTimeout(diagQueuedDeletes, 1500); }catch(e){}
