@@ -2918,8 +2918,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k106"></script>
-<script src="cloud.js?v=20261223k106"></script>
+<script src="medterms.js?v=20261223k108"></script>
+<script src="cloud.js?v=20261223k108"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5831,6 +5831,19 @@ function csRow(){
 }
 function csRender(){
   var r=CS.row; if(!r) return;
+  /* أي إعادة رسم للشاشة وهي في وضع التعديل بتحافظ على اللي اتكتب فيها. الشاشة بتترسم من الصف،
+     وأي حاجة لسه ما اتحفظتش كانت بتضيع لما حاجة تعيد الرسم (مزامنة، تحديث، أو زرار). */
+  var _keep=null;
+  if(CS.editing){
+    try{
+      _keep={};
+      ['cs-hdiag','cs-hproc','cs-dispct','f-absstart','f-leave','cs-sevnote'].forEach(function(id){
+        var el=document.getElementById(id); if(el) _keep[id]=String(el.value||'');
+      });
+      var _dc=document.getElementById('cs-dis'); _keep['__dis']=_dc?_dc.checked:null;
+      _keep['__touch']=Object.keys(CS_TOUCH||{});
+    }catch(e){ _keep=null; }
+  }
   var nm=document.getElementById('cs-name'); if(nm) nm.textContent=nameOf(r)||'حالة';
   var body=document.getElementById('cs-body'); if(!body) return;
   var dm=dmOf(r), dt=fmtDay(r[4]).slice(0,10)+(hasRealTime(r[4])?(' · '+fmt12(r[4])):''), per=periodsOf(r), ed=!!CS.editing;
@@ -5944,7 +5957,20 @@ function csRender(){
   if(cb) cb.classList.toggle('hide', !ed);
   if(ed){
     lvRender(per);   /* a case with no periods shows its single value as the first period */
+    if(_keep){
+      /* اللي كان مكتوب بيرجع مكانه، وبيتعامل كأنه اتكتب بإيده — مش قيمة محفوظة */
+      Object.keys(_keep).forEach(function(id){
+        if(id==='__dis'||id==='__touch') return;
+        var el=document.getElementById(id);
+        if(el && String(_keep[id]).length) el.value=_keep[id];
+      });
+      var _d2=document.getElementById('cs-dis');
+      if(_d2 && _keep['__dis']!==null) _d2.checked=_keep['__dis'];
+      var _w2=document.getElementById('cs-diswrap'); if(_w2) _w2.style.display=(_d2&&_d2.checked)?'':'none';
+      (_keep['__touch']||[]).forEach(function(id){ CS_TOUCH[id]=1; });
+    }
     csArmGuards(r);
+    if(_keep) (_keep['__touch']||[]).forEach(function(id){ CS_TOUCH[id]=1; });
     csTfPaint(r);
     try{ if(window.Cloud && Cloud.probeLeavePeriods) Cloud.probeLeavePeriods(true); }catch(e){}
   }
@@ -11999,7 +12025,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k106';
+var BUILD='20261223k108';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -12078,12 +12104,18 @@ function applyChangedRows(recs){
     var cur=null;
     for(var i=0;i<box.length;i++){ if(box[i] && box[i][13]===rec[13]){ cur=box[i]; break; } }
     if(cur){
-      for(var j=0;j<19;j++){
+      /* slots 0..24: the hospital facts, the disability and the «حادث جسيم» choice live past 18
+         and were never coming down, so a second device never saw them */
+      for(var j=0;j<25;j++){
         if(rec[j]===undefined || rec[j]===null) continue;
         /* slot 15 is «استثناء من التقرير». A toggle he just made here is still waiting to go up,
            and the row coming down still carries the old answer: copying it would undo his press
            before the upload ever happens. His value stands until the cloud agrees with it. */
         if(j===15 && DB.exclPend && DB.exclPend[rec[13]]) continue;
+        /* a blank from the cloud never wipes a value this device already holds: the upload of a
+           value he just typed may not have landed yet, and copying the older blank over it made
+           the case look as if it had been saved empty */
+        if((j===16||j===17||j===18||j===21||j===22||j===23||j===24) && String(rec[j]).trim()==='' && String(cur[j]==null?'':cur[j]).trim()!=='') continue;
         cur[j]=rec[j];
       }
       upd++;
@@ -12468,10 +12500,10 @@ async function bootCloud(){
       if(b){ if(ok) b.classList.remove('hide'); else b.classList.add('hide'); }
     });
     if(Cloud.probeSeriousCols) Cloud.probeSeriousCols().then(function(){
-      try{ if(typeof CS!=='undefined' && CS && CS.row) csRender(); }catch(e){}
+      try{ if(typeof CS!=='undefined' && CS && CS.row && !CS.editing) csRender(); }catch(e){}
     }, function(){});
     if(Cloud.probeDisabCols) Cloud.probeDisabCols().then(function(){
-      try{ if(typeof CS!=='undefined' && CS && CS.row) csRender(); }catch(e){}
+      try{ if(typeof CS!=='undefined' && CS && CS.row && !CS.editing) csRender(); }catch(e){}
     }, function(){});
   }catch(e){}
   Cloud.loadSession();

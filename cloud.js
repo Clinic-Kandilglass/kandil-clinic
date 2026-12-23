@@ -265,8 +265,8 @@ window.Cloud=(function(){
     try{
       await api('/rest/v1/clinic_case?select=serious_override,serious_note&limit=0',{cache:'no-store'});
       _serCols=true;
-    }catch(e){ _serCols=false; }
-    return _serCols;
+    }catch(e){ if(missingColumn(e)) _serCols=false; }
+    return _serCols===true;
   }
   var _disCols=null;
   function disabCols(){ return _disCols===true; }
@@ -275,8 +275,8 @@ window.Cloud=(function(){
     try{
       await api('/rest/v1/clinic_case?select=disability,disability_pct&limit=0',{cache:'no-store'});
       _disCols=true;
-    }catch(e){ _disCols=false; }
-    return _disCols;
+    }catch(e){ if(missingColumn(e)) _disCols=false; }
+    return _disCols===true;
   }
   var _hospCols=null;
   function hospCols(){ return _hospCols===true; }
@@ -285,8 +285,13 @@ window.Cloud=(function(){
     try{
       await api('/rest/v1/clinic_case?select=hospital_diagnosis,hospital_procedure,absence_start&limit=0',{cache:'no-store'});
       _hospCols=true;
-    }catch(e){ _hospCols=false; }
-    return _hospCols;
+    }catch(e){
+      /* only «the column is not there» means no. A dropped connection, a session that is not
+         signed in yet or a server hiccup must not hide these columns for the whole session —
+         that is how a case got saved on the device and never sent up. */
+      if(missingColumn(e)) _hospCols=false;
+    }
+    return _hospCols===true;
   }
   function num(v){ var n=parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,'')); return isNaN(n)?0:n; }
   /* ---------- leave periods ----------
@@ -928,8 +933,27 @@ window.Cloud=(function(){
     hit=one(all.filter(function(o){ return normTxt(o.person_name)===nm && normTxt(o.person_code)===cd; }));
     return hit||null;
   }
+  /* the server answers «no such column» for one group: that group goes out of the payload and the
+     row is sent again, instead of losing the whole update because of one unknown column */
+  function dropRefused(o, msg){
+    var m=String(msg||''), dropped=false;
+    if(/disability/i.test(m) && _disCols!==false){ _disCols=false; delete o.disability; delete o.disability_pct; dropped=true; }
+    if(/serious_override|serious_note/i.test(m) && _serCols!==false){ _serCols=false; delete o.serious_override; delete o.serious_note; dropped=true; }
+    if(/hospital_diagnosis|hospital_procedure|absence_start/i.test(m) && _hospCols!==false){ _hospCols=false; delete o.hospital_diagnosis; delete o.hospital_procedure; delete o.absence_start; dropped=true; }
+    if(/excluded_from_report/i.test(m)){ _noExcl=true; delete o.excluded_from_report; dropped=true; }
+    if(/\bpending\b/i.test(m)){ markNoPending(); delete o.pending; dropped=true; }
+    if(/\bproc_note\b/i.test(m)){ try{ localStorage.setItem('kandil_no_proc_col','1'); }catch(e){} delete o.proc_note; dropped=true; }
+    return dropped;
+  }
   async function pushUpdates(rows, onProgress){
     var done=0, failed=[], lastErr='';
+    /* with a session in hand, ask which columns the table really has before writing: a probe that
+       ran before the sign-in used to answer «no» and the hospital facts were never sent up */
+    try{
+      if(_hospCols===null) await probeHospCols();
+      if(_disCols===null) await probeDisabCols();
+      if(_serCols===null) await probeSeriousCols();
+    }catch(e){}
     for(var i=0;i<rows.length;i++){
       var r=rows[i], id=r[13];
       if(!id){ failed.push(r); continue; }
@@ -941,7 +965,18 @@ window.Cloud=(function(){
         var back=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),
           {method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify(o)});
         ok=Array.isArray(back)&&back.length>0;
-      }catch(e){ ok=false; if(e) lastErr=String(e.raw||e.message||e); }
+      }catch(e){
+        ok=false; if(e) lastErr=String(e.raw||e.message||e);
+        /* one column the server does not know must not cost the whole update */
+        if(missingColumn(e) && dropRefused(o,lastErr)){
+          try{
+            var back2=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),
+              {method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify(o)});
+            ok=Array.isArray(back2)&&back2.length>0;
+            if(ok) lastErr='';
+          }catch(e3){ lastErr=String(e3.raw||e3.message||e3); }
+        }
+      }
       if(!ok){
         try{
           var hit=await findByCase(r);
