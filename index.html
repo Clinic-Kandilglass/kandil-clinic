@@ -2889,8 +2889,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k87"></script>
-<script src="cloud.js?v=20261223k87"></script>
+<script src="medterms.js?v=20261223k88"></script>
+<script src="cloud.js?v=20261223k88"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6104,6 +6104,7 @@ function tfslPreview(){
 }
 function tfslRangeText(fromK,toK,en){
   var y1=fromK.slice(0,4), y2=toK.slice(0,4);
+  if(fromK===toK) return en ? (tfslMName(fromK,true)+' '+y1) : (tfslMName(fromK,false)+' '+y1);
   if(y1===y2){
     return en
       ? (tfslMName(fromK,true)+' to '+tfslMName(toK,true)+' '+y1)
@@ -6137,7 +6138,10 @@ function tfslBuild(ser,en){
   var fromK=ser[0].key, toK=ser[ser.length-1].key;
   var range=tfslRangeText(fromK,toK,en);
   var sameYear=fromK.slice(0,4)===toK.slice(0,4);
-  var title=sameYear
+  var title=(fromK===toK)
+    ? (en?('Work Injuries '+fromK.slice(0,4)+' · '+tfslMName(fromK,true))
+         :('إصابات العمل '+fromK.slice(0,4)+' · '+tfslMName(fromK,false)))
+    : sameYear
     ? (en?('Work Injuries '+fromK.slice(0,4)+' · '+tfslMName(fromK,true)+' to '+tfslMName(toK,true))
          :('إصابات العمل '+fromK.slice(0,4)+' · '+tfslMName(fromK,false)+' إلى '+tfslMName(toK,false)))
     : (en?('Work Injuries · '+range):('إصابات العمل · '+range));
@@ -6182,7 +6186,7 @@ function tfslBuild(ser,en){
   }
   /* the chart: three columns plus the total line, one plot area so the bars and the line sit on the
      same grid; the trend line is a third element so it can stay dashed with no markers */
-  var maxV=Math.max.apply(null,vt.concat([1]));
+  var maxV=oneM?Math.max.apply(null,[1].concat(v1,v2,v3)):Math.max.apply(null,vt.concat([1]));
   /* the total's number is printed in every month where it can stand clear of the columns'
      numbers: above the point when it clears the tallest column by 4 or more, below the point when
      it clears it by 2 or 3. Where the total is within 2 of the tallest column the two numbers would
@@ -6193,14 +6197,25 @@ function tfslBuild(ser,en){
   var vtGap=vt.map(function(t,i){
     return t-Math.max(v1[i]||0,v2[i]||0,v3[i]||0);
   });
-  var top=Math.max(5, Math.ceil((maxV+1)/5)*5);
+  var top,unitStep;
+  if(oneM){
+    /* no total line to make room for, so the axis follows the columns and the steps are round
+       numbers, so every gridline lands on one */
+    var steps=[1,2,5,10,20,25,50,100,200,250,500];
+    unitStep=steps[steps.length-1];
+    for(var si=0;si<steps.length;si++){ if(Math.ceil((maxV+1)/steps[si])<=6){ unitStep=steps[si]; break; } }
+    top=Math.max(5, Math.ceil((maxV+1)/unitStep)*unitStep);
+  }else{
+    top=Math.max(5, Math.ceil((maxV+1)/5)*5);
+    unitStep=Math.max(1,Math.round(top/6));
+  }
   var unitIn=3.9/top;                      /* the inches one unit of the value axis takes */
   var dotIn=0.042;                         /* half the marker */
   var labelIn=0.16;                        /* an 11pt number */
   var barLabelIn=0.05+0.11;                /* the column's number: its gap above the bar and its height */
   var vtTop=catL.map(function(){ return null; });
   var vtBotSeries=[];
-  vt.forEach(function(t,i){
+  if(!oneM) vt.forEach(function(t,i){
     var g=vtGap[i];
     if(g>=4){ vtTop[at(i)]=t; return; }
     if(g<2) return;                        /* the column's number wins: two numbers at one height */
@@ -6218,11 +6233,18 @@ function tfslBuild(ser,en){
   var outer={x:0.75,y:1.95,w:11.833,h:4.3,showLegend:false,
     catAxisLabelColor:INK,catAxisLabelFontFace:'Segoe UI',catAxisLabelFontSize:12,
     valAxisLabelColor:MUTED,valAxisLabelFontFace:'Segoe UI',valAxisLabelFontSize:12,
-    valAxisMaxVal:top,valAxisMinVal:0,valAxisMajorUnit:Math.max(1,Math.round(top/6)),
+    valAxisMaxVal:top,valAxisMinVal:0,valAxisMajorUnit:unitStep,
     catAxisOrientation:en?'minMax':'maxMin',
     valGridLine:{color:'E2DAC6',style:'solid',size:1},
     catAxisLineShow:false,valAxisLineShow:false};
-  var chSeries=[
+  var chSeries=[];
+  /* the line is declared before the columns so the columns paint over it: where the total dips
+     into a column it hides behind it instead of cutting through that column's own number */
+  if(!oneM) chSeries.push(
+    {type:'line',data:[{name:en?'Total':'الإجمالي',labels:catL,values:padV(vt)}],
+     options:{chartColors:[NAVY],lineSize:2,lineDataSymbol:'circle',lineDataSymbolSize:6,
+       lineDataSymbolLineColor:NAVY,lineDataSymbolFillColor:PAGE,showValue:false}});
+  chSeries.push(
     {type:'bar',data:[
       {name:'TF1',labels:catL,values:padV(v1)},
       {name:'TF2',labels:catL,values:padV(v2)},
@@ -6232,23 +6254,63 @@ function tfslBuild(ser,en){
         format is what hides the zero. */
      options:{barGrouping:'clustered',chartColors:[TF1C,TF2C,TF3C],barGapWidthPct:55,showValue:true,
        dataLabelPosition:'outEnd',dataLabelFontSize:8,dataLabelFontFace:'Segoe UI',
-       dataLabelColor:'2B3A55',dataLabelFormatCode:'#,##0;-#,##0;;'}},
-    {type:'line',data:[{name:en?'Total':'الإجمالي',labels:catL,values:padV(vt)}],
-     options:{chartColors:[NAVY],lineSize:oneM?0:2,lineDataSymbol:oneM?'none':'circle',lineDataSymbolSize:6,
-       lineDataSymbolLineColor:NAVY,lineDataSymbolFillColor:PAGE,showValue:false}},
-    /* the total's own number, drawn by a line that has no line and no marker: it carries a label
-       only in the months where the total stands clear of the tallest column. Where the total is
-       within 2 of the tallest column the column's number wins and this one stays blank, so no two
-       numbers ever sit on top of each other. */
+       dataLabelColor:'2B3A55',dataLabelFormatCode:'#,##0;-#,##0;;'}});
+  /* the total's own number, drawn by a line that has no line and no marker: it carries a label
+     only in the months where the total stands clear of the tallest column. Where the total is
+     within 2 of the tallest column the column's number wins and this one stays blank, so no two
+     numbers ever sit on top of each other. A single month has no total line and no total number:
+     the band carries that figure. */
+  if(!oneM) chSeries.push(
     {type:'line',data:[{name:'',labels:catL,values:vtTop}],
      options:{chartColors:[NAVY],lineSize:0,lineDataSymbol:'none',showValue:true,
-       dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'t'}}
-  ].concat(vtBotSeries);
+       dataLabelColor:NAVY,dataLabelFontSize:11,dataLabelFontBold:true,dataLabelPosition:'t'}});
+  chSeries=chSeries.concat(vtBotSeries);
   if(!oneM) chSeries.push(
     {type:'line',data:[{name:en?'Trend line':'خط الترند',labels:catL,values:fit.line}],
      options:{chartColors:[GOLD],lineSize:2,lineDash:'dash',lineDataSymbol:'none',showValue:false}}
   );
   s.addChart(chSeries, outer);
+  /* the line is drawn behind the columns, so the one place it can still cut a column's number is
+     the narrow strip just above that column. Where the total's line runs through that strip, the
+     column's number moves inside the top of its own column: still the same number, still legible,
+     and clear of the line. The move is written into the chart's own XML after the file is built. */
+  var dLabPatch=[];
+  if(!oneM){
+    var uIn=4.3/top, labLo=0.05/uIn, labHi=0.16/uIn, offC=0.282, bars=[v1,v2,v3];
+    for(var ci2=0;ci2<3;ci2++){
+      for(var pi=0;pi<ser.length;pi++){
+        var bv=bars[ci2][pi]||0; if(bv<=0) continue;
+        var hit=false, mid=(labLo+labHi)/2;
+        [pi-1,pi+1].forEach(function(j){
+          if(j<0||j>=ser.length||hit) return;
+          var d=(vt[pi]+(vt[j]-vt[pi])*offC)-bv;
+          if(d>labLo-0.3 && d<labHi+0.4) hit=true;
+        });
+        if(hit) dLabPatch.push({c:ci2,i:pi});
+      }
+    }
+  }
+  function patchChart(xml){
+    if(!dLabPatch.length) return xml;
+    var bi=xml.indexOf('<c:barChart>'); if(bi<0) return xml;
+    var be=xml.indexOf('</c:barChart>',bi); if(be<0) return xml;
+    var head=xml.slice(0,bi), body=xml.slice(bi,be), tail=xml.slice(be);
+    var parts=body.split('<c:ser>');
+    for(var k=1;k<parts.length;k++){
+      var cc=k-1, ins='';
+      dLabPatch.forEach(function(q){
+        if(q.c!==cc) return;
+        var ink=q.c===0?'F8F4EB':'2B3A55';
+        ins+='<c:dLbl><c:idx val="'+q.i+'"/><c:dLblPos val="inEnd"/><c:showLegendKey val="0"/>'
+          +'<c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/>'
+          +'<c:showBubbleSize val="0"/><c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr b="0" i="0" '
+          +'strike="noStrike" sz="800" u="none"><a:solidFill><a:srgbClr val="'+ink+'"/></a:solidFill>'
+          +'<a:latin typeface="Segoe UI"/></a:defRPr></a:pPr></a:p></c:txPr></c:dLbl>';
+      });
+      if(ins) parts[k]=parts[k].replace('<c:dLbls>','<c:dLbls>'+ins);
+    }
+    return head+parts.join('<c:ser>')+tail;
+  }
   /* the band: one sentence that says what the numbers did, in the same words he signed off */
   var dir=fit.slope>0.15?'up':(fit.slope<-0.15?'down':'flat');
   var headAr={up:'الاتجاه العام: طالع ↑',down:'الاتجاه العام: نازل ↓',flat:'الاتجاه العام: شبه ثابت →'}[dir];
@@ -6279,7 +6341,7 @@ function tfslBuild(ser,en){
   var srcEn='Source: work-injury register · Kandil Clinic · '+range;
   s.addText([{text:en?srcEn:srcAr,options:{fontSize:10,color:MUTED,fontFace:'Segoe UI'}}],
     {x:0.75,y:7.03,w:11.833,h:0.24,align:en?'right':'left',rtlMode:!en,margin:0,valign:'middle'});
-  return {pptx:pptx, series:ser, fit:fit, dir:dir};
+  return {pptx:pptx, series:ser, fit:fit, dir:dir, patchXml:patchChart};
 }
 async function tfslMake(){
   var p=tfslPick(); if(!p){ toast('اختار الشهرين'); return; }
@@ -6294,6 +6356,21 @@ async function tfslMake(){
     var en=(TFSL.lang==='en');
     var built=tfslBuild(ser,en);
     var b64=await built.pptx.write({outputType:'base64'});
+    /* a column's number that the total's line would run through is moved inside the column, in the
+       chart's own XML; if the patch cannot be applied the slide is still delivered as built */
+    if(built.patchXml && window.JSZip){
+      try{
+        var zip=await window.JSZip.loadAsync(b64,{base64:true});
+        var changed=false;
+        var names=Object.keys(zip.files).filter(function(n){ return /^ppt\/charts\/chart\d+\.xml$/.test(n); });
+        for(var zi=0;zi<names.length;zi++){
+          var x0=await zip.file(names[zi]).async('string');
+          var x1=built.patchXml(x0);
+          if(x1!==x0){ zip.file(names[zi],x1); changed=true; }
+        }
+        if(changed) b64=await zip.generateAsync({type:'base64'});
+      }catch(e){}
+    }
     var bin=atob(b64), arr=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
     var name='TF-'+p.from.slice(0,4)+'-'+(en?'EN':'AR')+'-'+p.from.slice(5,7)+'-'+p.to.slice(5,7)+'.pptx';
@@ -11210,7 +11287,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k87';
+var BUILD='20261223k88';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
