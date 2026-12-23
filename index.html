@@ -2919,8 +2919,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k118"></script>
-<script src="cloud.js?v=20261223k118"></script>
+<script src="medterms.js?v=20261223k119"></script>
+<script src="cloud.js?v=20261223k119"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6460,6 +6460,39 @@ var SEV_RULES={amput:{},burn3:{},multi:{},disab:{}};
 var SEV_LABEL={amput:'أي بتر',burn3:'حرق من الدرجة التالتة أو أعلى',multi:'حادثة فيها أكتر من عامل',disab:'عجز مستديم 35% أو أكتر'};
 /* بنود الحالة الجسيمة وألوانها: نفس التقسيم ونفس الألوان في شريحة المقارنة وفي الرسم اللي
    جوه التطبيق، عشان اللي يشوف الشريحة يلاقي نفس الحاجة على الشاشة */
+/* التهجئة الإنجليزية للأسماء في شريحة المقارنة: قاموس ثابت راجعه حمادة بنفسه.
+   البحث بالكود أولاً، وبعدين بالاسم العربي، وبعدها بالاسم المخزَّن — مفيش أي تهجئة آلية. */
+var TFSL_NAMES=[
+  {code:'525617898', ar:'محمد محسوب عبدالسميع محمد فرفور', en:'Mohamed Mahsoub Abdelsamie Mohamed Farfour'},
+  {code:'176622',    ar:'احمد جمال صديق', en:'Ahmed Gamal Sadiq'},
+  {code:'360876',    ar:'أحمد محمد محمد علي', en:'Ahmed Mohamed Ali', was:'Ahmed Mohamed Mohamed Ali'},
+  {code:'433389',    ar:'محمد محمد احمد شحاتة', en:'Mohamed Mohamed Ahmed Shahata'},
+  {code:'525612017', ar:'عمرو محمد عبدالرازق محمد', en:'Amr Mohamed Abdelrazek Mohamed'},
+  {code:'371473',    ar:'محمد مصطفى سليمان أحمد', en:'Mohamed Mostafa Soliman Ahmed'},
+  {code:'357814',    ar:'محمد محمد عبدالله سليمان', en:'Mohamed Mohamed Abdullah Soliman'},
+  {code:'431515',    ar:'لمياء حسن محمد هنداوى', en:'Lamiaa Hasan Mohamed Handaoui'},
+  {code:'428411',    ar:'وفاء محمد حسن عامر', en:'Wafaa Mohamed Hasan Amer'},
+  {code:'', ar:'عماد محمد محروس', en:'Emad Mohamed Mahrous'},
+  {code:'', ar:'محمد عنتر محمد يونس', en:'Mohamed Antar Mohamed Younes'},
+  {code:'', ar:'مختار هاشم', en:'Mokhtar Hashem'},
+  {code:'', ar:'أحمد سمير عبدالعزيز', en:'Ahmed Samir Abdelaziz', was:'Ahmed Samir Abdel Elaziz'},
+  {code:'', ar:'محمد عادل', en:'Mohamed Adel', was:'Mohamed Adel'},
+  {code:'', ar:'هبة محمد أحمد', en:'Heba Mohamed Ahmed', was:'Heba Mohamed Ahmed'}
+];
+/* اسم الحالة في الشريحة: إنجليزي من القاموس، وعربي من القاموس وإلا الاسم اللي في السجل */
+function tfslNameFor(c){
+  var nm=String(c&&c.name==null?'':(c?c.name:'')), code=String(c&&c.code==null?'':(c?c.code:'')).trim();
+  var hit=null,i,e;
+  if(code) for(i=0;i<TFSL_NAMES.length;i++){ e=TFSL_NAMES[i]; if(e.code&&e.code===code){ hit=e; break; } }
+  if(!hit) for(i=0;i<TFSL_NAMES.length;i++){
+    e=TFSL_NAMES[i];
+    if((e.was&&e.was===nm)||(e.ar&&e.ar===nm)){ hit=e; break; }
+  }
+  var isAr=/[\u0600-\u06FF]/.test(nm);
+  var en=hit?hit.en:nm;
+  var ar=(hit&&hit.ar)?hit.ar:nm;
+  return {ar:ar, en:en, latinOnly:(!isAr && !(hit&&hit.ar))};
+}
 var TFSL_SEVCAT=[{k:'amp',ar:'بتر',en:'Amputation',c:'5B3E96'},
                  {k:'burn',ar:'حرق من الدرجة التالتة',en:'3rd-degree burn',c:'9C2B6E'},
                  {k:'multi',ar:'أكتر من عامل في حادث واحد',en:'Multi-worker incident',c:'0E7C86'},
@@ -7311,7 +7344,8 @@ function tfslBuild(ser,en){
       /* سطر بلون وسطر بلون: العين تمسك السطر قبل ما تقرا الرقم */
       var BAND1='FDFAF3', BAND2='EFE6D3';
       list.forEach(function(c,j){
-        var nm=en?tfslEnName(c.name):c.name;
+        var nfo=tfslNameFor(c);
+        var nm=en?nfo.en:nfo.ar;
         var nameCell=String(nm==null?'':nm)+(c.code?(' · '+c.code):'');
         var tfv=String(c.tf==null||c.tf===''?'—':c.tf);
         var cells=[tfslMName(c.k,en),nameCell,tfv,en?c.whyEn:c.why];
@@ -7336,7 +7370,8 @@ function tfslBuild(ser,en){
     /* الهافر مش موجود في بوربوينت: نفس التفاصيل بتتكتب كمان في ملاحظات الشريحة */
     try{
       s.addNotes((en?'Serious cases in detail':'الحالات الجسيمة بالتفصيل')+':\n'+det.map(function(c){
-        return tfslMName(c.k,en)+' '+c.d.slice(8,10)+'/'+c.d.slice(5,7)+' · '+(en?tfslEnName(c.name):c.name)
+        var nfo=tfslNameFor(c);
+        return tfslMName(c.k,en)+' '+c.d.slice(8,10)+'/'+c.d.slice(5,7)+' · '+(en?nfo.en:nfo.ar)
           +(c.code?' ('+c.code+')':'')+' · '+(en?c.whyEn:c.why)+' · '+c.tf;
       }).join('\n'));
     }catch(e){}
@@ -12309,7 +12344,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k118';
+var BUILD='20261223k119';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
