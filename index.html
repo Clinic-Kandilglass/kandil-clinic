@@ -2917,8 +2917,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k99"></script>
-<script src="cloud.js?v=20261223k99"></script>
+<script src="medterms.js?v=20261223k100"></script>
+<script src="cloud.js?v=20261223k100"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4719,7 +4719,6 @@ function lvClear(){
 }
 function lvRender(list){
   lvClear();
-  sevPickReset();
   list=list||[];
   var f=document.getElementById('f-absstart'), d=document.getElementById('f-leave');
   if(f) f.value=dmyOf((list[0]&&list[0].start)||'');
@@ -4872,6 +4871,7 @@ function saveVisit(force,forceCode){
   var _cc=document.getElementById('f-cont'); if(_cc){ _cc.checked=false; } toggleContractor();
   var _rb=document.getElementById('f-ref'); if(_rb){ _rb.checked=false; } try{ refToggle(); }catch(e){}
   lvClear();
+  sevPickReset();
   tfManual=false; tfSuppress=true;
   document.getElementById('f-tf').value=''; var _fd=document.getElementById('f-dt'); if(_fd) _fd.value=dmyTimeOf(nowLocal());
   document.getElementById('codehint').textContent=''; hideCodeBox(); autoFill=null; toggleInj(); tfSuppress=false;
@@ -5754,6 +5754,16 @@ function csRender(){
     h+=csLine('أول يوم انقطاع',r[18]?'<span dir="ltr">'+esc(isoD(r[18]))+'</span>':'');
     h+=csLine('الإجازة',csLeaveHtml(per));
     (function(){ var sp=spanOf(per); if(sp!=null) h+=csLine('إجمالي الانقطاع','<b>'+sp+'</b>'+(LEN()?' days':' يوم')); })();
+    (function(){
+      var pv=(DB.csPrev&&r[13])?DB.csPrev[String(r[13])]:null;
+      if(!pv||!pv.v) return;
+      var dif=Object.keys(pv.v).some(function(k){ var cur=(k==='dx')?r[6]:(k==='hosp')?r[8]:(k==='hdx')?r[16]:(k==='proc')?r[17]:(k==='abs')?r[18]:(k==='days')?r[9]:(k==='dis')?r[21]:r[22]; return String(pv.v[k]||'').trim()!==String(cur==null?'':cur).trim(); });
+      if(!dif) return;
+      h+='<div style="background:#fdf3e0;border:1px solid #f0d8a8;border-radius:8px;padding:9px 11px;margin:8px 0">'
+        +'<b style="font-size:12.5px;color:#8a5a12">فيه قيم كانت متسجلة قبل آخر حفظ واتشالت</b>'
+        +'<div style="font-size:11.5px;line-height:1.45;margin-top:3px;color:#7a5a22">'+esc(String(pv.at||'').replace('T',' ').slice(0,16))+'</div>'
+        +'<button class="ghost" style="margin-top:7px;padding:6px 12px;font-size:12px" onclick="csRestorePrev()">رجّع القيم اللي كانت</button></div>';
+    })();
     h+=csLine('حادث جسيم', (sevHitRow(r)?'<b>نعم</b>':'لا')
       +'<div class="muted" style="font-size:11px;line-height:1.3">'+esc(sevWhy(r))+'</div>'
       +(String(r[24]||'').trim()?'<div class="muted" style="font-size:11.5px;line-height:1.35;margin-top:2px">'+esc(String(r[24]))+'</div>':''));
@@ -5771,6 +5781,7 @@ function csRender(){
       ? '<button class="exbtn on" onclick="exclFromSheet()">✓ مستثناة من التقرير — اضغط لترجيعها للتقرير</button>'
       : '<button class="exbtn" onclick="exclFromSheet()">استثناء من التقرير</button>');
   }else{
+    h+='<div id="cs-loaderr"></div>';
     /* a case with no date is fixed right here: the bar on the home screen opens this very field */
     if(!hasDate(r)){
       h+='<label>تاريخ الحالة</label>'+dtField({id:'cs-when',kind:'datetime',cls:'lvdate'})
@@ -5780,16 +5791,11 @@ function csRender(){
        reads, and it stands first so it reads as the diagnosis and the box under it as the hospital's
        own story. Before this, nothing after registration could fill the column the report prints. */
     h+='<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cs-cont"'+(isContractor(r)?' checked':'')+' style="width:auto;margin:0"> <span>عامل يومية — تبع مقاول</span></label>';
-    h+='<label>التشخيص</label><input id="cs-diag" value="'+esc(r[6]||'')+'" placeholder="تشخيص الحالة">';
-    h+='<label>تفاصيل المستشفى والتشخيص</label><textarea id="cs-hosp" rows="3">'+esc(r[8]||'')+'</textarea>';
-    /* «تشخيص المستشفى» is no longer a field: it read as a second copy of the box above. What he
-       typed there before is still shown, read-only, so nothing looks lost, and it is carried in the
-       payload untouched — the column stays, only the input goes. */
-    if(String(r[16]||'').trim()){
-      h+='<div class="muted" style="margin-top:6px;font-size:12px">تشخيص المستشفى (محفوظ قبل كده): '
-        +esc(String(r[16]||''))+'</div>';
-    }
-    h+='<label>إجراء المستشفى</label><input id="cs-hproc" value="'+esc(r[17]||'')+'" placeholder="اللي اتعمل في المستشفى">';
+    /* شاشة المراجعة فيها خانتين بس: تشخيص المستشفى، والإجراء اللي اتعمل في المستشفى.
+       تشخيص العيادة (slot 6) وتفاصيل المستشفى (slot 8) بيتعرضوا في الحالة وفي التقارير
+       والطباعة زي ما هم، وبيتحفظوا زي ما هم — بس مش بيتعدلوا من الشاشة دي. */
+    h+='<label>تشخيص المستشفى</label><input id="cs-hdiag" value="'+esc(r[16]||'')+'" placeholder="تشخيص المستشفى">';
+    h+='<label>الإجراء اللي اتعمل في المستشفى</label><input id="cs-hproc" value="'+esc(r[17]||'')+'" placeholder="اللي اتعمل في المستشفى">';
     /* بند العجز: الخانة بتظهر بس لما العمودين يكونوا موجودين في السحابة، زي باقي خانات المستشفى */
     if(!window.Cloud || !Cloud.disabCols || Cloud.disabCols()){
       h+='<label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cs-dis"'+(String(r[21])==='1'?' checked':'')+' style="width:auto;margin:0" onchange="csDisToggle()"> <span>هل حصل عجز؟</span></label>'
@@ -5837,6 +5843,7 @@ function csRender(){
   if(cb) cb.classList.toggle('hide', !ed);
   if(ed){
     lvRender(per);   /* a case with no periods shows its single value as the first period */
+    csArmGuards(r);
     try{ if(window.Cloud && Cloud.probeLeavePeriods) Cloud.probeLeavePeriods(true); }catch(e){}
   }
 }
@@ -5874,6 +5881,58 @@ function csSetSev(v){
   try{ renderList(); renderReports(); homeFill(); }catch(e){}
   toast(want==='1'?'اتحسبت جسيمة ✓':(want==='0'?'اتشالت من الجسيم ✓':'رجعت للبنود التلقائية ✓'));
 }
+/* ---------- لا مسح بالغلط ----------
+   الشاشة لازم تفتح بالبيانات المحفوظة. لو خانة ليها قيمة متسجلة طلعت فاضية، يبقى الشاشة ما
+   اتحملتش: بند أحمر بالسبب و«حاول تاني»، والحفظ مقفول — بدل ما الحفظ يكتب فاضي فوق المتسجل.
+   ولو الخانة فاضية لأنه هو مسحها بإيده، ده بيتعرف من إنه كتب فيها (touch) — ساعتها الفاضي بيتحفظ. */
+var CS_TOUCH={};
+function csTouched(id){ return !!CS_TOUCH[id]; }
+function csArmGuards(r){
+  CS_TOUCH={}; CS.loadFail='';
+  var map={'cs-hdiag':r[16],'cs-hproc':r[17],'f-absstart':r[18],'f-leave':r[9],'cs-dispct':r[22],'cs-dis':(String(r[21])==='1'?'1':'')};
+  var bad=[];
+  Object.keys(map).forEach(function(id){
+    var el=document.getElementById(id); if(!el) return;
+    var ev=function(){ CS_TOUCH[id]=1; };
+    el.addEventListener('input',ev); el.addEventListener('change',ev);
+    var stored=String(map[id]==null?'':map[id]).trim();
+    if(!stored) return;
+    if(id==='f-leave' && Number(stored)===0) return;      /* صفر مش قيمة ظاهرة في الخانة */
+    if(id==='cs-dis'){ if(!el.checked) bad.push('العجز'); return; }
+    if(String(el.value||'').trim()==='') bad.push(id);
+  });
+  CS.loadFail=bad.join(',');
+  var w=document.getElementById('cs-loaderr');
+  if(CS.loadFail && w){
+    w.innerHTML='<div style="background:#fdecea;border:1px solid #f0b3ad;color:#a3170f;border-radius:8px;padding:9px 11px;margin:0 0 10px">'
+      +'<b style="font-size:13px">الشاشة ما اتحملتش كل البيانات</b>'
+      +'<div style="font-size:12px;line-height:1.4;margin-top:3px">فيه خانات ليها قيم محفوظة ظهرت فاضية، فالحفظ مقفول لحد ما تفتحها تاني. مفيش حاجة هتتمسح.</div>'
+      +'<button type="button" class="ghost" style="margin-top:7px;padding:6px 12px;font-size:12px" onclick="csRetryLoad()">حاول تاني</button></div>';
+  }
+  var sb=document.getElementById('cs-save'); if(sb) sb.disabled=!!CS.loadFail;
+}
+function csRetryLoad(){ if(CS.row) csRender(); }
+/* رجوع القيم اللي كانت قبل آخر حفظ، لو الحفظ مسح حاجة بالغلط */
+function csRestorePrev(){
+  var r=CS.row; if(!r || !r[13]) return;
+  if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
+  var pv=DB.csPrev&&DB.csPrev[String(r[13])];
+  if(!pv||!pv.v) return;
+  var v=pv.v;
+  if(String(v.dx||'').trim() && !String(r[6]||'').trim()) r[6]=v.dx;
+  if(String(v.hosp||'').trim() && !String(r[8]||'').trim()) r[8]=v.hosp;
+  if(String(v.hdx||'').trim() && !String(r[16]||'').trim()) r[16]=v.hdx;
+  if(String(v.proc||'').trim() && !String(r[17]||'').trim()) r[17]=v.proc;
+  if(String(v.abs||'').trim() && !String(r[18]||'').trim()) r[18]=v.abs;
+  if(String(v.days||'').trim() && !String(r[9]==null?'':r[9]).trim()) r[9]=v.days;
+  if(String(v.dis||'').trim()==='1' && String(r[21]||'')!=='1') r[21]='1';
+  if(String(v.pct||'').trim() && !String(r[22]==null?'':r[22]).trim()) r[22]=v.pct;
+  if(String(v.days||'').trim() && Number(v.days)>0){ lpSet(r[13],[{id:'',seq:1,start:String(v.abs||''),days:Number(v.days)||0}]); }
+  delete DB.csPrev[String(r[13])];
+  save(); try{ scheduleSync(200); }catch(e){}
+  csRender(); try{ renderList(); renderReports(); }catch(e){}
+  toast('رجعت القيم اللي كانت ✓');
+}
 function csDisToggle(){
   var c=document.getElementById('cs-dis'), w=document.getElementById('cs-diswrap'), p=document.getElementById('cs-dispct');
   var on=!!(c&&c.checked);
@@ -5883,6 +5942,7 @@ function csDisToggle(){
 async function saveCaseEdits(){
   if(CS.busy || !CS.row) return;
   if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
+  if(CS.loadFail){ toast('الشاشة ما اتحملتش — اقفلها وافتحها تاني قبل الحفظ'); return; }
   var r=CS.row;
   /* the date field only exists for a case that has no date. An impossible date is refused here
      exactly as the form refuses it; an empty box just leaves the case without a date. */
@@ -5897,23 +5957,36 @@ async function saveCaseEdits(){
   if(d0 && (Number(d0.value||0)||0)>0 && f0 && !f0.value){ toast('اكتب تاريخ أول انقطاع'); return; }
   lvFillDates();
   var list=lvList();
+  /* فترات الإجازة: قايمة فاضية من غير أي لمس معناها الشاشة ما حمّلتش، مش إنه شالها */
+  /* فترات الإجازة: صف فاضي من غير أي لمس معناها الشاشة ما حمّلتش، مش إنه شالها */
+  var _lvHas=(list.length && ((Number(list[0].days||0)>0)||String(list[0].start||'').trim()!==''));
+  if(!_lvHas && !csTouched('f-absstart') && !csTouched('f-leave')){
+    var _old=periodsOf(r);
+    if(_old.length) list=_old.map(function(pr){ return {id:pr.id||'',start:pr.start||'',days:Number(pr.days||0)||0}; });
+  }
   var tot=list.reduce(function(s,p){ return s+(p.days>0?p.days:0); },0);
   var first=(list[0]&&list[0].start)||'';
   var nd=dgEl?dgEl.value.trim():String(r[6]||'').trim();
   var nhs=hs?hs.value.trim():String(r[8]||'');
   var nh=hd?hd.value.trim():String(r[16]||'');
   var np=hp?hp.value.trim():String(r[17]||'');
+  /* خانة فاضية ما اتكتبش فيها من ساعة ما الشاشة فتحت مش دليل على مسح: القيمة المحفوظة بتفضل */
+  if(hd && String(nh).trim()==='' && !csTouched('cs-hdiag') && String(r[16]||'').trim()!=='') nh=String(r[16]||'').trim();
+  if(hp && String(np).trim()==='' && !csTouched('cs-hproc') && String(r[17]||'').trim()!=='') np=String(r[17]||'').trim();
   var svEl=document.getElementById('cs-sevnote');
   var sevNoteNow=(sevManual(r)==='yes')?(svEl?String(svEl.value||'').trim():String(r[24]||'')):'';
   if(sevNoteNow!==String(r[24]||'')){ r[24]=sevNoteNow; }
   var disEl=document.getElementById('cs-dis'), dpEl=document.getElementById('cs-dispct');
   var disNow=disEl?!!disEl.checked:(String(r[21])==='1');
+  if(disEl && !disEl.checked && !csTouched('cs-dis') && String(r[21])==='1') disNow=true;   /* شاشة ما حمّلتش، مش قرار */
   var pctNow=disNow?String(dpEl?String(dpEl.value||'').trim():''):'';
   if(pctNow!==''){
     var pv=Number(pctNow);
     if(isNaN(pv)||pv<0||pv>100){ toast('نسبة العجز لازم رقم من 0 لـ 100'); return; }
     pctNow=String(pv);
   }
+  /* نسبة فاضية ما اتكتبش فيها من ساعة ما الشاشة فتحت: القيمة المحفوظة بتفضل */
+  if(String(pctNow).trim()==='' && !csTouched('cs-dispct') && String(r[22]==null?'':r[22]).trim()!=='') pctNow=String(r[22]).trim();
   var old=periodsOf(r);
   var sameList= old.length===list.length && old.every(function(p,i){
     return String(p.start||'')===String(list[i].start||'') && (Number(p.days||0)||0)===(Number(list[i].days||0)||0);
@@ -5934,10 +6007,20 @@ async function saveCaseEdits(){
   if(same && !gotDate && r[20]!=='1'){ CS.editing=false; csRender(); toast('مفيش تغيير'); return; }
   CS.busy=true;
   var btn=document.getElementById('cs-save'); if(btn){ btn.disabled=true; btn.textContent='بيتحفظ...'; }
+  /* نسخة من القيم قبل الكتابة: لو حفظ شاشة ما اتحملتش مسح حاجة، القيم القديمة بتفضل على الجهاز
+     ومكتوب في الحالة إن فيه قيم سابقة تنفع ترجع */
+  var _prev={dx:String(r[6]||''),hosp:String(r[8]||''),hdx:String(r[16]||''),proc:String(r[17]||''),abs:String(r[18]||''),days:String(r[9]==null?'':r[9]),dis:String(r[21]||''),pct:String(r[22]==null?'':r[22])};
   if(gotDate){ r[4]=String(wIso).replace('T',' '); UNDATED=(UNDATED||[]).filter(function(u){ return String(u.id||'')!==String(r[13]||''); }); }
   r[2]=newDept;
   r[6]=nd; r[8]=nhs; r[16]=nh; r[17]=np; r[18]=first;
   r[21]=disNow?'1':''; r[22]=pctNow;
+  (function(){
+    var now={dx:String(r[6]||''),hosp:String(r[8]||''),hdx:String(r[16]||''),proc:String(r[17]||''),abs:String(r[18]||''),days:String(r[9]==null?'':r[9]),dis:String(r[21]||''),pct:String(r[22]==null?'':r[22])};
+    var lost=false;
+    Object.keys(now).forEach(function(k){ if(String(_prev[k]||'').trim()!=='' && String(now[k]||'').trim()==='') lost=true; });
+    if(lost && r[13]){ DB.csPrev=DB.csPrev||{}; DB.csPrev[String(r[13])]={at:new Date().toISOString(), v:_prev}; }
+    else if(r[13] && DB.csPrev) delete DB.csPrev[String(r[13])];
+  })();
   r[9]= tot>0 ? String(tot) : '';
   /* TF follows the facts on every save: leave, transfer, clinic. A case he classified by hand
      keeps his choice (DB.tfm) and the record says so */
@@ -11779,7 +11862,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k99';
+var BUILD='20261223k100';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
