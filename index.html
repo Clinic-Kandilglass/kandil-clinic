@@ -298,7 +298,10 @@ html,body{overscroll-behavior-y:contain}
   font-size:12px;font-weight:700;padding:7px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25);
   transition:transform .18s ease,opacity .18s ease;opacity:0;pointer-events:none}
 .ptrchip.show{transform:translate(-50%,0);opacity:1}
-@media print{.syncflag{display:none!important}.toast{display:none!important}}
+@media print{.syncflag{display:none!important}.toast{display:none!important}
+  /* رقم النسخة ومعرّف البناء يشوفهم على الشاشة بس — أي ورقة تطلع من البرنامج (تقرير أو PDF)
+     ممنوع يظهر فيها رقم بناء أو نسخة كاش أو سطر تشخيص */
+  #hbuild,#buildtag,.buildtag,.buildbadge,.diagline,.diagbox{display:none!important}}
 /* the translation pass that runs before an English print: a visible line, because on his phone it
    can take a minute and he must not close the page thinking nothing happened */
 #trprog{position:fixed;inset:0;z-index:95;background:rgba(15,26,45,.55);display:flex;align-items:center;justify-content:center;padding:20px}
@@ -786,12 +789,20 @@ body.en .ditem{text-align:left}
 .dchart{margin-top:12px}
 .dchart-t{font-size:10.5px;color:#8d8271;letter-spacing:.4px;margin-bottom:8px}
 .bars{display:flex;align-items:flex-end;gap:8px;height:86px}
-.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
+.bar{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px}
 .barfill{width:100%;background:#dfe6f0;border-radius:2px 2px 0 0}
 .bar.now .barfill{background:#dfe6f0}
 .barmark{height:13px;line-height:13px;font-size:8.5px;color:transparent;text-align:center;white-space:nowrap}
 .bar.now .barmark{color:#fff;background:var(--ink);border-radius:7px;padding:0 5px;width:fit-content;margin:0 auto}
-.barl{font-size:8.5px;color:#8d8271;text-align:center;white-space:nowrap;line-height:1.25}
+.barl{font-size:8.5px;color:#8d8271;text-align:center;white-space:nowrap;line-height:1.25;max-width:100%}
+/* على شاشة ضيقة (أو تكبير عالي في المتصفح) عناوين الأسابيع الستة كانت بتطلع بره الكارت،
+   والصفحة في RTL بتتزح لك ناحية الشمال وتسيب فراغ على اليمين. الشيب والأسماء بتصغّر وتلف. */
+@media screen and (max-width:560px){
+  .bars{gap:4px}
+  .barl{font-size:7.5px;white-space:normal;overflow-wrap:anywhere;line-height:1.15;word-break:break-word}
+  .barmark{font-size:7.5px;padding:0 4px;max-width:100%;overflow:hidden}
+  .barv{font-size:9px}
+}
 .bar.now .barl{color:var(--ink);font-weight:700}
 .barv{font-size:10px;color:#8d8271;line-height:1}
 .bar.now .barv{color:var(--ink);font-weight:700}
@@ -3032,8 +3043,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k149"></script>
-<script src="cloud.js?v=20261223k149"></script>
+<script src="medterms.js?v=20261223k150"></script>
+<script src="cloud.js?v=20261223k150"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -12907,7 +12918,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k149';
+var BUILD='20261223k150';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
