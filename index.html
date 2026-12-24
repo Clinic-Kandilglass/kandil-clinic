@@ -3047,8 +3047,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261224k151"></script>
-<script src="cloud.js?v=20261224k151"></script>
+<script src="medterms.js?v=20261224k152"></script>
+<script src="cloud.js?v=20261224k152"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5775,9 +5775,15 @@ function tfFacts(r){
    injury was dealt with there and then, so the case is classified and closed the moment it is
    recorded. A referral waits on the home screen until the hospital's own diagnosis and procedure
    are written in, because those are the facts TF2 stands on. */
+/* «مفيش تحويل» جواب صريح من حمادة، فبيتسجّل تحت الحالة نفسها (كود + اسم + دقيقة) ويلغي قراءة
+   التحويل من نص الإجراء. الحفظ في DB محلي زي تصنيف الـ TF اليدوي، لأن الجدول السحابي مفيهوش
+   عمود ليه. */
+function noRefKey(r){ try{ return recKeyOf(r)||String((r&&r[13])||''); }catch(e){ return ''; } }
+function noRefHas(r){ try{ var k=noRefKey(r); return !!(k && DB && DB.noref && DB.noref[k]); }catch(e){ return false; } }
 function referralFacts(r){
   try{
     if(!r) return false;
+    if(noRefHas(r)) return false;
     if(hasText(r[16])||hasText(r[17])) return true;    /* the hospital's own diagnosis or procedure exists */
     if(/مستشفى|المستشفي|تحويل/.test(String(r[7]||''))) return true;   /* the action itself is a transfer */
     if(/referral|hospital|transfer/i.test(String(r[7]||''))) return true;   /* نفس المعنى مكتوب بالإنجليزي */
@@ -5836,6 +5842,7 @@ function pendHeal(){
       if(!r || r[20]!=='1') return;
       /* المستشفى ردّ (أي واحدة من خاناته التلاتة فيها كلام): الحالة مش معلقة، والعلامة تتشال */
       if(hospitalDone(r)){ r[20]=''; n++; return; }
+      if(noRefHas(r)){ r[20]=''; n++; return; }
       if(tfManualHas(r)){ r[20]=''; n++; return; }
       if(isReferral(r)) return;
       r[11]=tfFacts(r).tf; r[20]=''; n++;
@@ -6026,6 +6033,7 @@ function csNoReferral(){
   if(!csCanEdit()){ toast('الحساب ده للعرض بس'); return; }
   var r=csRow(); if(!r) return;
   r[20]='';
+  try{ DB.noref=DB.noref||{}; var _nrk=noRefKey(r); if(_nrk) DB.noref[_nrk]=1; }catch(e){}
   if(!tfManualHas(r)){ try{ tfUnstick(r); }catch(e){} r[11]=tfFacts(r).tf; }
   save();
   try{ renderList(); renderReports(); dashRender(true); pendingCard(); }catch(e){}
@@ -12953,7 +12961,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k151';
+var BUILD='20261224k152';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
