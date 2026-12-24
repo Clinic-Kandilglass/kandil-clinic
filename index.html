@@ -3047,8 +3047,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261224k158"></script>
-<script src="cloud.js?v=20261224k158"></script>
+<script src="medterms.js?v=20261224k159"></script>
+<script src="cloud.js?v=20261224k159"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6990,17 +6990,17 @@ function pyrBuild(st,opt){
     title1:'ConocoPhillips Safety Pyramid', title2:"Bird's Triangle (Inverted)",
     gold1:'Safety Pyramid Model', gold2:'Inverted Safety Triangle',
     figures:'Kandil Glass Factory figures · '+casesTxt(st.total,true)+' ('+R+')',
-    bullets1:['Lost Time Injury (LTI), TF1: '+casesTxt(st.tf1,true)+' · '+st.days+' days lost.',
+    bullets1:['Lost Time Injury (LTI), TF1: '+casesTxt(st.tf1,true)+' · '+daysTxt(st.days,true)+' lost.',
               'Minor injuries / First Aid: '+casesTxt(st.minor,true)+' (TF2 + TF3).',
               'Near Miss and Unsafe Acts: no data recorded in the register up to '+lastM+'.'],
     bullets2:["Bird's Triangle inverted: the base is on top (unsafe acts) and the point is at the bottom (serious injuries).",
-              'Minor injuries / First Aid: '+casesTxt(st.minor,true)+' (TF2 + TF3). Lost Time Injury (LTI), TF1: '+casesTxt(st.tf1,true)+' · '+st.days+' days lost (not a box in the Bird model).',
+              'Minor injuries / First Aid: '+casesTxt(st.minor,true)+' (TF2 + TF3). Lost Time Injury (LTI), TF1: '+casesTxt(st.tf1,true)+' · '+daysTxt(st.days,true)+' lost (not a box in the Bird model).',
               'Near Miss and Unsafe Acts: no data recorded up to '+lastM+'.'],
     note2:'Bar widths are illustrative, not to scale',
     contractors:'of which contractor day workers: '+st.contractors,
     src:'Source: Work Injuries Register · Kandil Glass Clinic · '+Y,
     noData:'No data', cases:'cases', days:'days lost',
-    sev:'Fatality', sevEn:'', lti:'Lost Time Injury (LTI)', ltiSub:'TF1 · '+st.days+' days lost',
+    sev:'Fatality', sevEn:'', lti:'Lost Time Injury (LTI)', ltiSub:'TF1 · '+daysTxt(st.days,true)+' lost',
     minor:'Minor injuries / First Aid', minor2:['Minor injuries /','First Aid'], minorSub:'TF2 + TF3',
     near:'Near Miss', unsafe:'Unsafe Acts', prop:'Property Damage',
     titleSize:20
@@ -11025,6 +11025,12 @@ var DEPT_EN_RAW={'الإنتاج':'Production','الانتاج':'Production','ا
  'مراقب جودة':'Quality inspector','نقاش مشروعات':'Projects painter','ص/ المكابس':'Pressing','س/كلارك':'Forklift driver'};
 var DEPT_EN={};
 (function(){ for(var _k in DEPT_EN_RAW){ DEPT_EN[dkey(_k)]=DEPT_EN_RAW[_k]; } })();
+/* «1 day» مش «1 days» — نفس قاعدة الـ cases، لأيام الانقطاع في الشرائح */
+function daysTxt(n,en){
+  var v=Number(n); if(isNaN(v)) v=0;
+  if(!en) return String(n)+' يوم';
+  return (v===1)?'1 day':(String(n)+' days');
+}
 /* «1 case» مش «1 cases»: أي رقم في الشريحة جنبه كلمة cases بيتكتب بالمفرد الصح */
 function casesTxt(n,en){
   var v=Number(n); if(isNaN(v)) v=0;
@@ -13015,7 +13021,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k158';
+var BUILD='20261224k159';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -15040,7 +15046,7 @@ function sldSlide1(st,en){
       CREAM='#FBF7EE', MUTED='#7E7458', GREY='#5A6670', OLIVE='#83795C';
   var bands=[
     {v:st.sev, lab:(en?'Fatality':'الوفيات / Fatality'), sub:(en?'Serious accidents · 0 fatalities':'الحوادث الجسيمة · وفيات 0'), fill:NAVY, vc:GOLD2},
-    {v:st.tf1, lab:(en?'Lost Time Injury (LTI)':'انقطاع عن العمل (LTI)'), sub:'TF1 · '+st.days+(en?' days lost':' يوم انقطاع'), fill:MID, vc:CREAM},
+    {v:st.tf1, lab:(en?'Lost Time Injury (LTI)':'انقطاع عن العمل (LTI)'), sub:'TF1 · '+(en?daysTxt(st.days,true)+' lost':(st.days+' يوم انقطاع')), fill:MID, vc:CREAM},
     {v:st.minor, lab:(en?'First Aid':'إسعافات أولية (First Aid)'), sub:'TF2 + TF3', fill:BLUE, vc:CREAM},
     {v:'', lab:(en?'No data':'لا توجد بيانات'), sub:(en?'Near Miss':'حوادث وشيكة'), fill:FAINT, vc:MUTED, mut:1},
     {v:'', lab:(en?'No data':'لا توجد بيانات'), sub:(en?'Unsafe Acts':'سلوكيات غير آمنة'), fill:FAINT, vc:MUTED, mut:1}
@@ -15067,7 +15073,7 @@ function sldSlide1(st,en){
   var fig=(en?'Kandil Glass factory figures · ':'أرقام مصنع قنديل · ')+casesTxt(st.total,en)
     +' ('+(en?'January–December ':'يناير–ديسمبر ')+sldYear()+')';
   var bullets=en
-    ? ['Lost Time Injury (LTI), TF1: '+casesTxt(st.tf1,true)+' · '+st.days+' days lost.',
+    ? ['Lost Time Injury (LTI), TF1: '+casesTxt(st.tf1,true)+' · '+daysTxt(st.days,true)+' lost.',
        'Minor injuries / First Aid: '+casesTxt(st.minor,true)+' (TF2 + TF3).',
        'Near Miss and Unsafe Acts: no data recorded in the register up to December '+sldYear()+'.']
     : ['إصابة بانقطاع عن العمل (LTI)، تصنيف TF1: '+st.tf1+' حالة · '+st.days+' يوم انقطاع عن العمل.',
