@@ -869,6 +869,9 @@ var I18N={
 "الرئيسية": "Home",
 "تسجيل": "Record",
 "الإعدادات": "Settings",
+"تشخيص الأرقام": "Number check",
+"فحص داخلي بيتأكد إن أرقام التقرير مطابقة للي بيطبع. مش بيظهر في التقرير ولا على الورق.": "An internal check that the report's numbers match what it prints. It is not shown on the report or on paper.",
+"تشغيل فحص الأرقام": "Run the number check",
 "تسجيل الدخول": "Sign in",
 "الإيميل": "Email",
 "كلمة السر": "Password",
@@ -2242,14 +2245,14 @@ function tfBar(d){
 /* what a pending case is still waiting for, in the order he fills it */
 function pendingMissing(r){
   var out=[];
-  if(isReferral(r) && !hospitalDone(r)) out.push(dT('تشخيص المستشفى وإجراؤه','Hospital diagnosis and procedure'));
+  if(referralFacts(r) && !hospitalDone(r)) out.push(dT('تشخيص المستشفى وإجراؤه','Hospital diagnosis and procedure'));
   if(String(r[9]==null?'':r[9]).trim()==='') out.push(dT('الإجازة','Leave days'));
   return out;
 }
-/* المعلقة = عليها العلامة وبيانات المستشفى لسه ما كملتش. حالة المستشفى ردّ عليها بتخرج من
-   القايمة فوراً حتى لو العلامة لسه على الصف (pendHeal بينضّفها بعدين) — وأيام الإجازة ملاحظة
-   في سطر «ناقص»، مش شرط للتعليق. */
-function pendingRows(){ return (DB.i||[]).filter(function(r){ return r && r[20]==='1' && !hospitalDone(r); }); }
+/* المعلقة = تحويل وبيانات المستشفى لسه ما كملتش، وبتتحسب لايف من وقائع الصف في كل مرة —
+   مش من العلم المخزّن، عشان صف عليه علم بايت ما يفضلش معلق للأبد. وأيام الإجازة ملاحظة في
+   سطر «ناقص»، مش شرط للتعليق. */
+function pendingRows(){ return (DB.i||[]).filter(function(r){ return isPendingLive(r); }); }
 /* the card is repainted the moment the list changes — a save, a delete, a restore — instead of
    waiting for the next time the home screen is filled */
 function pendingCard(){
@@ -2730,7 +2733,6 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 
   <div id="rep-all" class="hide">
     <div class="rephead"><h2>التقرير الكامل لإصابات العمل — <span id="rep-year2"></span></h2><div id="rep-period5"></div></div>
-    <div id="chkline" class="chkline"></div>
     <div class="newestblock"></div>
     <button class="primary noprint" onclick="askLang('print')">حفظ التقرير الكامل PDF</button>
     <div class="stat jsstats"></div>
@@ -2922,6 +2924,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
       <button class="ghost" style="white-space:nowrap;margin:0" onclick="diagRun(this)">افحص</button>
     </div>
     <div id="diag-out" style="margin-top:10px;font-size:12.5px;line-height:1.9"></div>
+    <button class="ghost" style="width:100%;margin-top:10px" onclick="numCheckRun(this)">تشغيل فحص الأرقام</button>
+    <div id="numchk-out" class="chkline" style="display:none;margin-top:8px"></div>
   </div>
   <div class="card">
     <div style="font-size:14px;font-weight:700;margin-bottom:6px">فحص مطابقة الحالة</div>
@@ -3043,8 +3047,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261223k150"></script>
-<script src="cloud.js?v=20261223k150"></script>
+<script src="medterms.js?v=20261224k151"></script>
+<script src="cloud.js?v=20261224k151"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -5771,23 +5775,31 @@ function tfFacts(r){
    injury was dealt with there and then, so the case is classified and closed the moment it is
    recorded. A referral waits on the home screen until the hospital's own diagnosis and procedure
    are written in, because those are the facts TF2 stands on. */
+function referralFacts(r){
+  try{
+    if(!r) return false;
+    if(hasText(r[16])||hasText(r[17])) return true;    /* the hospital's own diagnosis or procedure exists */
+    if(/مستشفى|المستشفي|تحويل/.test(String(r[7]||''))) return true;   /* the action itself is a transfer */
+    if(/referral|hospital|transfer/i.test(String(r[7]||''))) return true;   /* نفس المعنى مكتوب بالإنجليزي */
+    return false;
+  }catch(e){ return false; }
+}
+/* المعلقة بتتحسب من وقائع الحالة نفسها في كل رسم — مش من العلم المخزّن r[20] ولا من خانة
+   «المستشفى» اللي بقت مش في الواجهة. العلم ممكن يفضل بايت في صف قديم، والحساب اللايف ما بيعلقش. */
+function isPendingLive(r){ return !!(r && referralFacts(r) && !hospitalDone(r)); }
 function isReferral(r){
   try{
     if(!r) return false;
     if(r[20]==='1') return true;                       /* he marked it as a referral when he recorded it */
-    if(hasText(r[16])||hasText(r[17])) return true;    /* the hospital's own diagnosis or procedure exists */
-    if(/مستشفى|المستشفي|تحويل/.test(String(r[7]||''))) return true;   /* the action itself is a transfer */
-    if(/referral|hospital|transfer/i.test(String(r[7]||''))) return true;   /* نفس المعنى مكتوب بالإنجليزي */
-    /* a case already filed as a referral keeps its hospital story as the reason: this is what stops a
-       register written before the mark existed from being reclassified behind his back */
-    if(String(r[11]||'')==='TF2' && hasText(r[8])) return true;
-    return false;
+    return referralFacts(r);
   }catch(e){ return false; }
 }
 /* the hospital has answered: any of its three boxes carries something. It used to wait for the
    procedure box alone, which left the cases where he writes the diagnosis in the story box pending */
 function hospitalDone(r){
-  try{ return !!(hasText(r[8])||hasText(r[16])||hasText(r[17])); }catch(e){ return false; }
+  /* المستشفى ردّ لما «تشخيص المستشفى» أو «إجراء المستشفى» فيه كلام. خانة «المستشفى» (r[8]) اتشالت
+     من الواجهة، فمش من حقها تفضل شرط هنا: كانت بتخلي الحالة تبان معلقة على خانة مش موجودة. */
+  try{ return !!(hasText(r[16])||hasText(r[17])); }catch(e){ return false; }
 }
 /* A classification he picked by hand is remembered under the row's id — but the id can change when
    the app adopts the cloud's id for the same case, and then the record was treated as automatic
@@ -6127,7 +6139,7 @@ function csRender(){
       }).join('');
       h+='<label>تصنيف TF</label><div id="cs-tfbtns" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'
         +_tfb+'<button type="button" class="tfbtn" data-tf="auto" onclick="csSetTF(\'auto\')">أوتوماتيك</button>'
-        +(r[20]==='1'?'<span class="pill" style="background:#fdf3e0;color:#a0442a">معلقة</span>':'')
+        +(isPendingLive(r)?'<span class="pill" style="background:#fdf3e0;color:#a0442a">معلقة</span>':'')
         +'</div><div class="muted" id="cs-tfhint" style="font-size:11px;line-height:1.35;margin-top:4px">'+esc(tfWhy(r,r[11]))
         +(_lv>0?'<div style="font-size:11px;color:#8a5a12;margin-top:2px">فيه إجازة ('+_lv+' يوم) — التصنيف TF1، وTF2 وTF3 مقفولين.</div>':'')+'</div>';
     }
@@ -6147,7 +6159,7 @@ function csRender(){
   if(cb) cb.classList.toggle('hide', !ed);
   /* زرار «مفيش تحويل» بيظهر بس لحالة عليها علامة تعليق ولحساب بيعدّل */
   var nb=document.getElementById('cs-noref');
-  if(nb) nb.classList.toggle('hide', !(String(r[20]||'')==='1' && csCanEdit()));
+  if(nb) nb.classList.toggle('hide', !(isPendingLive(r) && csCanEdit()));
   if(ed){
     lvRender(per);   /* a case with no periods shows its single value as the first period */
     if(_keep){
@@ -6371,7 +6383,9 @@ async function saveCaseEdits(){
   else { tfUnstick(r); tfApply(r); }
   /* the facts are in: the case is classified now. A referral stays on the pending list until the
      hospital's diagnosis and procedure are written, and everything else never waits at all. */
-  if(String(r[5]||'').indexOf('اصاب')>-1) r[20]=(isReferral(r)&&!hospitalDone(r))?'1':'';
+  /* نفس تطبيع isInjCase: نوع الحالة المكتوب بالهمزة («إصابة») لازم يعيد حساب العلم زي اللي مكتوب
+     من غيرها، وإلا الصف يفضل شايل علم قديم للأبد */
+  if(arNorm(String(r[5]==null?'':r[5])).indexOf('اصاب')>-1) r[20]=isPendingLive(r)?'1':'';
   /* تصنيف اختاره بإيده جواب نهائي: الحالة مش مستنية حاجة من المستشفى */
   if(CS.tfPick && CS.tfPick!=='auto') r[20]='';
   lpSet(r[13], list);
@@ -8167,7 +8181,7 @@ function renderList(){
   rows.slice(0,300).forEach(r=>{
     const idx=idxMap.has(r)?idxMap.get(r):-1;
     const tf=(r[11]?' <span class="pill '+(r[11]||'').toLowerCase()+'">'+r[11]+'</span>':'')
-      +(r[20]==='1'?' <span class="pill" style="background:#fdf3e0;color:#a0442a">معلقة</span>':'');
+      +(isPendingLive(r)?' <span class="pill" style="background:#fdf3e0;color:#a0442a">معلقة</span>':'');
     html+='<tr onclick="openCase(event,'+idx+')"'+(isExcluded(r)?' class="exrow"':'')+'>'+'<td>'+(String(r[4]||'').trim()?('<span dir="ltr">'+fmtDay(r[4]).slice(0,10)+'</span><div class="muted" dir="ltr">'+fmt12(r[4])+'</div>'):'<span class="muted">بدون تاريخ</span>')+(isExcluded(r)?'<div class="exbadge">مستثناة من التقرير</div>':'')+'</td><td class="nm">'+nameOf(r)+'<div class="muted">'+(r[1]||(isContractor(r)?'<span class="pill" style="background:#eef4ff;color:#1b4f9c">مقاول</span>':'<b style="color:#a3170f">بدون كود</b>'))+'</div></td><td>'+dmHtml(r)+((r[3])?'<div class="muted">'+esc(r[3])+'</div>':'')+'</td><td>'+(r[6]||'')+tf+'</td><td>'+(MY_ROLE==='manager'?'':'<button class="ghost" style="padding:2px 8px;font-size:11px;margin-inline-end:4px" onclick="editRow('+idx+')">تعديل</button><button class="del" onclick="delRow('+idx+')">حذف</button>')+'</td></tr>';
   });
   html+='</tbody></table>';
@@ -9295,7 +9309,7 @@ function renderReportsAll(){
     /* the rest of the cases is cumulative from 01/01 of the report year to the day before the latest
        week — the week printed above as Latest cases. A row outside that window is never dropped: it
        prints under its own band, so the details and the counts cannot drift apart */
-    const restTo=new Date(repW.start); restTo.setDate(restTo.getDate()-1);
+    const restTo=new Date(repW.start); restTo.setDate(restTo.getDate()-1); restTo.setHours(23,59,59,999);   /* آخر يوم في الأسبوع يدخل كامل، مش لنص الليل */
     const restYear=parseInt(((ys&&ys.length)?ys[0]:String(new Date().getFullYear())),10)||new Date().getFullYear();
     const restFrom=new Date(restYear,0,1);
     const inRest=function(r){ const d=dtOf(r[4]); return !isNaN(d.getTime()) && d>=restFrom && d<=restTo; };
@@ -9481,8 +9495,8 @@ function renderReportsAll(){
    say, and whether every name in the repeated table carries as many dates as the count beside it.
    When they agree the line says so quietly; when one disagrees it says which one, so the sheet
    never prints numbers that contradict each other without saying so. */
+var _chkHTML='', _chkBad=false;
 function reportCheck(tot,weeks){
-  var el=document.getElementById('chkline'); if(!el) return;
   var L=LEN();
   function n(v){ var m=String(v==null?'':v).replace(/[^\d]/g,''); return m?parseInt(m,10):0; }
   function all(sel,root){ return [].slice.call((root||document).querySelectorAll(sel)); }
@@ -9513,7 +9527,7 @@ function reportCheck(tot,weeks){
   });
   var pillsAll={TF1:pills.TF1+np.TF1, TF2:pills.TF2+np.TF2, TF3:pills.TF3+np.TF3, none:pills.none+np.none};
   var cases=(tot&&tot.cases)||0;
-  if(detRows+newestN!==cases) bad.push((L?'Cases: ':'الحالات: ')+cases+(L?' but the sheet prints ':' بس المطبوع ')+(detRows+newestN)+(L?' ('+detRows+' details + '+newestN+' latest)':' ('+detRows+' تفاصيل + '+newestN+' أحدث)'));
+  if(detRows+newestN+outRows!==cases) bad.push((L?'Cases: ':'الحالات: ')+cases+(L?' but the sheet prints ':' بس المطبوع ')+(detRows+newestN+outRows)+(L?' ('+detRows+' details + '+newestN+' latest + '+outRows+' outside the period)':' ('+detRows+' تفاصيل + '+newestN+' أحدث + '+outRows+' خارج الفترة)'));
   /* 2. the weekly table adds up to the same total, in its rows and in its total line */
   var wkRowsSum=0, wkTotal=null;
   var wt=root.querySelector('.jsweektbl table');
@@ -9572,13 +9586,34 @@ function reportCheck(tot,weeks){
   info.push((L?'repeated ':'متكررون ')+repRows+' ('+repSum+(L?' cases)':(L?'':' حالة)')));
   if(sameDayInfo) info.push((L?(sameDayInfo+' rows on one day merged'):(sameDayInfo+' صف في يوم واحد اتجمّع')));
   var head=L?'Number check: ':'فحص الأرقام: ';
+  _chkBad=!!bad.length;
   if(bad.length){
-    el.className='chkline bad';
-    el.innerHTML='<b>'+head+(L?'the sheet disagrees with itself':'الأرقام مش متطابقة')+'</b> — '+bad.map(function(t){ return esc(t); }).join(' · ');
+    _chkHTML='<b>'+head+(L?'the sheet disagrees with itself':'الأرقام مش متطابقة')+'</b> — '+bad.map(function(t){ return esc(t); }).join(' · ');
   } else {
-    el.className='chkline ok';
-    el.innerHTML=head+info.map(function(t){ return esc(t); }).join(' · ');
+    _chkHTML=head+info.map(function(t){ return esc(t); }).join(' · ');
   }
+  /* السطر مش بيترسم على التقرير ولا على الورق: مكانه صفحة «تشخيص الأرقام» في الإعدادات */
+  var el=document.getElementById('chkline');
+  if(el){ el.className='chkline '+(bad.length?'bad':'ok'); el.innerHTML=_chkHTML; }
+}
+/* فحص الأرقام: بيبني التقرير الكامل في الخلفية ويوري نتيجته في صفحة التشخيص بس —
+   مش على شاشة التقرير ولا على الورق */
+function numCheckRun(btn){
+  if(btn) btn.disabled=true;
+  try{
+    /* جدول التفاصيل بيتبني بس لما صفحة التقرير تكون مفتوحة، فبنفتحها للحظة عشان الفحص
+       يشوف نفس اللي الورق بيطبعه، وبعدها نقفلها تاني */
+    var all=document.getElementById('rep-all');
+    var wasHidden=!!(all && all.classList.contains('hide'));
+    if(all && wasHidden) all.classList.remove('hide');
+    try{ renderReports(true); }finally{ if(all && wasHidden) all.classList.add('hide'); }
+    var el=document.getElementById('numchk-out');
+    if(!el) return;
+    el.className='chkline '+(_chkBad?'bad':'ok');
+    el.innerHTML=_chkHTML||'—';
+    el.style.display='block';
+  }catch(e){ try{ window.__numChkErr=String((e&&e.message)||e); }catch(x){} }
+  finally{ if(btn) btn.disabled=false; }
 }
 
 ['f-act'].forEach(id=>{ var el=document.getElementById(id); if(el) el.addEventListener('input',autoTF); });   /* the leave and hospital fields moved to the case record */
@@ -12918,7 +12953,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261223k150';
+var BUILD='20261224k151';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
