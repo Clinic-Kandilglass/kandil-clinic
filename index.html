@@ -3047,8 +3047,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261224k157"></script>
-<script src="cloud.js?v=20261224k157"></script>
+<script src="medterms.js?v=20261224k158"></script>
+<script src="cloud.js?v=20261224k158"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -6989,12 +6989,12 @@ function pyrBuild(st,opt){
     small:'Kandil Glass Clinic · Work Injuries Register '+Y,
     title1:'ConocoPhillips Safety Pyramid', title2:"Bird's Triangle (Inverted)",
     gold1:'Safety Pyramid Model', gold2:'Inverted Safety Triangle',
-    figures:'Kandil Glass Factory figures · '+st.total+' cases ('+R+')',
-    bullets1:['Lost Time Injury (LTI), TF1: '+st.tf1+' cases · '+st.days+' days lost.',
-              'Minor injuries / First Aid: '+st.minor+' cases (TF2 + TF3).',
+    figures:'Kandil Glass Factory figures · '+casesTxt(st.total,true)+' ('+R+')',
+    bullets1:['Lost Time Injury (LTI), TF1: '+casesTxt(st.tf1,true)+' · '+st.days+' days lost.',
+              'Minor injuries / First Aid: '+casesTxt(st.minor,true)+' (TF2 + TF3).',
               'Near Miss and Unsafe Acts: no data recorded in the register up to '+lastM+'.'],
     bullets2:["Bird's Triangle inverted: the base is on top (unsafe acts) and the point is at the bottom (serious injuries).",
-              'Minor injuries / First Aid: '+st.minor+' cases (TF2 + TF3). Lost Time Injury (LTI), TF1: '+st.tf1+' cases · '+st.days+' days lost (not a box in the Bird model).',
+              'Minor injuries / First Aid: '+casesTxt(st.minor,true)+' (TF2 + TF3). Lost Time Injury (LTI), TF1: '+casesTxt(st.tf1,true)+' · '+st.days+' days lost (not a box in the Bird model).',
               'Near Miss and Unsafe Acts: no data recorded up to '+lastM+'.'],
     note2:'Bar widths are illustrative, not to scale',
     contractors:'of which contractor day workers: '+st.contractors,
@@ -7696,8 +7696,8 @@ function tfslBuild(ser,en,opt){
     ? '   ·   المتوسط '+Math.round(fit.mean)+' حالة شهرياً'
     : '   ·   '+(fit.slope<0?'نقصان':'زيادة')+' حوالي '+Math.abs(fit.slope).toFixed(1)+' حالة كل شهر · المتوسط '+Math.round(fit.mean)+' حالة شهرياً';
   var tailEn=(dir==='flat')
-    ? '   ·   an average of '+Math.round(fit.mean)+' cases a month'
-    : '   ·   about '+Math.abs(fit.slope).toFixed(1)+' cases '+(fit.slope<0?'fewer':'more')+' each month · an average of '+Math.round(fit.mean)+' cases a month';
+    ? '   ·   an average of '+casesTxt(Math.round(fit.mean),true)+' a month'
+    : '   ·   about '+casesTxt(Math.abs(fit.slope).toFixed(1),true)+' '+(fit.slope<0?'fewer':'more')+' each month · an average of '+casesTxt(Math.round(fit.mean),true)+' a month';
   var bandTxt=(en?headEn:headAr)+(en?tailEn:tailAr);
   if(oneM){
     /* one month has no direction to report: the band names the month and gives its own figure */
@@ -7708,7 +7708,7 @@ function tfslBuild(ser,en,opt){
   /* شريحة الاتجاه لوحدها محايدة: بتقول المتوسط ومن فين الخط، من غير حكم على الاتجاه */
   if(opt.chartOnly){
     bandTxt=en
-      ? ('Monthly average '+Math.round(fit.mean)+' cases \u00b7 the trend line is drawn from the period\u2019s own numbers')
+      ? ('Monthly average '+casesTxt(Math.round(fit.mean),true)+' \u00b7 the trend line is drawn from the period\u2019s own numbers')
       : ('المتوسط '+Math.round(fit.mean)+' حالة شهرياً \u00b7 خط الترند مرسوم من أرقام الفترة');
   }
   /* شريط الحوادث الجسيمة: 12 مجموعة شهرية، وفي كل شهر 4 أعمدة بالترتيب الثابت
@@ -11025,6 +11025,12 @@ var DEPT_EN_RAW={'الإنتاج':'Production','الانتاج':'Production','ا
  'مراقب جودة':'Quality inspector','نقاش مشروعات':'Projects painter','ص/ المكابس':'Pressing','س/كلارك':'Forklift driver'};
 var DEPT_EN={};
 (function(){ for(var _k in DEPT_EN_RAW){ DEPT_EN[dkey(_k)]=DEPT_EN_RAW[_k]; } })();
+/* «1 case» مش «1 cases»: أي رقم في الشريحة جنبه كلمة cases بيتكتب بالمفرد الصح */
+function casesTxt(n,en){
+  var v=Number(n); if(isNaN(v)) v=0;
+  if(!en) return String(n)+' حالة';
+  return (v===1)?'1 case':(String(n)+' cases');
+}
 function deptEn(v){
   var t=String(v==null?'':v).replace(/\s+/g,' ').trim();
   if(!t) return t;
@@ -13009,7 +13015,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k157';
+var BUILD='20261224k158';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -15058,11 +15064,11 @@ function sldSlide1(st,en){
   });
   svg.push('</svg>');
   var A=en?'left':'right';
-  var fig=(en?'Kandil Glass factory figures · ':'أرقام مصنع قنديل · ')+st.total+(en?' cases':' حالة')
+  var fig=(en?'Kandil Glass factory figures · ':'أرقام مصنع قنديل · ')+casesTxt(st.total,en)
     +' ('+(en?'January–December ':'يناير–ديسمبر ')+sldYear()+')';
   var bullets=en
-    ? ['Lost Time Injury (LTI), TF1: '+st.tf1+' cases · '+st.days+' days lost.',
-       'Minor injuries / First Aid: '+st.minor+' cases (TF2 + TF3).',
+    ? ['Lost Time Injury (LTI), TF1: '+casesTxt(st.tf1,true)+' · '+st.days+' days lost.',
+       'Minor injuries / First Aid: '+casesTxt(st.minor,true)+' (TF2 + TF3).',
        'Near Miss and Unsafe Acts: no data recorded in the register up to December '+sldYear()+'.']
     : ['إصابة بانقطاع عن العمل (LTI)، تصنيف TF1: '+st.tf1+' حالة · '+st.days+' يوم انقطاع عن العمل.',
        'إصابات بسيطة / إسعاف أولي، بعدد '+st.minor+' حالة (TF2 + TF3).',
@@ -15123,7 +15129,7 @@ function sldHead(ser,en,st){
 }
 function sldSlide2(ser,en){
   var fit=sldFitLine(ser);
-  var note=(en?'Monthly average '+Math.round(fit.mean)+' cases · the trend line is drawn from the period\u2019s own numbers'
+  var note=(en?'Monthly average '+casesTxt(Math.round(fit.mean),true)+' · the trend line is drawn from the period\u2019s own numbers'
               :'المتوسط '+Math.round(fit.mean)+' حالة شهرياً · خط الترند مرسوم من أرقام الفترة');
   return sldHead(ser,en)
     +'<div class="sch" style="top:196px">'+sldChart(ser,en,1180,330)+'</div>'
@@ -15137,8 +15143,8 @@ function sldSlide3(ser,en){
       ? ({up:'Overall trend: rising ↑',down:'Overall trend: falling ↓',flat:'Overall trend: flat →'}[dir])
       : ({up:'الاتجاه العام: طالع ↑',down:'الاتجاه العام: نازل ↓',flat:'الاتجاه العام: شبه ثابت →'}[dir]))
     +(dir==='flat'
-      ? (en?('   ·   an average of '+Math.round(fit.mean)+' cases a month'):('   ·   المتوسط '+Math.round(fit.mean)+' حالة شهرياً'))
-      : (en?('   ·   about '+Math.abs(fit.slope).toFixed(1)+' cases '+(fit.slope<0?'fewer':'more')+' each month · an average of '+Math.round(fit.mean)+' cases a month')
+      ? (en?('   ·   an average of '+casesTxt(Math.round(fit.mean),true)+' a month'):('   ·   المتوسط '+Math.round(fit.mean)+' حالة شهرياً'))
+      : (en?('   ·   about '+casesTxt(Math.abs(fit.slope).toFixed(1),true)+' '+(fit.slope<0?'fewer':'more')+' each month · an average of '+casesTxt(Math.round(fit.mean),true)+' a month')
           :('   ·   '+(fit.slope<0?'نقصان':'زيادة')+' حوالي '+Math.abs(fit.slope).toFixed(1)+' حالة كل شهر · المتوسط '+Math.round(fit.mean)+' حالة شهرياً')));
   var tbl=sldTable(ser,en);
   return sldHead(ser,en)
