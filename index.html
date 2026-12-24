@@ -3047,8 +3047,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261224k153"></script>
-<script src="cloud.js?v=20261224k153"></script>
+<script src="medterms.js?v=20261224k154"></script>
+<script src="cloud.js?v=20261224k154"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4925,7 +4925,10 @@ function periodsOf(r){
   if(!r) return [];
   if(r.__per) return r.__per.slice();   /* صف التقرير المجمّع بيحمل فتراته هو */
   var lp=(DB&&DB.lp&&r[13])?DB.lp[r[13]]:null;
-  if(lp && lp.length) return lp.slice().sort(function(a,b){ return (a.seq||1)-(b.seq||1); });
+  /* قايمة فترات كل صفوفها فاضية (مفيش تاريخ ومفيش أيام) مش قايمة: بتتجاهل وبنرجع للقيمة اللي على
+     الحالة، وإلا الشاشة تعرض فاضي وتاريخ الانقطاع المحفوظ يفضل مستخبي وراها */
+  var _lpLive=!!(lp && lp.length && lp.some(function(p){ return p && ((String(p.start==null?'':p.start).trim()!=='') || (Number(p.days||0)||0)>0); }));
+  if(_lpLive) return lp.slice().sort(function(a,b){ return (a.seq||1)-(b.seq||1); });
   var d=Number(String(r[9]==null?'':r[9]).replace(/[^0-9.\-]/g,''))||0;
   if(d>0 || r[18]) return [{id:'',seq:1,start:r[18]||'',days:d}];
   return [];
@@ -6342,6 +6345,13 @@ async function saveCaseEdits(){
   }
   var tot=list.reduce(function(s,p){ return s+(p.days>0?p.days:0); },0);
   var first=(list[0]&&list[0].start)||'';
+  /* لو هو شال الأيام بنفسه والمجموع طلع صفر، يبقى مفيش إجازة: نمسح تاريخ أول انقطاع ونفضّي الفترات
+     عشان التصنيف يرجع من الوقائع بدل ما التاريخ يخليها TF1 للأبد. شرط اللمس مقصود: تاريخ مكتوب
+     قبل المدة لسه معناه «فيه إجازة»، والقاعدة دي ما تتكسرش. */
+  if(tot===0 && (csTouched('f-leave')||csTouched('f-absstart'))){ first=''; list=[]; }
+  /* الفترات الجديدة بتتكتب في DB.lp قبل حساب التصنيف: tfFacts بتقرا الإجازة من periodsOf، ولولا
+     كده كانت هتحسب على الفترات القديمة وتطلع TF1 وهي المفروض TF2، أو العكس لما يضيف أيام. */
+  try{ DB.lp=DB.lp||{}; DB.lp[r[13]]=(list||[]).map(function(pr,i){ return {id:pr.id||'', seq:i+1, start:pr.start||'', days:Number(pr.days||0)||0}; }); }catch(e){}
   var nd=dgEl?dgEl.value.trim():String(r[6]||'').trim();
   var nhs=hs?hs.value.trim():String(r[8]||'');
   var nh=hd?hd.value.trim():String(r[16]||'');
@@ -12978,7 +12988,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k153';
+var BUILD='20261224k154';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
