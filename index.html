@@ -3047,8 +3047,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261224k156"></script>
-<script src="cloud.js?v=20261224k156"></script>
+<script src="medterms.js?v=20261224k157"></script>
+<script src="cloud.js?v=20261224k157"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -7785,7 +7785,7 @@ function tfslBuild(ser,en,opt){
       return {
         day:dayLabel(g.d),
         why:en?(g.whyEn||'—'):(g.why||'—'),
-        dept:(depts.length>1)?(en?'Mixed':'أقسام مختلفة'):(depts[0]||'—'),
+        dept:(depts.length>1)?(en?'Mixed':'أقسام مختلفة'):(en?deptEn(depts[0]||'—'):(depts[0]||'—')),
         tf:(tfK.length>1)?tfK.map(function(k){ return k+' '+g.tf[k]; }).join(' · '):(tfK[0]||'—'),
         n:g.n
       };
@@ -11015,6 +11015,25 @@ function dkey(s){ s=String(s==null?'':s).replace(/\u0640/g,'').replace(/[\u064B-
   s=s.replace(/[\u0623\u0625\u0622]/g,'\u0627').replace(/\u0649/g,'\u064A').replace(/\u0629/g,'\u0647');
   s=s.replace(/\u0627\u0627+/g,'\u0627'); return s.replace(/\s+/g,' ').trim(); }
 function dictEN(v){ var k=dkey(v); return k?(CLIN_DICT[k]||null):null; }
+/* أقسام السجل بالإنجليزي في شرائح المقارنة: قايمة حمادة الأول، وبعدها قاموس المصطلحات،
+   ولو القسم مش معروف بيرجع زي ما هو (عربي) بدل ما يطلع فاضي أو مشوّه. */
+var DEPT_EN_RAW={'الإنتاج':'Production','الانتاج':'Production','التشكيل':'Forming','المكابس':'Pressing',
+ 'التغليف':'Packaging','التعبئة':'Packing','الجودة':'Quality','الصيانة':'Maintenance','الصيانة العامة':'General Maintenance',
+ 'المخازن':'Warehouses','المخزن':'Warehouses','مقاول':'Contractor','الخدمات':'Services','الكهرباء':'Electrical',
+ 'الطباعة':'Printing','النجارة':'Carpentry','الصهر':'Smelting','القوالب':'Moulds','الأمن':'Security',
+ 'التحميل':'Loading','الدهانات':'Paints','قطع الغيار':'Spare parts','سائق كلارك':'Forklift driver',
+ 'مراقب جودة':'Quality inspector','نقاش مشروعات':'Projects painter','ص/ المكابس':'Pressing','س/كلارك':'Forklift driver'};
+var DEPT_EN={};
+(function(){ for(var _k in DEPT_EN_RAW){ DEPT_EN[dkey(_k)]=DEPT_EN_RAW[_k]; } })();
+function deptEn(v){
+  var t=String(v==null?'':v).replace(/\s+/g,' ').trim();
+  if(!t) return t;
+  if(!/[\u0600-\u06FF]/.test(t)) return t;        /* إنجليزي أصلًا: زي ما هو */
+  var k=dkey(t);
+  if(DEPT_EN[k]) return DEPT_EN[k];
+  try{ var d=dictEN(t); if(d) return d; }catch(e){}
+  return t;
+}
 
 var EN_WD={}, EN_PHR={}, EN_NP={};
 (function(){
@@ -12990,7 +13009,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k156';
+var BUILD='20261224k157';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -14987,6 +15006,7 @@ function sldTable(ser,en){
     g.forEach(function(c){ depts[c.dept||'']=1; tfs[String(c.tf||'')]=1; });
     var dk=Object.keys(depts), tk=Object.keys(tfs).filter(function(t){ return t; });
     var dept=(dk.length>1)?(en?'Mixed':'أقسام مختلفة'):(dk[0]||'—');
+    if(en && dk.length<=1) dept=deptEn(dept);
     var tf=(tk.length>1)?tk.sort().map(function(t){ return t+' '+(g.filter(function(c){ return String(c.tf||'')===t; }).length); }).join(' · '):(tk[0]||'—');
     var t=new Date(String(f.d).replace(' ','T'));
     var day=isNaN(t.getTime())?String(f.d):(t.getDate()+' '+sldMName(tfslKey(t.getFullYear(),t.getMonth()+1),en));
