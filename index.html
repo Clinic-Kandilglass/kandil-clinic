@@ -3047,8 +3047,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261224k154"></script>
-<script src="cloud.js?v=20261224k154"></script>
+<script src="medterms.js?v=20261224k155"></script>
+<script src="cloud.js?v=20261224k155"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4951,7 +4951,19 @@ async function lpFlush(){
     try{
       var res=await Cloud.saveLeavePeriods(id,list);
       if(res && res.unsupported) return;   /* no table yet: the list stays queued, so it goes up once the table is there */
-      DB.lp=DB.lp||{}; DB.lp[id]=list; delete DB.lpPend[id]; save();
+      DB.lp=DB.lp||{}; DB.lp[id]=list;
+      /* لو الصفوف لسه حية في السحابة بعد الحذف، الحالة تفضل في الطابور (عشان السحب ما يرجّعش
+         الفترات القديمة) والموضوع يتكتب في صفحة التشخيص بدل ما يفضل ساكت */
+      if(res && res.stuck){
+        DB.lpStuck=DB.lpStuck||{};
+        var _st=DB.lpStuck[id]||{since:new Date().toISOString(), tries:0};
+        _st.tries=(Number(_st.tries)||0)+1; _st.at=new Date().toISOString(); _st.n=Number(res.stuck)||0;
+        DB.lpStuck[id]=_st;
+      } else {
+        if(DB.lpStuck && DB.lpStuck[id]) delete DB.lpStuck[id];
+        delete DB.lpPend[id];
+      }
+      save();
     }catch(e){ return; }
   }
 }
@@ -12988,7 +13000,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k154';
+var BUILD='20261224k155';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -14154,6 +14166,11 @@ async function diagRun(btn){
       }catch(e){ line('قراءة المحذوف فشلت: '+((e&&(e.message||e.raw))||'خطأ')); }
     }
     line('على الجهاز: '+(DB.i||[]).length+' إصابة · '+(DB.p||[]).length+' مريض');
+    try{
+      var _lk=Object.keys(DB.lpStuck||{});
+      if(_lk.length) line('فترات إجازة الحذف بتاعها مش واصل للسحابة: '+_lk.length+' حالة (آخر محاولة '+String((DB.lpStuck[_lk[0]]||{}).at||'').replace('T',' ').slice(0,16)+') — الصلاحية على جدول فترات الإجازة');
+      else line('فترات إجازة: الحذف بيوصل للسحابة');
+    }catch(e){}
     try{
       var pend=tombstones().filter(function(id){ return String(id).indexOf('k:')!==0; });
       var _tr=tombTries();

@@ -349,7 +349,17 @@ window.Cloud=(function(){
       await api('/rest/v1/clinic_leave_period?id=eq.'+encodeURIComponent(gone[j]),{method:'PATCH',
         headers:{'Prefer':'return=minimal'},body:JSON.stringify({deleted_at:new Date().toISOString()})});
     }
-    return {saved:list.length, removed:gone.length};
+    /* قراءة تأكيد واحدة بعد الحذف (قراءة بس، مفيش كتابة): الحذف ناعم، والصلاحية ممكن ترفضه في صمت.
+       الـ PATCH بـ return=minimal مش بيقول حصل إيه، فالصف كان يفضل حي في السحابة ويرجع في أول سحب. */
+    var stuck=0;
+    if(gone.length){
+      try{
+        var after=await api('/rest/v1/clinic_leave_period?select=id&case_id=eq.'+encodeURIComponent(caseId)+'&deleted_at=is.null',{cache:'no-store'});
+        var live={}; (after||[]).forEach(function(o2){ live[o2.id]=1; });
+        stuck=gone.filter(function(id){ return live[id]; }).length;
+      }catch(e){ stuck=0; }   /* القراءة نفسها فشلت: مش دليل على إن الحذف وصل، ومش دليل على العكس */
+    }
+    return {saved:list.length, removed:gone.length, stuck:stuck};
   }
 
   function wall(s){                       // "YYYY-MM-DD HH:MM" -> "YYYY-MM-DDTHH:MM:SS", no zone, no shifting
@@ -376,11 +386,13 @@ window.Cloud=(function(){
       import_batch: batch||null
     };
     if(!noProcCol()) o.proc_note = (r[14]==null||String(r[14]).trim()==='')?null:String(r[14]);
-    if(hospCols()){
-      o.hospital_diagnosis = (r[16]==null||String(r[16]).trim()==='')?null:String(r[16]);
-      o.hospital_procedure = (r[17]==null||String(r[17]).trim()==='')?null:String(r[17]);
-      o.absence_start = (r[18]==null||String(r[18]).trim()==='')?null:String(r[18]);
-    }
+    /* التلاتة بيتنفذوا دايمًا، والقيمة الفاضية بتتبعت null عشان تمسح اللي في السحابة — زي proc_note
+       بالظبط. قبل كده كانوا جوه شرط hospCols(): لو الاستطلاع فشل أو الجلسة قالت «العمود مش موجود»،
+       الحقل كان بيتشال من الرفع في صمت والسحابة تفضل شايلة القيمة القديمة، فالسحب يرجعها.
+       ولو العمود مش موجود فعلًا، dropRefused بتشيلهم وتبعت الصف تاني من غيرهم. */
+    o.hospital_diagnosis = (r[16]==null||String(r[16]).trim()==='')?null:String(r[16]);
+    o.hospital_procedure = (r[17]==null||String(r[17]).trim()==='')?null:String(r[17]);
+    o.absence_start = (r[18]==null||String(r[18]).trim()==='')?null:String(r[18]);
     if(seriousCols()){
       o.serious_override = (r[23]==='1'||r[23]==='0')?String(r[23]):null;
       o.serious_note = (r[24]==null||String(r[24]).trim()==='')?null:String(r[24]);
