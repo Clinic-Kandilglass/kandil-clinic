@@ -3048,8 +3048,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261224k161"></script>
-<script src="cloud.js?v=20261224k161"></script>
+<script src="medterms.js?v=20261224k162"></script>
+<script src="cloud.js?v=20261224k162"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4435,13 +4435,25 @@ async function runSync(){
          never more often than once every FULL_GAP, so a push that keeps failing cannot turn into a
          download loop. */
       var _pushv=null; try{ _pushv=localStorage.getItem(PUSHV_KEY); }catch(e){}
-      var _needPush=(PUSH_DIRTY || _pushv!=='2' || Object.keys(DB.pend||{}).length>0);
+      /* أول مزامنة بعد أي نسخة جديدة بتعمل سحب كامل مرة واحدة: السحب التدريجي بيسأل عن الصفوف
+         اللي اتعدلت بعد آخر بصمة، فجهاز فاتته قيمة اتشالت على جهاز تاني (وقت تعديلها أقدم من
+         بصمته) ما كانش هيشوفها أبداً. مرة واحدة لكل نسخة على كل جهاز، وبعدها الفروق زي العادي. */
+      var _recon=false; try{ _recon=(localStorage.getItem('kandil_recon_v')!==BUILD); }catch(e){}
+      var _needPush=(PUSH_DIRTY || _pushv!=='2' || Object.keys(DB.pend||{}).length>0 || _recon);
       if(_needPush && _fullAt && Date.now()-_fullAt<FULL_GAP){
         _needPush=false;
         try{ setTimeout(function(){ scheduleSync(300); }, Math.max(1500,FULL_GAP-(Date.now()-_fullAt)+200)); }catch(e){}
       }
       if(_needPush) _fullAt=Date.now();
       var pr0=await pullCloud({since:_needPush?null:pullSince()});
+      if(_recon && pr0 && pr0.rows && pr0.rows.length){
+        /* السحب الكامل بيدمج كل صف مع نسخة السحابة، فالقيمة اللي اتشالت على جهاز تاني بتوصل هنا */
+        applyCloudRows(pr0.rows,true,pr0.deleted);
+        pullSinceSet(pr0.rows);
+        _lastPullSig=pullSig(pr0.rows,pr0.deleted);
+        try{ localStorage.setItem('kandil_recon_v',BUILD); }catch(e){}
+      } else {
+      if(_recon){ try{ localStorage.setItem('kandil_recon_v',BUILD); }catch(e){} }   /* مفيش صفوف تتظبط */
       /* a pull identical to the one already applied changes nothing: no merge, no write of the
          whole database, no redraw of the list and the report. The local row count is part of the
          signature, so a device that lost its copy still goes through the merge and gets it back. */
@@ -4459,6 +4471,7 @@ async function runSync(){
           }
         }
         if((pr0.deleted||[]).length){ dropDeleted(pr0.deleted); }
+      }
       }
     }catch(e){}
     var d=(_needPush && pr0 && pr0.rows)
@@ -13167,7 +13180,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k161';
+var BUILD='20261224k162';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
