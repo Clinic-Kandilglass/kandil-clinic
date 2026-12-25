@@ -957,8 +957,12 @@ window.Cloud=(function(){
     if(/\bproc_note\b/i.test(m)){ try{ localStorage.setItem('kandil_no_proc_col','1'); }catch(e){} delete o.proc_note; dropped=true; }
     return dropped;
   }
-  async function pushUpdates(rows, onProgress){
-    var done=0, failed=[], lastErr='';
+  /* atOf(id) بيرجّع وقت التعديل على الجهاز. الرفع بقى مشروط بالوقت: السحابة بتقبل الصف لو آخر
+     تعديل عندها أقدم من الوقت ده (&updated_at=lt.<time>)، فالأحدث هو اللي بيكسب. الصفوف اللي
+     السحابة رفضتها لأن نسختها أحدث بترجع في conflicts، واللي بيستدعي بيقرر: يا نعيد الرفع لأن
+     تعديلنا أحدث، يا ناخد نسخة السحابة. */
+  async function pushUpdates(rows, onProgress, atOf){
+    var done=0, failed=[], conflicts=[], doneRows=[], lastErr='';
     /* with a session in hand, ask which columns the table really has before writing: a probe that
        ran before the sign-in used to answer «no» and the hospital facts were never sent up */
     try{
@@ -970,23 +974,27 @@ window.Cloud=(function(){
       var r=rows[i], id=r[13];
       if(!id){ failed.push(r); continue; }
       var o=toRow(r,null); delete o.id; delete o.import_batch;
-      var ok=false;
+      var ok=false, rowErr='';
+      var at=(atOf?String(atOf(id)||''):'');
+      /* شرط الوقت: الصف بيتكتب بس لو نسخة السحابة أقدم من تعديلنا. من غير وقت (at فاضي)
+         الرفع زي الأول، وده بيستعمل في إعادة المحاولة بعد ما نتأكد إن تعديلنا هو الأحدث. */
+      var q='/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id)+(at?('&updated_at=lt.'+encodeURIComponent(at)):'');
       try{
         /* the row itself comes back, so "the server changed nothing" can be told apart from
            "the server changed it": a PATCH that matches no row answers 204 all the same */
-        var back=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),
+        var back=await api(q,
           {method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify(o)});
         ok=Array.isArray(back)&&back.length>0;
       }catch(e){
-        ok=false; if(e) lastErr=String(e.raw||e.message||e);
+        ok=false; rowErr=String((e&&(e.raw||e.message))||e||''); if(rowErr) lastErr=rowErr;
         /* one column the server does not know must not cost the whole update */
         if(missingColumn(e) && dropRefused(o,lastErr)){
           try{
-            var back2=await api('/rest/v1/clinic_case?id=eq.'+encodeURIComponent(id),
+            var back2=await api(q,
               {method:'PATCH',headers:{'Prefer':'return=representation'},body:JSON.stringify(o)});
             ok=Array.isArray(back2)&&back2.length>0;
-            if(ok) lastErr='';
-          }catch(e3){ lastErr=String(e3.raw||e3.message||e3); }
+            if(ok){ lastErr=''; rowErr=''; }
+          }catch(e3){ rowErr=String((e3&&(e3.raw||e3.message))||e3||''); lastErr=rowErr; }
         }
       }
       if(!ok){
@@ -1000,10 +1008,12 @@ window.Cloud=(function(){
           }
         }catch(e2){}
       }
-      if(ok) done++; else failed.push(r);
-      if(onProgress) onProgress(done+failed.length, rows.length);
+      if(ok){ done++; doneRows.push(r); }
+      else if(!rowErr && at) conflicts.push(r);   /* السحابة عندها نسخة أحدث: قرار بالوقت */
+      else failed.push(r);
+      if(onProgress) onProgress(done+failed.length+conflicts.length, rows.length);
     }
-    return {updated:done, failed:failed, error:lastErr};
+    return {updated:done, failed:failed, conflicts:conflicts, doneRows:doneRows, error:lastErr};
   }
   /* soft delete: the row stays in the cloud with deleted_at set, so a wrong tap can be undone.
      Every read already asks for deleted_at=is.null, so it disappears from the app at once. */

@@ -3048,8 +3048,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261224k160"></script>
-<script src="cloud.js?v=20261224k160"></script>
+<script src="medterms.js?v=20261224k161"></script>
+<script src="cloud.js?v=20261224k161"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -3102,6 +3102,14 @@ function load(){
    change and must not set this. */
 var PUSH_DIRTY=false, _cloudWrite=0, PUSHV_KEY='kandil_pushv_v1';
 function pushDirtySet(on){ PUSH_DIRTY=!!on; try{ if(on) localStorage.setItem('kandil_dirty_v1','1'); else localStorage.removeItem('kandil_dirty_v1'); }catch(e){} }
+/* ---------- التعديلات اللي على الجهاز ده ولسه ما اترفعتش ----------
+   لكل صف عدّله المستخدم هنا: وقت التعديل بتوقيت الجهاز. اللي بيترفع للسحابة هو الصفوف دي بس،
+   مش أي صف شكله مختلف عن السحابة — عشان حفظ حالة ما يبقاش سبب لرفع حالات تانية فوق السحابة.
+   والوقت هو الحكم: السحابة بتقبل الصف لو آخر تعديل عندها أقدم من الوقت ده (updated_at < وقتنا). */
+function pendMark(id,at){ if(!id) return; DB.pend=DB.pend||{}; DB.pend[id]={at:String(at||new Date().toISOString())}; }
+function pendHas(id){ return !!(id && DB.pend && DB.pend[id]); }
+function pendAt(id){ try{ return (DB.pend && DB.pend[id] && DB.pend[id].at)||''; }catch(e){ return ''; } }
+function pendDrop(id){ if(id && DB.pend && DB.pend[id]) delete DB.pend[id]; }
 try{ PUSH_DIRTY=(localStorage.getItem('kandil_dirty_v1')==='1'); }catch(e){}
 function cloudSave(){ _cloudWrite++; try{ save(); }finally{ _cloudWrite--; } }
 /* ---------- what gets written, and when ----------
@@ -3114,7 +3122,7 @@ function cloudSave(){ _cloudWrite++; try{ save(); }finally{ _cloudWrite--; } }
    nothing is left unwritten. */
 var AUX_KEY='clinic_db_aux_v1', SAVE_GAP=250;
 var _lastWrite={main:null, aux:null}, _saveT=null, _savePending=false;
-var AUX_FIELDS=['emps','en','lp','tombAt','seen','reconArch','exclPend','sub','_v','mt'];
+var AUX_FIELDS=['emps','en','lp','tombAt','seen','reconArch','exclPend','pend','sub','_v','mt'];
 function dbParts(){
   var main={p:DB.p||[], i:DB.i||[]};
   var aux={};
@@ -4427,7 +4435,7 @@ async function runSync(){
          never more often than once every FULL_GAP, so a push that keeps failing cannot turn into a
          download loop. */
       var _pushv=null; try{ _pushv=localStorage.getItem(PUSHV_KEY); }catch(e){}
-      var _needPush=(PUSH_DIRTY || _pushv!=='2');
+      var _needPush=(PUSH_DIRTY || _pushv!=='2' || Object.keys(DB.pend||{}).length>0);
       if(_needPush && _fullAt && Date.now()-_fullAt<FULL_GAP){
         _needPush=false;
         try{ setTimeout(function(){ scheduleSync(300); }, Math.max(1500,FULL_GAP-(Date.now()-_fullAt)+200)); }catch(e){}
@@ -4496,16 +4504,51 @@ async function runSync(){
       }
       save();
     }
-    if(d.changed && d.changed.length){
+    /* ---- رفع التعديلات ----
+       اللي بيترفع هو الصفوف اللي المستخدم عدّلها على الجهاز ده بس (DB.pend). صف اتحفظ على جهاز
+       تاني، أو تصحيح تلقائي زي tfLeaveHeal، مش سبب لرفع صف تاني فوق السحابة.
+       وكل صف بيطلع بشرط وقت: السحابة بتقبله بس لو آخر تعديل عندها أقدم من وقت تعديله هنا
+       (updated_at < وقت التعديل)، فالأحدث هو اللي بيكسب، واللي بيخسر بياخد نسخة السحابة. */
+    var _pushRows=(d.changed||[]).filter(function(r){ return r && r[13] && pendHas(r[13]); });
+    if(_pushRows.length){
       /* never hand the cloud a whole register in one go: if the comparison itself is wrong, that
          is 2000 rows overwritten before anyone notices. A mass "edit" is refused and said out loud. */
       var massLimit=Math.max(60, Math.round(((DB.i||[]).length+(DB.p||[]).length)*0.5));
-      if(d.changed.length>massLimit){
-        TR.err='refused '+d.changed.length+' changed rows (limit '+massLimit+')';
-        syncFlag('مش هرفع '+d.changed.length+' تعديل مرة واحدة — الرقم ده كبير قوي وفيه حاجة غلط في المقارنة. مفيش حاجة اتغيرت في السحابة. ابعتلي سكرين «تشخيص».',true);
+      if(_pushRows.length>massLimit){
+        TR.err='refused '+_pushRows.length+' changed rows (limit '+massLimit+')';
+        syncFlag('مش هرفع '+_pushRows.length+' تعديل مرة واحدة — الرقم ده كبير قوي وفيه حاجة غلط في المقارنة. مفيش حاجة اتغيرت في السحابة. ابعتلي سكرين «تشخيص».',true);
       } else {
-        var pu=await Cloud.pushUpdates(d.changed);
+        var pu=await Cloud.pushUpdates(_pushRows, null, pendAt);
         TR.upd=(pu&&pu.updated)||0;
+        var _went={}; ((pu&&pu.doneRows)||[]).forEach(function(r){ if(r&&r[13]) _went[r[13]]=1; });
+        _pushRows.forEach(function(r){
+          if(!r || !r[13] || !_went[r[13]]) return;
+          pendDrop(r[13]);
+          try{ DB.seen=DB.seen||{}; DB.seen[r[13]]=recSig(Cloud.toRecord(Cloud.toRow(r))); }catch(e){}
+          if(DB.exclPend && DB.exclPend[r[13]]) delete DB.exclPend[r[13]];
+        });
+        /* تعارض: جهاز تاني عدّل نفس الحالة بعدنا. الوقت هو الحكم: الأحدث يكسب */
+        if(pu && pu.conflicts && pu.conflicts.length){
+          var _won=0, _lost=0;
+          for(var ci=0; ci<pu.conflicts.length; ci++){
+            var cr=pu.conflicts[ci]; if(!cr||!cr[13]) continue;
+            var cloudRow=null;
+            try{ cloudRow=await Cloud.caseById(cr[13]); }catch(e){ cloudRow=null; }
+            if(!cloudRow){ pendDrop(cr[13]); continue; }
+            var mine=String(pendAt(cr[13])||''), theirs=String(cloudRow.updated_at||'');
+            if(mine && theirs && mine>theirs){
+              var r2=await Cloud.pushUpdates([cr], null, null);   /* تعديلنا هو الأحدث */
+              if(r2 && r2.updated){ pendDrop(cr[13]); _won++; }
+              else _pushFail=true;
+            } else {
+              adoptCloud(cr[13], Cloud.toRecord(cloudRow));
+              pendDrop(cr[13]);
+              _lost++;
+            }
+          }
+          if(_won||_lost) diagSync('', 'تعارض على نفس الحالة: '+(_won?(_won+' تعديلنا كان الأحدث'):'')+(_won&&_lost?' · ':'')+(_lost?(_lost+' نسخة السحابة كانت الأحدث واتاخدت'):''));
+          save();
+        }
         if(pu && pu.failed && pu.failed.length){ _pushFail=true;
           /* a change the cloud did not confirm stays queued: the next sync offers it again, and he
              is told instead of seeing a counter that says everything went up */
@@ -4517,23 +4560,24 @@ async function runSync(){
           try{ syncFlag(pu.failed.length+' تعديل ما وصلش للسحابة'+(_code?(' ('+_code+')'):'')+' — هيفضل يحاول'); }catch(e){}
           diagSync(pu.failed.length+' تعديل', _why || 'من غير رسالة من السحابة');
         } else {
-          /* only the rows that just went up lose their pending mark. Clearing the whole map is what
-             let a later pull stamp the cloud's old exclusion back on a case he had just returned
-             to the report: the mark is what holds his answer in place until the cloud confirms it. */
-          try{
-            (d.changed||[]).forEach(function(r){ if(r && r[13] && DB.exclPend && DB.exclPend[r[13]]) delete DB.exclPend[r[13]]; });
-          }catch(e){}
           diagSync('');
         }
         save();
       }
     }
+    /* صفوف اتشالت من الجهاز وتعديلها لسه في الطابور: مفيش حاجة تترفع */
+    try{
+      if(DB.pend){
+        var _live={}; (DB.i||[]).concat(DB.p||[]).forEach(function(r){ if(r&&r[13]) _live[r[13]]=1; });
+        Object.keys(DB.pend).forEach(function(k){ if(!_live[k]) delete DB.pend[k]; });
+      }
+    }catch(e){}
     try{ await lpFlush(); }catch(e){}      /* periods go up after the case row they belong to exists */
     OFFLINE=false;
     if(UNDATED && UNDATED.length) undatedFlag();
     else if(!TR.err){ syncFlag(''); syncFlag2(delStuckMsg()||''); }
     syncTrace(TR);
-    if(_needPush && !_pushFail && !TR.err){
+    if(_needPush && !_pushFail && !TR.err && !Object.keys(DB.pend||{}).length){
       /* everything this device held has been confirmed by the cloud: the next sync is a small
          incremental read again */
       pushDirtySet(false);
@@ -6535,6 +6579,7 @@ async function saveCaseEdits(){
   /* تصنيف اختاره بإيده جواب نهائي: الحالة مش مستنية حاجة من المستشفى */
   if(CS.tfPick && CS.tfPick!=='auto') r[20]='';
   lpSet(r[13], list);
+  pendMark(r[13]);
   save();
   try{ await lpFlush(); }catch(e){}      /* ids come back before another save can insert again */
   translateTermsSoon([r[6],r[16],r[17]]);
@@ -8368,7 +8413,7 @@ function toggleExclRow(r){
   if(on){ r[15]=''; if(DB.excl && r[13]) delete DB.excl[r[13]]; }
   else if(window.Cloud && Cloud.exclCol && Cloud.exclCol()){ r[15]='1'; }
   else { DB.excl=DB.excl||{}; if(r[13]) DB.excl[r[13]]=1; r[15]=''; }
-  if(r[13]){ DB.exclPend=DB.exclPend||{}; DB.exclPend[r[13]]=Date.now(); }
+  if(r[13]){ DB.exclPend=DB.exclPend||{}; DB.exclPend[r[13]]=Date.now(); pendMark(r[13]); }
   save(); renderList(); renderReports(); dashRender(true); updateCount();
   if(!on && window.Cloud && Cloud.exclCol && !Cloud.exclCol())
     toast('اتشالت من التقرير — محفوظة على الجهاز ده لحد ما خانة الاستثناء تتضاف في السحابة');
@@ -13122,7 +13167,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k160';
+var BUILD='20261224k161';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -13193,31 +13238,55 @@ function seenSet(a){ try{ localStorage.setItem(SEEN_KEY,JSON.stringify((a||[]).s
 function seenMap(){ var m={}, a=seenAll(); for(var i=0;i<a.length;i++) m[a[i]]=1; return m; }
 /* an incremental pull is a slice, not the register: it is merged row by row and never used to prove
    that anything is gone */
+/* الخانات اللي ممكن تكون أعمدة لسه مش موجودة في السحابة: القيمة الفاضية الجاية منها معناها
+   «السحابة مش شايفة الخانة»، مش «اتمسحت». الباقي كله: الفاضي قيمة عادية بتمسح. */
+function cloudColLive(j){
+  try{
+    if(j===15) return !!(window.Cloud && Cloud.exclCol && Cloud.exclCol());
+    if(j===16||j===17||j===18) return !!(window.Cloud && Cloud.hospCols && Cloud.hospCols());
+    if(j===20) return !!(window.Cloud && Cloud.pendingCol && Cloud.pendingCol());
+    if(j===21||j===22) return !!(window.Cloud && Cloud.disabCols && Cloud.disabCols());
+    if(j===23||j===24) return !!(window.Cloud && Cloud.seriousCols && Cloud.seriousCols());
+  }catch(e){}
+  return true;
+}
+/* نسخة السحابة بتحل محل نسخة الجهاز بالكامل، والفاضي بيمسح زي أي قيمة — إلا خانة عمودها مش
+   موجود في السحابة، دي بتتساب. */
+function adoptCloud(id, rec){
+  if(!id || !rec) return false;
+  var box=(rec[5]==='ادعاء اصابة عمل')?DB.i:DB.p;
+  for(var i=0;i<box.length;i++){
+    var r=box[i]; if(!r || String(r[13])!==String(id)) continue;
+    for(var j=0;j<25;j++){
+      if(rec[j]===undefined) continue;
+      if(!cloudColLive(j) && String(rec[j]==null?'':rec[j]).trim()==='') continue;
+      r[j]=rec[j];
+    }
+    return true;
+  }
+  return false;
+}
+/* الدمج: السحابة هي الأصل. الاستثناء الوحيد صف عليه تعديل محلي لسه ما اترفعش (DB.pend) — ده بيفضل
+   زي ما هو لحد ما يترفع، أو يخسر لو تعديل السحابة أحدث منه بالوقت. */
 function applyChangedRows(recs){
-  var added=0, upd=0;
+  var added=0, upd=0, kept=0;
   (recs||[]).forEach(function(rec){
     if(!rec||!rec[13]) return;
     var box=(rec[5]==='ادعاء اصابة عمل')?DB.i:DB.p;
     var cur=null;
     for(var i=0;i<box.length;i++){ if(box[i] && box[i][13]===rec[13]){ cur=box[i]; break; } }
     if(cur){
-      /* slots 0..24: the hospital facts, the disability and the «حادث جسيم» choice live past 18
-         and were never coming down, so a second device never saw them */
-      for(var j=0;j<25;j++){
-        if(rec[j]===undefined || rec[j]===null) continue;
-        /* slot 15 is «استثناء من التقرير». A toggle he just made here is still waiting to go up,
-           and the row coming down still carries the old answer: copying it would undo his press
-           before the upload ever happens. His value stands until the cloud agrees with it. */
-        if(j===15 && DB.exclPend && DB.exclPend[rec[13]]) continue;
-        /* a blank from the cloud never wipes a value this device already holds: the upload of a
-           value he just typed may not have landed yet, and copying the older blank over it made
-           the case look as if it had been saved empty */
-        if((j===16||j===17||j===18||j===21||j===22||j===23||j===24) && String(rec[j]).trim()==='' && String(cur[j]==null?'':cur[j]).trim()!=='') continue;
-        cur[j]=rec[j];
-      }
-      upd++;
+      if(!pendHas(rec[13])){
+        for(var j=0;j<25;j++){
+          if(rec[j]===undefined) continue;
+          if(!cloudColLive(j) && String(rec[j]==null?'':rec[j]).trim()==='') continue;
+          cur[j]=rec[j];
+        }
+        upd++;
+      } else kept++;
+      try{ DB.seen=DB.seen||{}; DB.seen[rec[13]]=recSig(rec); }catch(e){}
     }
-    else { box.unshift(rec); added++; }
+    else { box.unshift(rec); added++; try{ DB.seen=DB.seen||{}; DB.seen[rec[13]]=recSig(rec); }catch(e){} }
   });
   if(added||upd){
     cloudSave();
@@ -13226,7 +13295,7 @@ function applyChangedRows(recs){
     try{ tfLeaveHeal(); }catch(e){}
     try{ rebuildEmps(); renderList(); renderReports(); homeFill(); }catch(e){}
   }
-  return {added:added, upd:upd};
+  return {added:added, upd:upd, kept:kept};
 }
 /* the one way the app takes records down from the cloud */
 async function takeCloud(){
@@ -14154,11 +14223,9 @@ function mergeCloud(cloudRecs){
       /* the device copy of a cloud row: the normal state after every upload, not a cleanup */
       var _cs=recSig(base[id]);
       if(!sameContent(r,base[id])){
-        var _prev=seen[id];
-        /* the cloud moved since this device last saw it: the other device's change wins, and the
-           local copy takes the cloud's values instead of pushing its older ones back */
-        if(_prev && _prev!==_cs){ /* adopt the cloud */ }
-        else edits[id]=r;
+        /* بس التعديل اللي المستخدم عمله هنا ولسه ما اترفعش هو اللي بيعلى على السحابة. أي فرق
+           تاني (نسخة قديمة، أو تصحيح تلقائي) بيتشال والسحابة هي اللي تكسب. */
+        if(pendHas(id)) edits[id]=r;
       } else same++;
       seen[id]=_cs;
       return;
@@ -14172,7 +14239,8 @@ function mergeCloud(cloudRecs){
       return;
     }
     if(cand.length===1){
-      r[13]=cand[0]; edits[cand[0]]=r; adopted++;   // same case, edited here
+      if(!pendHas(r[13])){ dropped++; return; }     // the cloud already holds this case, nothing edited here
+      r[13]=cand[0]; edits[cand[0]]=r; adopted++;   // same case, edited here and not uploaded yet
       return;
     }
     localOnly.push(r);                  // matches nothing: genuinely unknown
@@ -14288,6 +14356,7 @@ async function diagRun(btn){
       }catch(e){ line('قراءة المحذوف فشلت: '+((e&&(e.message||e.raw))||'خطأ')); }
     }
     line('على الجهاز: '+(DB.i||[]).length+' إصابة · '+(DB.p||[]).length+' مريض');
+    try{ line('تعديلات مستنية الرفع من الجهاز ده: '+Object.keys(DB.pend||{}).length); }catch(e){}
     try{
       var _lk=Object.keys(DB.lpStuck||{});
       if(_lk.length) line('فترات إجازة الحذف بتاعها مش واصل للسحابة: '+_lk.length+' حالة (آخر محاولة '+String((DB.lpStuck[_lk[0]]||{}).at||'').replace('T',' ').slice(0,16)+') — الصلاحية على جدول فترات الإجازة');
@@ -14543,9 +14612,11 @@ async function clPushUpdates(){
   _clBusy=true;
   try{
     var d=await Cloud.diff(DB);
-    if(!d.changed.length){ out.textContent='مفيش تعديلات تترفع.'; return; }
-    if(!confirm('هترفع تعديلات '+d.changed.length+' حالة للسحابة. الحالات التانية مش هتتأثر. نكمل؟')) return;
-    var m=await Cloud.pushUpdates(d.changed, function(a,b){ out.textContent='بيرفع تعديل '+a+' من '+b+' ...'; });
+    var rows=(d.changed||[]).filter(function(r){ return r && r[13] && pendHas(r[13]); });
+    if(!rows.length){ out.textContent='مفيش تعديلات من الجهاز ده مستنية الرفع.'; return; }
+    if(!confirm('هترفع تعديلات '+rows.length+' حالة للسحابة. الحالات التانية مش هتتأثر. نكمل؟')) return;
+    var m=await Cloud.pushUpdates(rows, function(a,b){ out.textContent='بيرفع تعديل '+a+' من '+b+' ...'; }, pendAt);
+    (m.doneRows||[]).forEach(function(r){ if(r&&r[13]) pendDrop(r[13]); });
     var d2=await Cloud.diff(DB);
     out.innerHTML='تم ✓ اترفع <b>'+m.updated+'</b> تعديل. مطابق دلوقتي <b>'+d2.same+'</b>'+
       (d2.changed.length?' • فاضل '+d2.changed.length:'')+'.';
