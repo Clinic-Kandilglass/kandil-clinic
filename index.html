@@ -2506,6 +2506,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
       <div><label>المصنع</label><select id="f-fac"></select></div>
     </div>
     <label>التاريخ والساعة</label><span id="f-dt-slot"></span>
+    <div id="prevvis" class="hide"></div>
     <div class="row">
       <div><label>نوع الحالة</label><select id="f-ct" onchange="toggleInj()"></select></div>
       <div id="tfwrap" class="hide"><label>تصنيف TF</label><select id="f-tf"></select><div class="muted" id="tfhint" style="margin-top:4px"></div><div style="margin-top:8px;display:flex;align-items:center;gap:8px"><input type="checkbox" id="f-ref" style="width:auto;margin:0" onchange="refToggle()"> <span>تحويل للمستشفى</span></div><div class="muted" id="f-refhint" style="display:none;font-size:11px;line-height:1.35;margin-top:3px">هتفضل معلقة لحد ما تكتب تشخيص المستشفى أو إجراؤه — وبعدها TF2، أو TF1 لو خد إجازة.</div></div>
@@ -3047,8 +3048,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261224k159"></script>
-<script src="cloud.js?v=20261224k159"></script>
+<script src="medterms.js?v=20261224k160"></script>
+<script src="cloud.js?v=20261224k160"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4216,6 +4217,7 @@ function fillFromEmp(e, force){
      be wiped because the code changed afterwards */
   autoFill={name:'', mgr:didMgr?String(e[2]||''):'', phone:didPh?String(e[4]||'').trim():''};
   if(hint) hint.innerHTML='<span style="color:#2e7d32">✓ '+esc(e[1]||'')+' <span class="muted">'+esc(String(e[0]||''))+(dp?(' · '+esc(dp)):'')+'</span></span>';
+  try{ pvSoon(); }catch(e){}
 }
 function pick(i){ const e=sugItems[i]; hideCodeBox(); nameIn.value=e[1]; fillFromEmp(e,true); sugbox.style.display='none'; }
 var _sugT=null;
@@ -4282,6 +4284,7 @@ function fillPerson(e){
   var ph=document.getElementById('f-phone'); if(ph) ph.value=String(e[4]||'').trim();
   autoFill={name:e[1]||'', mgr:e[2]||'', phone:String(e[4]||'').trim()};
   hint.innerHTML='<span style="color:#2e7d32">✓ '+(e[1]||'')+' <span class="muted">'+e[0]+'</span></span>';
+  try{ pvSoon(); }catch(e){}
 }
 function pickCode(i){
   var code=codeSug[i]; if(!code) return;
@@ -5011,6 +5014,99 @@ function toggleContractor(){
     if(dept){ dept.disabled=false; if(nrm(String(dept.value||''))===CONTRACTOR) dept.value=''; }
   }
 }
+/* ---------- زيارات المريض السابقة في آخر ١٥ يوم ----------
+   بيتقري من البيانات المحلية بس: مفيش أي نداء سحابة، ومفيش أي حساب أو عدّاد أو تقرير بيتغيّر.
+   الـ١٥ يوم بتتحسب من تاريخ الزيارة الجديدة اللي في الخانة (مش تاريخ النهاردة) لحد الزيارة
+   السابقة، فاللي بيسجل زيارة بتاريخ قديم بتتحسب صح. الملحوظة بتظهر بعد ما يختار المريض،
+   ومحتاجة تأكيد قبل الحفظ. مفيش زيارة في المدة: الخانة بتفضل مخفية والشاشة زي ما هي بالظبط.
+   سجل إصابات العمل مالوش دعوة بالموضوع ده، فمفيش ملحوظة لما نوع الحالة يكون إصابة. */
+var PV_DAYS=15, PVOK=false, PVSHOW=false, PVSIG='', _pvIx=null, _pvIxKey='', _pvT=null;
+function pvIndex(){
+  var rows=(DB&&DB.p)||[];
+  var key=rows.length+'|'+(typeof _dbv==='undefined'?0:_dbv);
+  if(_pvIx && _pvIxKey===key) return _pvIx;
+  _pvIx=buildCodedIndex(rows); _pvIxKey=key;
+  return _pvIx;
+}
+/* نفس قاعدة السجل والتقارير في تحديد «نفس الشخص»: الكود لو موجود، وإلا الاسم — عشان الملحوظة
+   تتفق مع اللي البرنامج بيعتبره نفس المريض في أي مكان تاني */
+function pvPrev(name,code,newTs){
+  if(!name && !code) return [];
+  if(!newTs || isNaN(newTs)) return [];
+  var rows=(DB&&DB.p)||[], coded=pvIndex();
+  var mine=personKeyOf([name,code],coded), out=[];
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i]; if(!r) continue;
+    if(personKeyOf(r,coded)!==mine) continue;
+    var t=dtOf(r[4]).getTime(); if(isNaN(t)) continue;
+    var d=newTs-t;
+    if(d<0 || d>PV_DAYS*86400000) continue;
+    out.push({r:r,t:t});
+  }
+  out.sort(function(a,b){ return b.t-a.t; });
+  return out;
+}
+function pvCount(n){
+  if(n===1) return 'زيارة واحدة';
+  if(n===2) return 'زيارتين';
+  if(n>=3 && n<=10) return n+' زيارات';
+  return n+' زيارة';
+}
+function pvLine(lbl,v){
+  v=String(v==null?'':v).trim();
+  return v?('<div style="margin-top:3px"><span class="muted">'+lbl+' </span>'+esc(v)+'</div>'):'';
+}
+function pvCheck(){
+  var box=document.getElementById('prevvis'); if(!box) return;
+  var nm=String((document.getElementById('f-name')||{}).value||'').trim();
+  var cd=String((document.getElementById('f-code')||{}).value||'').trim();
+  var ct=String((document.getElementById('f-ct')||{}).value||'');
+  var raw=String((document.getElementById('f-dt')||{}).value||'');
+  function hide(){
+    if(PVSHOW || box.innerHTML){ box.innerHTML=''; box.style.display='none'; box.classList.add('hide'); }
+    PVSHOW=false; PVOK=false; PVSIG='';
+  }
+  if(!nm && !cd) return hide();
+  if(arNorm(ct).indexOf('اصاب')>-1) return hide();   /* إصابة عمل: سجل تاني، ومش موضوعنا هنا */
+  var iso=isoTimeOfDmy(raw);
+  if(!iso) return hide();
+  var newTs=dtOf(iso.replace('T',' ')).getTime();
+  var list=pvPrev(nm,cd,newTs);
+  if(!list.length) return hide();
+  var sig=nm+'|'+cd+'|'+iso;
+  if(sig!==PVSIG){ PVSIG=sig; PVOK=false; }
+  var shown=list.slice(0,5), more=list.length-shown.length;
+  var h='<div style="background:#fff8e1;border:1px solid #f0c36d;border-radius:12px;padding:12px 13px;margin:10px 0">';
+  h+='<div style="font-weight:800">زيارات سابقة في آخر '+PV_DAYS+' يوم — '+pvCount(list.length)+'</div>';
+  h+='<div class="muted" style="font-size:12px;margin-top:2px">الزيارة اللي بتسجلها دلوقتي تاريخها '+esc(dmyTimeOf(iso))+'، ودي زيارات نفس المريض اللي قبلها.</div>';
+  shown.forEach(function(x){
+    var r=x.r;
+    h+='<div style="border-top:1px solid #f0dcae;padding-top:7px;margin-top:8px">';
+    h+='<b dir="ltr" style="unicode-bidi:isolate">'+esc(fmtDay(r[4]).slice(0,10))+'</b> <span class="muted" dir="ltr" style="unicode-bidi:isolate">'+esc(fmt12(r[4]))+'</span>';
+    h+=pvLine('التشخيص:', r[6]);
+    h+=pvLine('العلاج:', r[7]);
+    h+=pvLine('الإجراء:', r[14]);
+    h+=pvLine('ملاحظات:', String(r[10]||'').trim()||String(r[24]||'').trim());
+    h+='</div>';
+  });
+  if(more>0) h+='<div class="muted" style="margin-top:8px">وفيه كمان '+pvCount(more)+' قبل كده.</div>';
+  if(PVOK) h+='<div style="margin-top:10px;color:#2e7d32;font-weight:700">✓ اتأكدت من الزيارات السابقة</div>';
+  else h+='<div style="margin-top:10px"><button type="button" class="primary" style="width:100%" onclick="pvConfirm()">تأكيد — راجعت الزيارات، كمّل التسجيل</button></div>';
+  h+='</div>';
+  box.innerHTML=h; box.classList.remove('hide'); box.style.display='block'; PVSHOW=true;
+}
+function pvConfirm(){ PVOK=true; try{ pvCheck(); }catch(e){} }
+function pvSoon(){ if(_pvT) clearTimeout(_pvT); _pvT=setTimeout(function(){ _pvT=null; try{ pvCheck(); }catch(e){} },180); }
+/* البوابة: التسجيل ما بيكملش قبل ما يتأكد إنه شاف الزيارات. لو مفيش زيارات، البوابة مفتوحة
+   والشاشة زي ما هي بالظبط. */
+function pvGate(){
+  try{ pvCheck(); }catch(e){ return false; }
+  var box=document.getElementById('prevvis');
+  if(!PVSHOW || PVOK || !box || box.style.display==='none') return false;
+  try{ box.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){}
+  toast('راجع زيارات المريض اللي قبل كده واتأكد الأول');
+  return true;
+}
 function saveVisit(force,forceCode){
   if(!canEdit('add')) return;   /* the screen is not there for this account: nothing to say about it */
   const g=id=>{ var el=document.getElementById(id); return el?(el.value||'').trim():''; };
@@ -5038,6 +5134,8 @@ function saveVisit(force,forceCode){
   rec[24]=(SEVPICK==='1')?g('f-sevnote'):'';
   rec[19]=new Date().toISOString();   /* when it was recorded, not when it happened */
   if(!rec[0]&&(!rec[1]||isCont)){ toast(isCont?'اكتب اسم العامل':'اكتب الكود أو الاسم'); return; }
+  /* زيارات نفس المريض في آخر ١٥ يوم: بتظهر قبل الحفظ، ومحتاجة تأكيد قبل ما الزيارة تتسجل */
+  if(!force && pvGate()) return;
   /* the case is for a patient, not for the doctor holding the phone: if the name in the box is
      the signed-in account's own name, say so once before anything is written */
   if(!force && rec[0] && MY_NAME && normAr(rec[0])===normAr(MY_NAME)){ askSelfName(rec[0]); return; }
@@ -5082,6 +5180,7 @@ function saveVisit(force,forceCode){
   tfManual=false; tfSuppress=true;
   document.getElementById('f-tf').value=''; var _fd=document.getElementById('f-dt'); if(_fd) _fd.value=dmyTimeOf(nowLocal());
   document.getElementById('codehint').textContent=''; hideCodeBox(); autoFill=null; toggleInj(); tfSuppress=false;
+PVOK=false; PVSHOW=false; PVSIG=''; var _pvb=document.getElementById('prevvis'); if(_pvb){ _pvb.innerHTML=''; _pvb.style.display='none'; _pvb.classList.add('hide'); }
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
@@ -13016,12 +13115,14 @@ _navReady=true;                        /* the first history entry is home: back 
    helper it needs exists — restoring it any earlier renders the list before its tools are defined */
 (function(){ var sl=document.getElementById('f-dt-slot'); if(sl) sl.innerHTML=dtField({id:'f-dt',kind:'datetime',cls:'fdt'}); })();
 var _fd0=document.getElementById('f-dt'); if(_fd0) _fd0.value=dmyTimeOf(nowLocal());
+/* الملحوظة بتتحدّث مع أي تغيير في المريض أو في تاريخ الزيارة */
+['f-name','f-code','f-dt'].forEach(function(id){ var el=document.getElementById(id); if(el){ el.addEventListener('input',pvSoon); el.addEventListener('change',pvSoon); } });
 const now=new Date(), ws0=weekStart(now), p2=n=>String(n).padStart(2,'0');
 document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k159';
+var BUILD='20261224k160';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
