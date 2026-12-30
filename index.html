@@ -3048,8 +3048,8 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </nav>
 <div class="toast" id="toast"></div>
 
-<script src="medterms.js?v=20261224k162"></script>
-<script src="cloud.js?v=20261224k162"></script>
+<script src="medterms.js?v=20261224k163"></script>
+<script src="cloud.js?v=20261224k163"></script>
 <!-- Realtime only: the official client, pinned to one version and hash-checked. If it cannot
      load (offline, CDN blocked) nothing breaks: the app falls back to asking the cloud itself. -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"
@@ -4445,7 +4445,10 @@ async function runSync(){
         try{ setTimeout(function(){ scheduleSync(300); }, Math.max(1500,FULL_GAP-(Date.now()-_fullAt)+200)); }catch(e){}
       }
       if(_needPush) _fullAt=Date.now();
-      var pr0=await pullCloud({since:_needPush?null:pullSince()});
+      /* السحب بقى تدريجي دايماً في مسار الحفظ: مفيش تنزيل للسجل كامل مع كل حفظ. السحب الكامل
+         الوحيد هو مرة واحدة بعد كل نسخة جديدة (تحت)، وده اللي بيخلّي جهاز فاتته قيمة اتشالت
+         على جهاز تاني ياخدها. */
+      var pr0=await pullCloud({since:_recon?null:pullSince()});
       if(_recon && pr0 && pr0.rows && pr0.rows.length){
         /* السحب الكامل بيدمج كل صف مع نسخة السحابة، فالقيمة اللي اتشالت على جهاز تاني بتوصل هنا */
         applyCloudRows(pr0.rows,true,pr0.deleted);
@@ -4474,9 +4477,18 @@ async function runSync(){
       }
       }
     }catch(e){}
-    var d=(_needPush && pr0 && pr0.rows)
-      ? await Cloud.diff(DB, pr0.rows)
-      : {cloud:0, missing:[], changed:[], deletedLocal:[], localOnly:[]};
+    /* مفيش diff كامل في مسار الحفظ: الصف الجديد هو اللي لسه السحابة ما أكّدتش الـid بتاعه
+       (DB.seen)، والتعديل هو اللي في الطابور (DB.pend). السحب التدريجي فوق هو اللي بيجيب الجديد
+       من بره، فمفيش داعي ننزّل السجل كله عشان نقارن بيه. */
+    var d={cloud:0, missing:[], changed:[], deletedLocal:[], localOnly:[]};
+    try{
+      var _seenIds=seenMap();
+      (DB.i||[]).concat(DB.p||[]).forEach(function(r){
+        if(!r) return;
+        if(pendHas(r[13])){ d.changed.push(r); return; }
+        if(!r[13] || (!_seenIds[r[13]] && !LAST_LIVE[r[13]] && !undelHas(r[13]))) d.missing.push(r);
+      });
+    }catch(e){}
     TR.cloud=d.cloud||0; TR.missing=(d.missing||[]).length; TR.changed=(d.changed||[]).length;
     /* a row the cloud confirmed and then stopped listing was deleted there: pushing it would
        bring it back for everyone, so it never leaves this device again */
@@ -4502,6 +4514,15 @@ async function runSync(){
       var dups=(Cloud.takeDups?Cloud.takeDups():[]);
       if(dups.length){
         var dset={}; dups.forEach(function(x){ dset[String(x)]=1; });
+        /* الـid ده السحابة عارفاه خلاص، فمش هيتعرض تاني كصف جديد كل مزامنة */
+        try{ DB.seen=DB.seen||{};
+          dups.forEach(function(x){
+            var id=String(x&&x.id?x.id:x);
+            var all=(DB.i||[]).concat(DB.p||[]), r=null;
+            for(var q=0;q<all.length;q++){ if(all[q] && String(all[q][13])===id){ r=all[q]; break; } }
+            if(r && !DB.seen[id]) DB.seen[id]=recSig(Cloud.toRecord(Cloud.toRow(r)));
+          });
+        }catch(e){}
         var dropped=0;
         /* A duplicate refusal means the cloud already has a row with this id. It does NOT mean the
            local copy is worthless: it may be the edited version of that same case. Nothing is thrown
@@ -4764,7 +4785,7 @@ function syncRetryNow(){
    almost nothing, so it is short: a case added on another device shows up in a few seconds.
    It never fires while the tab is hidden, never overlaps itself, and backs off to 6s when
    nothing has changed for a while, so a quiet app stays quiet on the wire too. */
-var LIVE_FAST=2500, LIVE_SLOW=5000;
+var LIVE_FAST=15000, LIVE_SLOW=20000;
 var _liveT=null,_liveBusy=false,_liveGap=LIVE_FAST;
 /* the last count the cloud reported, and the last time this device asked for a corrective pull
    or nudged a push: the live reader compares the cloud with itself, never with the local total */
@@ -4804,7 +4825,7 @@ async function liveTick(){
       /* this device holding more than the cloud is a push problem, not a pull one: nudge the sync
          at most once a minute, so a row the cloud keeps refusing cannot spin it */
       if(local>n && Date.now()-_livePushAt>60000){ _livePushAt=Date.now(); try{ scheduleSync(400); }catch(e){} }
-      _liveGap=Math.min(LIVE_SLOW,_liveGap+1000);   /* nothing changed: ease off, never past 5s */
+      _liveGap=Math.min(LIVE_SLOW,_liveGap+1000);   /* nothing changed: ease off, never past 20s */
     }
   }catch(e){
     /* reads stay quiet, except for a dead session: that one is worth saying out loud */
@@ -13180,7 +13201,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k162';
+var BUILD='20261224k163';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -14050,10 +14071,11 @@ async function tombFlush(){
      published. */
   var liveUpd={}, liveKnown=false;
   try{
-    if(window.Cloud && Cloud.listCases){
-      var _rows=await Cloud.listCases();
+    if(window.Cloud && Cloud.casesByIds){
+      /* بنسأل عن الـids اللي في الطابور بس: مش محتاجين ننزّل السجل كله عشان نعرف حالة حذف واحد */
+      var _rows=await Cloud.casesByIds(t);
       (_rows||[]).forEach(function(o){ if(o && o.id) liveUpd[String(o.id)]=Date.parse(o.updated_at||o.created_at||'')||0; });
-      liveKnown=true;                    /* the whole live list came back: an id missing from it is not up there */
+      liveKnown=true;
     }
   }catch(e){ liveUpd={}; liveKnown=false; }
   var tombAt=(DB&&DB.tombAt)||{};

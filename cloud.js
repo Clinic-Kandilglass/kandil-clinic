@@ -732,6 +732,19 @@ window.Cloud=(function(){
     var rows=await api('/rest/v1/clinic_case?select=id,person_name,person_code,occurred_at,deleted_at&deleted_at=not.is.null&order=deleted_at.desc&limit='+(limit||200),{cache:'no-store'});
     return rows||[];
   }
+  /* حالة صفوف بعينها بالـid: بيستخدمها طابور الحذف عشان يسأل عن اللي في الطابور بس بدل ما
+     ينزّل السجل كله. بيرجع id و updated_at و created_at فقط. */
+  async function casesByIds(ids){
+    var list=(ids||[]).map(function(x){ return String(x); }).filter(Boolean);
+    var out=[];
+    for(var i=0;i<list.length;i+=80){
+      var part=list.slice(i,i+80).map(function(id){ return '"'+id.replace(/"/g,'')+'"'; }).join(',');
+      if(!part) continue;
+      var rows=await api('/rest/v1/clinic_case?select=id,updated_at,created_at&id=in.('+encodeURIComponent(part)+')',{cache:'no-store'});
+      if(rows && rows.length) out=out.concat(rows);
+    }
+    return out;
+  }
   /* ids the cloud has marked deleted: a delete on another device has to win here too */
   async function deletedIds(){
     var rows=await api('/rest/v1/clinic_case?select=id&deleted_at=not.is.null');
@@ -1212,7 +1225,7 @@ window.Cloud=(function(){
   return {cfg:cfg, configured:configured, session:session, loadSession:loadSession,
           signIn:signIn, loginCheck:loginCheck, loginFail:loginFail, loginOk:loginOk, signOut:signOut, refresh:refresh, recheck:recheck, changePassword:changePassword,
           phoneSync:function(){ return PHONE_COL; },
-  pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, deleteUser:deleteUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, hardDelete:hardDelete, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, listCasesSince:listCasesSince, deletedSince:deletedSince, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
+  pendingCol:pendingCol, probePendingCol:probePendingCol, self:self, createUser:createUser, listUsers:listUsers, addUserRow:addUserRow, updateUser:updateUser, deleteUser:deleteUser, diff:diff, pushNew:pushNew, pushUpdates:pushUpdates, deleteRow:deleteRow, restoreRow:restoreRow, hardDelete:hardDelete, probeSoft:probeSoft, liveIds:liveIds, publishDeletion:publishDeletion, takeDups:takeDups, deletedIds:deletedIds, listDeleted:listDeleted, checkExcl:checkExcl, exclCol:exclCol, listEmployees:listEmployees, putEmployees:putEmployees, putEmployeeNames:putEmployeeNames, uuid:uuid, wipeImported:wipeImported, listCases:listCases, listCasesSince:listCasesSince, casesByIds:casesByIds, deletedSince:deletedSince, caseByCode:caseByCode, insertCases:insertCases, countCases:countCases, recentCases:recentCases, caseById:caseById,
           medTerms:medTerms,
           nameTranslations:nameTranslations, saveNameTranslations:saveNameTranslations,
           putTranslations:putTranslations, preview:preview, migrate:migrate, clearBatch:clearBatch,
