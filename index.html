@@ -8356,6 +8356,8 @@ function renderList(){
     if(ia!==ib) return ia<ib?1:-1;
     return 0;
   });
+  /* اسم ملف الـPDF بياخد المدى اللي على الشاشة: الصفوف اللي بتتطبع نفسها */
+  _regRange=pdfRowsRange(rows.slice(0,300));
   const ws=weekStart(new Date()).getTime();
   /* the header speaks the same language as the report: a case excluded from the report, or dated
      in the future, is not counted here either — the register still shows it, marked */
@@ -8726,6 +8728,9 @@ function renderPatRegister(){
   var h=document.getElementById('pat-head'); if(h) h.textContent=LEN()?'Repeated patients':'المرضى المتكررون';
   var per=document.getElementById('rep-period6');
   if(per) per.textContent=LEN()?(reps.length+' patients · '+rows.length+' visits'):(reps.length+' مريض · '+rows.length+' زيارة');
+  /* اسم ملف الـPDF: مدى زيارات المرضى اللي في التقرير */
+  var _pr=[]; reps.forEach(function(x){ _pr=_pr.concat(x.rows||[]); });
+  _patRange=pdfRowsRange(_pr);
   if(!reps.length){ el.innerHTML='<div class="muted">'+(LEN()?'No patient has more than one visit.':'مفيش مريض عنده أكتر من زيارة.')+'</div>'; return; }
   var out='<table class="rep-tbl pat-tbl"><colgroup><col style="width:44%"><col style="width:18%"><col style="width:14%"><col style="width:24%"></colgroup>'
     +'<thead><tr><th>'+(LEN()?'Name':'الاسم')+'</th><th>'+(LEN()?'Code':'الكود')+'</th><th>'+(LEN()?'Visits':'عدد الزيارات')+'</th><th>'+(LEN()?'Last visit':'آخر زيارة')+'</th></tr></thead><tbody>';
@@ -8796,6 +8801,9 @@ function renderFreq(){
     dEl.textContent = f ? 'دليل الموظفين مش واصل دلوقتي — القسم والمدير بيتكتبوا من السجل نفسه.'
                         : 'القسم والمدير بيتاخدوا من دليل الموظفين، ولو الكود مش موجود بيتاخدوا من السجل.';
   }
+  /* اسم ملف الـPDF: مدى التواريخ المعروضة في القائمة */
+  var _fr=[]; (flist||[]).forEach(function(x){ _fr=_fr.concat(x.rows||[]); });
+  _freqRange=pdfRowsRange(_fr);
   var fc=document.getElementById('freqcount');
   if(fc) fc.textContent = q ? (flist.length+' نتيجة لـ «'+q+'»')
     : (isPat? flist.length+' مريض جوّا أكتر من مرتين' : flist.length+' حالة إصابة متكررة');
@@ -12069,13 +12077,101 @@ function busyThen(msg,hint,fn){
 try{ window.addEventListener('afterprint',function(){ setTimeout(hideBusy,600); }); }catch(e){}
 /* coming back to the page after the print sheet means the print is over, whatever the browser said */
 try{ document.addEventListener('visibilitychange',function(){ if(!document.hidden) setTimeout(hideBusy,300); }); }catch(e){}
+/* ---------- اسم ملف الـPDF ----------
+   المتصفح بيسمي الـPDF اللي بيتحفظ باسم عنوان الصفحة، فالعنوان بيتكتب هنا عشان الملف نفسه:
+   نوع التقرير، المدى اللي بيغطيه، واللغة اللي بيتطبع بيها. كل تاريخ في الاسم بيتحسب من نفس
+   الصفوف اللي الشاشة شايفاها في اللحظة دي — مفيش تاريخ مكتوب في الكود — فالمدى بيتحرك لوحده
+   لما الأسبوع يتغير. الصيغة: عيادة قنديل - <التقرير> - من dd-mm-yyyy إلى dd-mm-yyyy - عربي.pdf */
+var _regRange=null, _freqRange=null, _patRange=null;
+function pdfDay(v){ return String(v||'').replace(/\//g,'-'); }        /* 31/12/2026 ← 31-12-2026 */
+function pdfIsoDay(v){ var t=String(v||'').slice(0,10), p=t.split('-'); return p.length===3?(p[2]+'-'+p[1]+'-'+p[0]):t; }
+/* أول وآخر تاريخ في الصفوف المعروضة نفسها */
+function pdfRowsRange(rows){
+  var lo='', hi='';
+  (rows||[]).forEach(function(r){
+    var d=dtOf(r&&r[4]); if(!d || isNaN(d.getTime())) return;
+    var k=String(r[4]).replace('T',' ').slice(0,10);
+    if(!lo || k<lo) lo=k;
+    if(!hi || k>hi) hi=k;
+  });
+  return lo?{from:pdfIsoDay(lo), to:pdfIsoDay(hi)}:null;
+}
+/* المدى اللي في هيدر التقرير: من أول حالة في السنة لليوم اللي التقرير بيتطبع فيه */
+function pdfHeaderRange(){
+  var todayS=fmtD(new Date()), first=todayS;
+  try{ var weeks=weekTable(); if(weeks.length) first=fmtD(weeks[0].start); }catch(e){}
+  return {from:pdfDay(first), to:pdfDay(todayS)};
+}
+/* أسبوع آخر حالة مسجلة — نفس «الأسبوع من … إلى …» اللي بيتطبع فوق جدول آخر أسبوع */
+function pdfLastWeekRange(){
+  var last=null;
+  (DB.i||[]).forEach(function(r){ var d=dtOf(r&&r[4]); if(!d || isNaN(d.getTime())) return; if(!last || d.getTime()>last.getTime()) last=d; });
+  var s=last?weekStart(last):lastDoneWeek().start, e=new Date(s); e.setDate(e.getDate()+6);
+  return {from:pdfDay(fmtD(s)), to:pdfDay(fmtD(e))};
+}
+var PDF_NAMES={
+  'rep-sum':['الملخص','Summary'],
+  'rep-last':['آخر أسبوع','Last Week'],
+  'rep-rep':['الإصابات المتكررة','Repeated Injuries'],
+  'rep-det':['تفاصيل الحالات','Case Details'],
+  'rep-cls':['تصنيفات الأسابيع','Week Classifications'],
+  'rep-all':['التقرير التراكمي','Cumulative Report'],
+  'rep-pat':['سجل المرضى','Patients Register'],
+  'reg':['سجل الإصابات','Injury Register'],
+  'freq':['المترددون','Frequent Visitors'],
+  'slides':['الشرائح','Slides']
+};
+/* التقرير المفتوح على الشاشة دلوقتي — هو اللي بيتطبع */
+function pdfWhich(){
+  function on(id){ var el=document.getElementById(id); return !!(el && !el.classList.contains('hide')); }
+  if(on('tab-slides')) return 'slides';
+  if(on('tab-rep')){
+    var ids=['rep-sum','rep-last','rep-rep','rep-det','rep-cls','rep-all','rep-pat'];
+    for(var i=0;i<ids.length;i++){ if(on(ids[i])) return ids[i]; }
+  }
+  if(on('list-freq')) return 'freq';
+  return 'reg';
+}
+function pdfDocName(lang, forceKey){
+  var k=forceKey||pdfWhich(), nm=PDF_NAMES[k]||PDF_NAMES['reg'], rg=null;
+  if(k==='rep-last') rg=pdfLastWeekRange();
+  else if(k==='rep-pat') rg=_patRange||pdfRowsRange(patRows());
+  else if(k==='reg'){
+    /* نفس الشاشة في السجلين: سجل إصابات العمل أو سجل المرضى */
+    nm=(reg==='pat')?['سجل المرضى','Patients Register']:['سجل إصابات العمل','Injury Register'];
+    rg=_regRange;
+  }
+  else if(k==='freq'){
+    /* القائمة اللي تحت السجل: الإصابات المتكررة في سجل الإصابات، والمترددون في سجل المرضى */
+    nm=(reg==='pat')?['المترددون على العيادة','Frequent Visitors']:['الإصابات المتكررة','Repeated Injuries'];
+    rg=_freqRange||((reg==='pat')?pdfRowsRange(patRows()):null);
+  }
+  else if(k==='slides'){ var y=sldYear(); rg={from:'01-01-'+y, to:'31-12-'+y}; }
+  if(!rg || !rg.from || !rg.to) rg=pdfHeaderRange();
+  return (lang==='en')
+    ? ('Kandil Clinic - '+nm[1]+' - '+rg.from+' to '+rg.to+' - EN')
+    : ('عيادة قنديل - '+nm[0]+' - من '+rg.from+' إلى '+rg.to+' - عربي');
+}
+/* العنوان بيتغيّر قبل الطباعة ويرجع بعدها: لو رجع بدري على الموبايل الملف بياخد الاسم القديم */
+function pdfTitleSet(lang){
+  var old=document.title, back=false;
+  try{ document.title=pdfDocName(lang); }catch(e){}
+  return function(){ if(back) return; back=true; try{ document.title=old; }catch(e){} };
+}
 function printDoc(lang){
   /* if the management report's print mode is still on (its afterprint never fired on the phone),
      every later print would hand back the management document instead of this report */
   try{ document.documentElement.classList.remove('mgmt-on'); }catch(e){}
   if(lang!=='en'){
     busyThen('\u0628\u064a\u062a\u062c\u0647\u0632 \u0627\u0644\u062a\u0642\u0631\u064a\u0631\u2026','\u0627\u0644\u0645\u062a\u0635\u0641\u062d \u0628\u064a\u062c\u0647\u0632 \u0627\u0644\u0635\u0641\u062d\u0627\u062a \u2014 \u062b\u0648\u0627\u0646\u064a \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0628\u0627\u064a\u0644.',
-      function(){ ensureReportRendered(); window.print(); });
+      function(){
+        ensureReportRendered();
+        /* الاسم بيتحط قبل الطباعة، ويرجع بعد ما نافذة الطباعة تقفل */
+        var _back=pdfTitleSet('ar');
+        try{ window.addEventListener('afterprint',function(){ setTimeout(_back,1200); },{once:true}); }catch(e){}
+        window.print();
+        setTimeout(_back,60000);
+      });
     return;
   }
   /* the English sheet may not print one Arabic word: translate everything it can show first,
@@ -12108,7 +12204,8 @@ function printDocEn(){
   _namesBuilt=false; ensureNames();
   _trSaved=[];
   var oldTitle=document.title;
-  document.title='Kandil Glass Clinic';
+  /* نفس اسم الملف بس بالإنجليزي: التقرير والمدى واللغة */
+  try{ document.title=pdfDocName('en'); }catch(e){ document.title='Kandil Glass Clinic'; }
   document.body.classList.add('en');
   var EN_W=DET10_W;   /* ten columns, ten widths: the seventeen belong to the employee sheet */
   _colSaved=[];
@@ -13201,7 +13298,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k163';
+var BUILD='20261224k164';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -15514,7 +15611,7 @@ function sldPrint(){
   var w=window.open('','_blank');
   if(!w){ toast(en?'Allow pop-ups to save the PDF':'اسمح بالنوافذ المنبثقة عشان تحفظ PDF'); return; }
   w.document.write('<!doctype html><html dir="'+(en?'ltr':'rtl')+'"><head><meta charset="utf-8">'
-    +'<title>'+esc(sldDeckName())+'</title><style>'
+    +'<title>'+esc(pdfDocName(en?'en':'ar','slides'))+'</title><style>'
     /* الأقواس دي مش تزيين: من غيرها علامة الاستفهام كانت بتاخد كل اللي قبلها شرط، والنافذة كانت
        بتتكتب فيها الـ CSS لوحدها من غير الشرائح — يعني تصدير الـ PDF كان بيطلع صفحة فاضية */
     +(document.getElementById('sld-css')?document.getElementById('sld-css').textContent:'')
