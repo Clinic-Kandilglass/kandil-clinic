@@ -9087,10 +9087,11 @@ function freeCellHtml(v){
      not a sentence, and it used to fall through here and print Arabic in the English sheet */
   var d=enValue(t);
   if(d) return esc(d);
-  /* nothing has answered this phrase: the English sheet still carries no Arabic, so it prints the
-     words in Latin letters and keeps the phrase on the missing list to be baked in a later build */
+  /* nothing has answered this phrase: the English sheet prints a dash, never his Arabic dressed up
+     in Latin letters («Athan Elamal Hith…»), because that reads as a wrong medical sentence in a
+     report. The phrase still goes on the missing list, so the medical table can take it later. */
   noteMissing(t);
-  return esc(translitAR(t));
+  return '\u2014';
 }
 /* the leave as the case carries it: the total, and how many periods it came from */
 function leaveCellHtml(r){
@@ -9164,7 +9165,7 @@ function newestCard(r,no){
     +line(cl('إجمالي مدة الانقطاع','Total spell of absence'),(function(){ var f=leaveFacts(r);
         return '<b>'+f.total+'</b> '+(LEN()?(f.total===1?'day':'days'):'يوم')
           +(f.count>1?(' <span class="muted">'+(LEN()?('('+f.count+' periods)'):('('+f.count+' فترات)'))+'</span>'):''); })(),'raw')
-    +line(cl('المدير','Manager'),dm.mgr,'nmraw')
+    +line(cl('المدير','Manager'),(LEN()?latinName(dm.mgr):dm.mgr),'nmraw')
     +'</div>';
 }
 function renderReportsAll(){
@@ -9345,7 +9346,7 @@ function renderReportsAll(){
     if(!hosts.length) return;
     var rows=DB.i||[];
     var n=rows.length;
-    if(!n){ hosts.forEach(function(h){ h.innerHTML='<div class="muted">مفيش حالات.</div>'; }); return; }
+    if(!n){ hosts.forEach(function(h){ h.innerHTML='<div class="muted">'+(LEN()?'No cases.':'مفيش حالات.')+'</div>'; }); return; }
     var DEPT_ALIAS={'الانتاج يوميه':'الانتاج','الصيانه العامه':'الصيانه'};
     var dm={}, sm={};
     rows.forEach(function(r){
@@ -9377,7 +9378,7 @@ function renderReportsAll(){
       var pct=Math.round(x.n/n*100);
       var w=Math.max(2,Math.round(x.n/max*100));
       return '<div class="dsrow" style="display:flex;align-items:center;gap:8px;margin:4px 0">'+
-        '<span class="dslbl" style="width:36%;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.label)+'</span>'+
+        '<span class="dslbl" style="width:36%;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((LEN()&&x.k!=='__none')?enData(x.label):x.label)+'</span>'+
         '<span class="dsbar" style="flex:1;height:8px;background:#eef2f8;border-radius:4px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact"><i style="display:block;height:100%;width:'+w+'%;background:#1f3864;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact"></i></span>'+
         '<b class="dsn" style="font-size:12px;min-width:24px;text-align:left">'+x.n+'</b>'+
         '<span class="muted dsp" style="font-size:11px;min-width:32px;text-align:left">'+pct+'%</span></div>';
@@ -9475,7 +9476,7 @@ function renderReportsAll(){
     rh='<div class="repnote">'+(LEN()
       ? (reps.length+' names · '+nReal+' with injuries on different days · '+nNear+' a day apart or on the same day')
       : (reps.length+' اسم · '+nReal+' إصاباتهم في أيام مختلفة · '+nNear+' بفارق يوم أو نفس اليوم'))+'</div>'+rh;
-  } else rh='<div class="muted">مفيش حالات مكررة.</div>';
+  } else rh='<div class="muted">'+(LEN()?'No duplicate cases.':'مفيش حالات مكررة.')+'</div>';
   document.getElementById('repeat').innerHTML=rh;
 
   /* تفاصيل الحالات — قسم «اصابات متكررة» أولاً، ثم باقي الحالات زمنياً */
@@ -9699,7 +9700,7 @@ function renderReportsAll(){
   var _detOn=(function(){ var a=document.getElementById('rep-det'), b=document.getElementById('rep-all');
     return !!((a&&!a.classList.contains('hide'))||(b&&!b.classList.contains('hide'))); })();
   if(_detOn){
-    document.getElementById('details').innerHTML=dh||'<div class="muted">مفيش تفاصيل.</div>';
+    document.getElementById('details').innerHTML=dh||('<div class="muted">'+(LEN()?'No details.':'مفيش تفاصيل.')+'</div>');
     _detSig=_repSig;   /* the signature taken before the report set narrowed the rows */
   }
   /* the newest cases stand at the top of every report page, above the weekly block */
@@ -10669,6 +10670,8 @@ var EN_DICT={
   'مفيش إصابات مسجلة في الأسبوع ده.':'No injuries recorded this week.',
   'مفيش حالات متكررة.':'No repeated cases.',
   'مفيش تفاصيل.':'No details.',
+  'مفيش حالات مكررة.':'No duplicate cases.',
+  'مفيش حالات.':'No cases.',
   'مفيش حالات جديدة — كله مرفوع.':'No new cases — all submitted.',
   'مفيش مرضى متكررين أكتر من مرتين.':'No patients with more than two visits.',
   'مفيش إصابات متكررة.':'No repeated injuries.',
@@ -11560,7 +11563,19 @@ function enValue(v){
    اليسرى» came out as "Left On the foot And a sprain pain", and a wrong sentence inside a
    medical report is worse than the Arabic he typed. Only labels and fixed vocabulary are
    translated; the free text prints exactly as recorded. */
-function enFree(v){ return String(v==null?'':v); }
+/* his own words on an English sheet: the medical table first, then the dictionary, and when nothing
+   answers, a dash. The Arabic he typed never reaches an English sheet, not even as itself: a cell
+   that printed «تشخيص المستشفى» in Arabic on the sheet he sends to management is worse than «—».
+   The Arabic report is untouched: outside English mode the words print exactly as recorded. */
+function enFree(v){
+  var raw=String(v==null?'':v);
+  if(!raw) return '';
+  if(!LEN() || !AR_RE.test(raw)) return raw;
+  var r=enValue(raw);
+  if(r && !AR_RE.test(r)) return r;
+  noteMissing(raw);
+  return '\u2014';
+}
 function enData(v){
   if(!(typeof LANG!=='undefined' && LANG==='en')) return v;
   var r=enValue(v);
@@ -11879,11 +11894,10 @@ function dashLeftovers(){
       var tg=(p.nodeName||'').toUpperCase();
       if(tg==='SCRIPT'||tg==='STYLE'||tg==='TEXTAREA') continue;
       if(p.closest && p.closest('.noprint,.toast,.gear,#dirwarn')) continue;
-      /* real data never becomes a dash: a value the English dictionary does not know keeps the words
-         he typed, in Arabic, instead of printing «—» on a sheet he sends to his CEO. Labels and the
-         words the dictionary does know are already English by the time this pass runs. */
-      if(p.closest && p.closest('.trm,td,th')) continue;
-      t.nodeValue='—';
+      /* nothing on the English sheet stays Arabic, cells included. A value the medical table and the
+         dictionary do not answer prints «—»: his rule is a dash rather than Arabic in an English
+         report, and rather than the same letters spelled in Latin. */
+      t.nodeValue='\u2014';
     }
   });
 }
@@ -13391,7 +13405,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261231k167';
+var BUILD='20261231k168';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
