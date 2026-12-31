@@ -12009,7 +12009,10 @@ function trDeep(root){
     var s=node.nodeValue, k=s.trim(), v;
     var pp=node.parentNode;
     /* a data cell prints its stored translation, the same rule the screen uses */
-    if(pp && pp.closest && pp.closest('.trm')) v=termGet(k)||k;
+    /* خلية بيانات: قاموس الجهاز الأول، وبعده جدول المصطلحات الطبية اللي في السحابة (clinic_med_term)،
+       وبعده النص زي ما هو. من غير الخطوة الوسطى دي الجدول ما كانش بيتقرا خالص في الطباعة، فأي
+       عبارة لسه ما اترجمتش على الجهاز كانت بتطبع عربي جوه الورقة الإنجليزية. */
+    if(pp && pp.closest && pp.closest('.trm')) v=termGet(k)||((typeof medEn==='function')?medEn(k):'')||k;
     else v=trS(k);
     if(v!==k){
       var lead=(s.match(/^\s*/)||[''])[0], trail=(s.match(/\s*$/)||[''])[0];
@@ -13298,7 +13301,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k164';
+var BUILD='20261224k165';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
