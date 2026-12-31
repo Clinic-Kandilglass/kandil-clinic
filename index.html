@@ -8522,7 +8522,14 @@ function doDel(i){
    management every Thursday, so the week must already be closed. Same rule as wkStartOf()
    above and as the home dashboard; reports and home must never disagree.
    قاعدة الأسبوع: الخميس للأربعاء، لأن شيت الأسبوع اللي فات بيتبعت للإدارة كل خميس. */
-function weekStart(d){ const x=new Date(d); x.setHours(0,0,0,0); const back=(x.getDay()+3)%7; x.setDate(x.getDate()-back); return x; }
+function weekStart(d){
+  /* Egypt moves its clocks at midnight, and the night they go forward has no 00:00 in it at all:
+     asking for it lands on 01:00 the same day. The cases of that one day then keyed to a second
+     copy of their own week, and the weekly summary printed that week twice: 24/04/2026, the
+     23-hour day. The weekday is read at noon, where every day has a real time, and midnight is
+     put back only on the Thursday afterwards: the same Thursday for every case in the week, so
+     the week has one key and one row. */
+  const x=new Date(d); x.setHours(12,0,0,0); const back=(x.getDay()+3)%7; x.setDate(x.getDate()-back); x.setHours(0,0,0,0); return x; }
 function wkKey(d){ return fmtD(weekStart(d)); }
 /* Chrome will not repeat this table's <thead> across pages inside the report: the same table, put on
    a bare page, repeats it, so something in the report's own layout stops it. Rather than depend on
@@ -13384,7 +13391,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261231k166';
+var BUILD='20261231k167';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
