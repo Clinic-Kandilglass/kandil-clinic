@@ -108,6 +108,10 @@ th{background:#f5f8fd;color:#3b4a66;font-size:11.5px}
 .seg{display:flex;gap:6px;background:#fff;border-radius:12px;padding:5px;margin-bottom:10px;box-shadow:0 1px 3px rgba(16,32,64,.08)}
 .seg button{flex:1;background:none;color:#5b6a85;font-size:12.5px;font-weight:700;padding:10px 3px;border-radius:9px}
 .seg button.on{background:#1f3864;color:#fff}
+.yearbar{display:flex;align-items:center;gap:6px;margin:0 0 8px;flex-wrap:wrap}
+.yearbar .ybl{font-size:11.5px;color:#7a879e;font-weight:700;margin-inline-end:2px}
+.yearbar .ybtn{background:#fff;border:1px solid #dbe3ef;color:#5b6a85;font-size:12.5px;font-weight:700;padding:6px 14px;border-radius:999px;box-shadow:0 1px 3px rgba(16,32,64,.06)}
+.yearbar .ybtn.on{background:#1f3864;border-color:#1f3864;color:#fff}
 .del{color:#c00000;font-weight:700;background:none;padding:4px;font-size:12px}
 .risk{border-radius:14px;padding:14px;color:#fff;margin-bottom:12px}
 .risk.good{background:#70ad47}.risk.medium{background:#ed7d31}.risk.high{background:#c00000}
@@ -2633,6 +2637,7 @@ function closePerson(){ var s=document.getElementById('psheet'); if(s) s.classLi
 </section>
 
 <section id="tab-rep" class="hide">
+  <div class="yearbar noprint" id="repyearbar"></div>
   <div class="seg noprint" id="repseg" style="flex-wrap:wrap">
     <button data-s="sum" class="on" onclick="setRep('sum');navPush()">الملخص</button>
     <button data-s="last" onclick="setRep('last');navPush()">آخر أسبوع</button>
@@ -6812,10 +6817,12 @@ function tfslKey(y,m){ return y+'-'+String(m).padStart(2,'0'); }
 function tfslNext(key){ var y=+key.slice(0,4), m=+key.slice(5,7); var d=new Date(y,m,1); return tfslKey(d.getFullYear(),d.getMonth()+1); }
 function tfslMName(key,en){ return (en?TFSL_EN_M:TFSL_AR_M)[(+key.slice(5,7))-1]; }
 function tfslRange(){
+  var y=repYear(), yMin=tfslKey(y,1), yMax=tfslKey(y,12);
   var rep=injReportRows(DB.i||[]), minK='', maxK='';
   rep.forEach(function(r){
     var t=dtOf(r[4]); if(!t||isNaN(t.getTime())) return;
     var k=tfslKey(t.getFullYear(),t.getMonth()+1);
+    if(k<yMin||k>yMax) return;
     if(!minK||k<minK) minK=k; if(!maxK||k>maxK) maxK=k;
   });
   var now=new Date(), nowK=tfslKey(now.getFullYear(),now.getMonth()+1);
@@ -8598,6 +8605,14 @@ try{
   window.addEventListener('beforeprint',function(){ try{ chartSettle(); }catch(e){} try{ detPrintSplit(true); }catch(e){} });
   window.addEventListener('afterprint',function(){ try{ detPrintSplit(false); }catch(e){} });
 }catch(e){}
+/* آخر أسبوع فيه حالات في سنة معيّنة — التقرير المؤرشف بيتقرا كأنه اتطبع آخر يوم في سنته */
+function lastDoneWeekOfYear(Y){
+  var best=null;
+  (DB.i||[]).forEach(function(r){ var d=dtOf(r&&r[4]); if(isNaN(d.getTime())||d.getFullYear()!==Y) return; var s=weekStart(d); if(!best||s.getTime()>best.getTime()) best=s; });
+  if(!best) return null;
+  var e=new Date(best); e.setDate(e.getDate()+6);
+  return {start:best,end:e};
+}
 function lastDoneWeek(){ const s=weekStart(new Date()); s.setDate(s.getDate()-7); const e=new Date(s); e.setDate(e.getDate()+6); return {start:s,end:e}; }
 function fmtD(d){ const p=n=>String(n).padStart(2,'0'); return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear(); }
 function isoD(v){ const t=fmtDT(v).slice(0,10), p=t.split('-'); return p.length===3?(p[2]+'/'+p[1]+'/'+p[0]):t; }
@@ -8614,6 +8629,62 @@ function ptTxt(n){ return LEN()?(n===1?' point':' points'):' نقطة'; }
 function cntTxt(n){ return LEN()?(n+(n===1?' case':' cases')):('\u200f'+n+' حالة'); }
 function isTransfer(a){ a=a||''; return (a.indexOf('تحويل')>-1 && a.indexOf('رفض')<0 && a.indexOf('تمنع')<0) || a.indexOf('عملية')>-1; }
 function num(v){ const n=parseFloat(String(v||'').replace(/[^\d.\-]/g,'')); return isNaN(n)?0:n; }
+/* ---------- سنة التقرير ----------
+   التقرير تقرير سنة: بيتفتح من 01/01 من السنة اللي هو فيها، والتراكمي بيصفّر معاها، والعنوان
+   بيحمل رقمها. السنة اللي خلصت بتفضل تتفتح لوحدها بتقريرها وأرقامها — من أول حالة فيها لـ31/12 —
+   من غير ما تتغير ولا تتمسح. مفيش سنة مكتوبة في الكود: السنة الحالية بتتقري من ساعة الجهاز. */
+var REPY=null;
+function repYearNow(){ return new Date().getFullYear(); }
+function repYear(){ var y=parseInt(REPY,10); return (y>=2000&&y<=2100)?y:repYearNow(); }
+function repYearSet(y){
+  var v=parseInt(y,10);
+  REPY=(v>=2000&&v<=2100&&v!==repYearNow())?v:null;
+  _repDirty=true; _repSig='';
+  try{ repYearBar(); }catch(e){}
+  try{ renderReports(true); }catch(e){}
+  try{ sldPaint(); }catch(e){}
+}
+/* السنة بتاعة الحالة: تاريخها. الصف اللي من غير تاريخ بيتحسب على سنة تسجيله (r[19])، ولو مفيش
+   ختم خالص على أقدم سنة في السجل — عشان ما ينتقلش لسنة جديدة بالغلط */
+function repOldestYear(rows){
+  var y=0;
+  (rows||[]).forEach(function(r){ var d=dtOf(r&&r[4]); if(!isNaN(d.getTime())){ var k=d.getFullYear(); if(!y||k<y) y=k; } });
+  return y||repYearNow();
+}
+function repYearOf(r,oldest){
+  var d=dtOf(r&&r[4]);
+  if(!isNaN(d.getTime())) return d.getFullYear();
+  var c=dtOf(r&&r[19]);
+  if(!isNaN(c.getTime())) return c.getFullYear();
+  return oldest||repYearNow();
+}
+/* الصفوف اللي تخص سنة واحدة بس — دي اللي كل عدّاد تراكمي بيمشي عليها */
+function repScope(rows,year){
+  var y=year||repYear(), old=repOldestYear(rows);
+  return (rows||[]).filter(function(r){ return repYearOf(r,old)===y; });
+}
+/* السنين اللي ليها تقرير: السنة الحالية فوق، واللي قبلها تحت. القايمة بتتحسب من السجل كله
+   قبل ما يتقصّر على سنة، عشان الشريط ما يختفيش وهو جوه سنة */
+var REPYCACHE=null, _repDepth=0;
+function repYearsOf(rows){
+  var now=repYearNow(), seen={}, out=[];
+  (rows||[]).forEach(function(r){ var d=dtOf(r&&r[4]); if(isNaN(d.getTime())) return; var k=d.getFullYear(); if(k<=now && !seen[k]){ seen[k]=1; out.push(k); } });
+  if(!seen[now]) out.push(now);
+  return out.sort(function(a,b){ return b-a; });
+}
+function repYears(){
+  if(REPYCACHE) return REPYCACHE.slice();
+  return repYearsOf(DB&&DB.i);
+}
+/* شريط السنين فوق تابات التقرير: السنة اللي مختارة هي اللي التقرير كله وطباعته بيمشوا عليها */
+function repYearBar(){
+  var el=document.getElementById('repyearbar'); if(!el) return;
+  var y=repYear(), ys=repYears();
+  if(ys.length<2){ el.style.display='none'; el.innerHTML=''; return; }
+  el.style.display='';
+  el.innerHTML='<span class="ybl">'+((typeof LANG!=='undefined'&&LANG==='en')?'Report year':'سنة التقرير')+'</span>'
+    +ys.map(function(v){ return '<button class="ybtn'+(v===y?' on':'')+'" onclick="repYearSet('+v+')">'+v+'</button>'; }).join('');
+}
 function weekTable(){
   const inj=DB.i;
   const map={};
@@ -8829,12 +8900,12 @@ function setRep(k){
 function withReportRows(fn){
   _nameRows=null; _nameByCode=null; _nameByDigits=null; try{ buildNameIndex(); }catch(e){}
   var _i=DB.i, _p=DB.p;
-  DB.i=injReportRows(_i); DB.p=countedRows(_p);
+  DB.i=repScope(injReportRows(_i)); DB.p=countedRows(_p);
   try{ return fn(); } finally { DB.i=_i; DB.p=_p; }
 }
 var _repSig='', _repDirty=true, _detSig='', _nameKey='';
 function repSig(){
-  return [DB.i.length,DB.p.length,_dbv,LANG,wkKey(new Date())].join('|');
+  return [DB.i.length,DB.p.length,_dbv,LANG,wkKey(new Date()),repYear()].join('|');
 }
 /* Marked stale instead of rebuilt: a save on the register screen used to rebuild every report
    screen (measured 133 ms with 2191 cases) while he was looking at something else. */
@@ -8943,8 +9014,12 @@ function renderReports(force){
   if(_nameKey!==_nk){ _nameRows=null; _nameByCode=null; _nameByDigits=null; try{ buildNameIndex(); }catch(e){} _nameKey=_nk; }
   /* the reports and their totals see only real visit dates; the rows themselves stay untouched */
   var _i=DB.i, _p=DB.p;
-  DB.i=injReportRows(_i); DB.p=countedRows(_p);
-  try{ renderReportsAll(); } finally { DB.i=_i; DB.p=_p; }
+  /* قايمة السنين بتتحسب من السجل الكامل، ومرة واحدة في أعمق نداء — النداء الداخلي بيشوف
+     DB.i مقصوص على سنة، فلو حسبها هو الشريط كان هيختفي وهو جوه السنة */
+  if(!_repDepth){ try{ REPYCACHE=repYearsOf(_i); }catch(e){} }
+  _repDepth++;
+  DB.i=repScope(injReportRows(_i)); DB.p=countedRows(_p);
+  try{ repYearBar(); renderReportsAll(); } finally { DB.i=_i; DB.p=_p; _repDepth--; }
   try{ var _patTab=document.getElementById('rep-pat'); if(_patTab && !_patTab.classList.contains('hide')) renderPatRegister(); }catch(e){}
   try{ renderDirWarn(); }catch(e){}
 }
@@ -9087,7 +9162,9 @@ function newestCard(r,no){
 }
 function renderReportsAll(){
   const weeks=weekTable();
-  const lwd=lastDoneWeek();
+  const RY=repYear(), LIVE=(RY===repYearNow());
+  /* السنة اللي خلصت مالها أسبوع جاري: آخر أسبوع فيها هو اللي بيتقرا كأحدث حالات */
+  const lwd=LIVE?lastDoneWeek():(lastDoneWeekOfYear(RY)||lastDoneWeek());
   /* The newest complete week, the exact range the summary prints as «آخر أسبوع مكتمل». A case inside
      it is printed on yellow. It is never a fixed date: when the week rolls on Thursday the window
      moves with it. */
@@ -9106,7 +9183,7 @@ function renderReportsAll(){
      written into the code: the week starts on Thursday (10/12 this time) and runs to the day the
      report is printed. The moment the week closes its cases drop into the rest of the cases and the
      new week stands alone at the top — with nothing to press and nothing to set. */
-  var featS=weekStart(new Date());
+  var featS=LIVE?weekStart(new Date()):new Date(lwd.start);
   var featE=new Date(featS); featE.setDate(featE.getDate()+6);
   const repW={start:featS,end:featE};
   DB.sub=DB.sub||{};
@@ -9130,9 +9207,9 @@ function renderReportsAll(){
        running week's band with no week on it, so the risk number read as if it belonged to the
        cases above it. The running week is not scored: it is not finished. */
     var riskHead=(LEN()?'Risk assessment — the complete week ':'تقييم الخطر — الأسبوع المكتمل ')+rng(fmtD(last.start),fmtD(last.end));
-    var riskNow=(LEN()
+    var riskNow=LIVE?((LEN()
       ? 'The running week ('+fmtD(featS)+' to '+fmtD(featE)+') is scored after it closes on Wednesday 11:59 pm.'
-      : 'الأسبوع الجاري ('+fmtD(featS)+' إلى '+fmtD(featE)+') بيتقيّم بعد ما يقفل الأربعاء 11:59 م.');
+      : 'الأسبوع الجاري ('+fmtD(featS)+' إلى '+fmtD(featE)+') بيتقيّم بعد ما يقفل الأربعاء 11:59 م.')):'';
     rc.innerHTML='<div class="riskhead">'+riskHead+'</div>'+
       '<div class="strip">'+
       '<div><span>آخر أسبوع مكتمل<br>'+rngBr(fmtD(last.start),fmtD(last.end))+'</span><b>'+last.cases+'</b></div>'+
@@ -9166,15 +9243,19 @@ function renderReportsAll(){
   const cwEl=document.getElementById('curweek');
   cwEl.innerHTML='<div class="cwband"><div class="t"><span>تقرير الأسبوع</span>'+rng(fmtD(feat.start),fmtD(feat.end))+'</div>'+
     '<div class="n"><div class="tfc1"><b>'+feat.tf1+'</b>TF1</div><div class="tfc2"><b>'+feat.tf2+'</b>TF2</div><div class="tfc3"><b>'+feat.tf3+'</b>TF3</div><div class="tfc0"><b>'+feat.tf0+'</b>بدون</div><div><b>'+feat.cases+'</b>الإجمالي</div></div>'+
-    '<div class="cwnow">'+(LEN()?'Current week ':'الأسبوع الحالي ')+rng(fmtD(cw.start),fmtD(cw.end))+': '+(cw.cases?(cntTxt(cw.cases)+(LEN()?' so far':' حتى الآن')):(LEN()?'no injuries recorded yet':'لسه مفيش إصابات مسجلة'))+'</div></div>';
+    (LIVE?('<div class="cwnow">'+(LEN()?'Current week ':'الأسبوع الحالي ')+rng(fmtD(cw.start),fmtD(cw.end))+': '+(cw.cases?(cntTxt(cw.cases)+(LEN()?' so far':' حتى الآن')):(LEN()?'no injuries recorded yet':'لسه مفيش إصابات مسجلة'))+'</div>'):'')+'</div>';
 
   /* header */
   const ys=DB.i.map(r=>(r[4]||'').slice(0,4)).filter(Boolean).sort();
-  document.getElementById('rep-year').textContent=ys.length?ys[0]:'';
+  document.getElementById('rep-year').textContent=String(repYear());
   /* the report is dated to the day it is printed: the running week has not finished yet */
+  const Y=repYear(), liveY=(Y===repYearNow());
   const todayS=fmtD(new Date());
-  const first=weeks.length?fmtD(weeks[0].start):todayS;
-  var phtml='من <span dir="ltr">'+first+'</span> إلى <span dir="ltr">'+todayS+'</span>';
+  /* السنة الحالية بتتقري من 01/01 — مش من أول حالة مسجلة؛ والسنة اللي خلصت بتفضل بمداها اللي
+     كانت بتطبعه: من أول حالة فيها لـ31/12 */
+  const first=liveY?('01/01/'+Y):(weeks.length?fmtD(weeks[0].start):('01/01/'+Y));
+  const lastD=liveY?todayS:('31/12/'+Y);
+  var phtml='من <span dir="ltr">'+first+'</span> إلى <span dir="ltr">'+lastD+'</span>';
   ['rep-period','lw-period','rep-period2','rep-period3','rep-period4','rep-period5','rep-period6'].forEach(function(id){ var el=document.getElementById(id); if(el) el.innerHTML=phtml; });
 
   /* donut */
@@ -9533,7 +9614,7 @@ function renderReportsAll(){
        week — the week printed above as Latest cases. A row outside that window is never dropped: it
        prints under its own band, so the details and the counts cannot drift apart */
     const restTo=new Date(repW.start); restTo.setDate(restTo.getDate()-1); restTo.setHours(23,59,59,999);   /* آخر يوم في الأسبوع يدخل كامل، مش لنص الليل */
-    const restYear=parseInt(((ys&&ys.length)?ys[0]:String(new Date().getFullYear())),10)||new Date().getFullYear();
+    const restYear=repYear();
     const restFrom=new Date(restYear,0,1);
     const inRest=function(r){ const d=dtOf(r[4]); return !isNaN(d.getTime()) && d>=restFrom && d<=restTo; };
     const repRows=[], otherRows=[], restOut=[];
@@ -12101,9 +12182,11 @@ function pdfRowsRange(rows){
 }
 /* المدى اللي في هيدر التقرير: من أول حالة في السنة لليوم اللي التقرير بيتطبع فيه */
 function pdfHeaderRange(){
-  var todayS=fmtD(new Date()), first=todayS;
-  try{ var weeks=weekTable(); if(weeks.length) first=fmtD(weeks[0].start); }catch(e){}
-  return {from:pdfDay(first), to:pdfDay(todayS)};
+  var Y=repYear(), live=(Y===repYearNow());
+  var todayS=fmtD(new Date()), first=live?('01/01/'+Y):todayS, last=todayS;
+  try{ var weeks=weekTable(); if(weeks.length && !live) first=fmtD(weeks[0].start); }catch(e){}
+  if(!live) last='31/12/'+Y;
+  return {from:pdfDay(first), to:pdfDay(last)};
 }
 /* أسبوع آخر حالة مسجلة — نفس «الأسبوع من … إلى …» اللي بيتطبع فوق جدول آخر أسبوع */
 function pdfLastWeekRange(){
@@ -13249,7 +13332,7 @@ function _exportWeekly(lang){
   if(!weeks.length){ toast('مفيش بيانات'); return; }
   const en=(lang==='en');
   const aoa=[COLS_W].concat(weeks.map(w=>[w.n,fmtD(w.start),fmtD(w.end),w.cases,w.tr,w.leave,w.cum,w.tf1,w.tf2,w.tf3,w.tf0]));
-  writeBook(aoa,'الملخص الأسبوعي',(en?'Weekly summary ':'الملخص الأسبوعي ')+stamp(),'الملخص الأسبوعي التراكمي لإصابات العمل — '+new Date().getFullYear(),lang);
+  writeBook(aoa,'الملخص الأسبوعي',(en?'Weekly summary ':'الملخص الأسبوعي ')+stamp(),'الملخص الأسبوعي التراكمي لإصابات العمل — '+repYear(),lang);
 }
 function exportDetails(lang){ return withReportRows(function(){ return _exportDetails(lang); }); }
 function _exportDetails(lang){
@@ -13301,7 +13384,7 @@ document.getElementById('e-from').value=dmy(ws0);
 document.getElementById('e-to').value=dmy(now);
 setReg('inj'); updateCount();
 /* ---------- shared database (Supabase) ---------- */
-var BUILD='20261224k165';
+var BUILD='20261231k166';
 var CLOUD_URL='https://mwgryuqpdgdisjejsphe.supabase.co', CLOUD_KEY='sb_publishable_JBoD9RJ2Ft0XTuKKU31G2w_C30Ne0fZ';
 var _clBusy=false;
 function clOn(){ return !!(window.Cloud && CLOUD_URL && CLOUD_KEY); }
@@ -15196,10 +15279,8 @@ function ensureXlsx(){
    التنزيل بيطلع نفس الشرائح الثلاثة في ملف واحد (PPTX)، أو PDF من نفس الرسم اللي على الشاشة. */
 var SLD={lang:null, from:'', to:'', busy:false};
 function sldYear(){
-  var rows=injReportRows((DB&&DB.i)?DB.i:[]), y='';
-  rows.forEach(function(r){ var t=dtOf(r[4]); if(t&&!isNaN(t.getTime())){ var k=String(t.getFullYear()); if(k>y) y=k; } });
-  if(!y) y=String(new Date().getFullYear());
-  return y;
+  /* نفس سنة التقرير المفتوح — مفيش سنة مكتوبة ولا سنة بتتاخد من أقدم حالة */
+  return String(repYear());
 }
 function sldRange(){
   var y=sldYear();
